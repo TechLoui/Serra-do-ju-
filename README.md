@@ -2,7 +2,7 @@
 
 Site com identidade oficial, páginas próprias, galeria, reserva em etapas e painel com autenticação Firebase no servidor.
 
-**Reservas e pagamentos continuam demonstrativos.** Nenhuma cobrança ou reserva real. Login e CMS implementados no servidor; ativação no Railway depende de credencial Firebase e primeiro administrador autorizado. Artax, Cielo e marketing aguardam conexão/homologação.
+**Reservas e pagamentos continuam demonstrativos.** Nenhuma cobrança ou reserva real. Login e CMS ativos no Railway com Firebase; primeiro administrador autorizado e acesso real validado. Artax, Cielo e marketing aguardam conexão/homologação.
 
 - [Site](https://serra-do-ju-production.up.railway.app)
 - [Galeria](https://serra-do-ju-production.up.railway.app/galeria)

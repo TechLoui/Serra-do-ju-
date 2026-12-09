@@ -27,6 +27,6 @@ Temporários são contados na cota. Pastas de envio abandonadas há mais de 15 m
 
 `node scripts/preview-admin.mjs` usa `.local-media/preview`, arquivos locais e catálogo fictício em memória. Reiniciar a prévia reinicia o catálogo. Definir FFMPEG_PATH no Windows ou instalar ffmpeg no PATH. CI instala FFmpeg. A prévia não publica online e não integra o Docker.
 
-Testes cobrem autorização, arquivos inválidos, tamanho, orientação, remoção de EXIF, publicação posterior, seletores, idempotência, limpeza, HEAD/Range, nova instância do storage e vídeo real. Validar uploads remotos após ativar Firebase Admin e o primeiro administrador.
+Testes cobrem autorização, arquivos inválidos, tamanho, orientação, remoção de EXIF, publicação posterior, seletores, idempotência, limpeza, HEAD/Range, nova instância do storage e vídeo real. Em produção, login administrativo, catálogo Firestore, publicação da galeria e disponibilidade do volume foram validados em 9 de dezembro de 2026. O envio de arquivo pela interface do navegador em produção ainda precisa de conferência manual; o fluxo multipart e as conversões foram testados localmente.
 
 Referências: [Railway](https://docs.railway.com/volumes), [Sharp](https://sharp.pixelplumbing.com/api-constructor/).
