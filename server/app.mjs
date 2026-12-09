@@ -121,13 +121,16 @@ export async function createApp({
         return;
       }
 
+      if (pathname === "/contato" || pathname === "/contato/")
+        return send(req, res, 301, "", "text/plain; charset=utf-8", {
+          Location: "/#contato",
+        });
       const pageRoutes = [
         "/galeria",
         "/a-pousada",
         "/acomodacoes",
         "/experiencias",
         "/bistro",
-        "/contato",
         "/politicas",
       ];
       const fileRoute =

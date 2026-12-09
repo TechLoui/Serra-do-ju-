@@ -8,7 +8,6 @@ const names = {
   "/experiencias": "Experiências",
   "/bistro": "Forno & Serra",
   "/galeria": "Galeria",
-  "/contato": "Como chegar",
   "/politicas": "Sua estadia",
 };
 const cta = (title = "Seu próximo respiro<br>pode ser aqui.") =>
@@ -90,15 +89,6 @@ const pages = {
     ) +
     `<section class="section page-story bistro-story"><div><img class="bistro-page-logo" src="/assets/bistro.png" alt="Forno & Serra Bistrô"><h2>Um encontro<br><em>de bons sabores.</em></h2><p>O Forno & Serra faz parte da experiência de estar aqui. Aconchego, sabores do forno e tempo para aproveitar a companhia.</p><p>Consulte a equipe para conhecer o cardápio, os horários e as condições para visitantes.</p><a class="button" href="${whatsapp}" target="_blank" rel="noopener">Falar com a equipe ↗</a></div>${image("bistro", "Ambiente acolhedor do Forno & Serra")}</section><section class="section page-mini-gallery"><div class="section-head"><div><p class="eyebrow">Um aperitivo</p><h2>Antes de provar,<br><em>um primeiro olhar.</em></h2></div><a href="/galeria?ambiente=bistro" class="text-link">Ver todas as fotos ↗</a></div><div id="bistro-photos" class="mini-photo-grid"></div></section>` +
     cta("Bons encontros.<br><em>Dentro e fora da mesa.</em>"),
-  "/contato": () =>
-    hero(
-      "Como chegar",
-      "O caminho<br><em>até o seu descanso.</em>",
-      "Estamos em Pirenópolis, Goiás. O próximo passo pode ser uma boa conversa.",
-      "nature",
-    ) +
-    `<section class="section contact-editorial"><div><p class="eyebrow">Vamos conversar</p><h2>Estamos<br><em>por aqui.</em></h2><p>Para consultar disponibilidade, organizar uma surpresa ou tirar uma dúvida, fale com nossa equipe.</p><div class="contact-details"><a href="${whatsapp}" target="_blank" rel="noopener"><span>WhatsApp</span><strong>(62) 99171-6468 ↗</strong></a><a href="mailto:reservas@serradojua.com.br"><span>E-mail</span><strong>reservas@serradojua.com.br</strong></a><a href="https://www.instagram.com/serradojua/" target="_blank" rel="noopener"><span>Instagram</span><strong>@serradojua ↗</strong></a></div></div><aside class="address-card"><img src="/assets/tree.png" alt="" loading="lazy"><p class="eyebrow">Pirenópolis · Goiás</p><h3>Serra do Juá</h3><address>Rua Nossa Senhora Santana<br>Quadra 6, Lote 8 · Mata do Sobrado<br>Pirenópolis, GO · CEP 72986-225</address><a class="button" href="https://www.google.com/maps/search/?api=1&query=Serra+do+Ju%C3%A1+Piren%C3%B3polis" target="_blank" rel="noopener">Abrir rota no mapa ↗</a><p class="page-note">Planejando chegar entre 0h e 7h? Combine a recepção com a equipe com antecedência.</p></aside></section>` +
-    cta(),
   "/politicas": () =>
     hero(
       "Antes de chegar",

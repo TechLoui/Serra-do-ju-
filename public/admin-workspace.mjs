@@ -377,7 +377,7 @@ export function createWorkspace({
           gallery: "/galeria",
           rooms: "/acomodacoes",
           faq: "/#pousada",
-          settings: "/contato",
+          settings: "/#contato",
         }[tab] +
         '" class="secondary-button" target="_blank" rel="noopener">' +
         icon("external") +

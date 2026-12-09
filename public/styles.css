@@ -759,6 +759,27 @@ summary:focus-visible {
 .location-photo {
   position: relative;
 }
+.home-contact-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0 0 28px;
+  font: 14px/1.6 var(--label);
+  overflow-wrap: anywhere;
+}
+.home-contact-links a {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 4px;
+}
+#contato {
+  align-items: start;
+  scroll-margin-top: 0;
+}
+#contato:target .reveal {
+  opacity: 1;
+  transform: none;
+}
 .location-photo img {
   aspect-ratio: 1.15;
   object-fit: cover;
