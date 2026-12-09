@@ -12,7 +12,7 @@ function paintScroll() {
   if (site.hidden) return;
   const y = window.scrollY,
     vh = window.innerHeight;
-  header.classList.toggle("is-scrolled", y > 55);
+  header.classList.toggle("is-scrolled", y > 32);
   if (y < 200 && !document.body.classList.contains("inner-page"))
     for (const link of document.querySelectorAll("#main-nav a.active")) {
       link.classList.remove("active");
@@ -58,18 +58,6 @@ window.addEventListener("hashchange", queuePaint);
 reduceMotion.addEventListener("change", queuePaint);
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) queuePaint();
-});
-document.addEventListener("keydown", (event) => {
-  if (
-    event.key === "Escape" &&
-    document.querySelector("#main-nav").classList.contains("open")
-  ) {
-    document.querySelector("#main-nav").classList.remove("open");
-    const toggle = document.querySelector(".mobile-toggle");
-    toggle.setAttribute("aria-expanded", "false");
-    toggle.setAttribute("aria-label", "Abrir menu");
-    toggle.focus();
-  }
 });
 if ("IntersectionObserver" in window) {
   const links = [...document.querySelectorAll("#main-nav a")];

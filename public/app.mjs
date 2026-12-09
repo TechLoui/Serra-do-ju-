@@ -358,21 +358,58 @@ infoDialog.addEventListener("click", (e) => {
     openGallery(6);
   }
 });
-$(".mobile-toggle").addEventListener("click", () => {
-  const open = $("#main-nav").classList.toggle("open");
+function setMenu(open) {
+  $("#main-nav").classList.toggle("open", open);
+  $("#header").classList.toggle("is-menu-open", open);
+  document.body.classList.toggle("menu-open", open);
+  document.dispatchEvent(new Event("navigation:change"));
+  for (const node of $$("#conteudo, .footer, .booking-float"))
+    node.inert = open;
   $(".mobile-toggle").setAttribute("aria-expanded", open);
   $(".mobile-toggle").setAttribute(
     "aria-label",
     open ? "Fechar menu" : "Abrir menu",
   );
-});
+  if (open) $("#main-nav a")?.focus({ preventScroll: true });
+}
+$(".mobile-toggle").addEventListener("click", () =>
+  setMenu(!$("#main-nav").classList.contains("open")),
+);
 $$("#main-nav a").forEach((a) =>
   a.addEventListener("click", () => {
-    $("#main-nav").classList.remove("open");
-    $(".mobile-toggle").setAttribute("aria-expanded", "false");
-    $(".mobile-toggle").setAttribute("aria-label", "Abrir menu");
+    setMenu(false);
   }),
 );
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && $("#main-nav").classList.contains("open")) {
+    setMenu(false);
+    $(".mobile-toggle").focus();
+  }
+  if (event.key === "Tab" && $("#main-nav").classList.contains("open")) {
+    const items = $$("#header a[href], #header button").filter(
+      (node) => node.getClientRects().length,
+    );
+    const first = items[0],
+      last = items.at(-1);
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+});
+matchMedia("(max-width:1100px)").addEventListener("change", (event) => {
+  if (!event.matches) setMenu(false);
+});
+document.addEventListener("click", (event) => {
+  if (
+    event.target.closest("[data-book]") &&
+    $("#main-nav").classList.contains("open")
+  )
+    setMenu(false);
+});
 function showPrivacy() {
   showInfo(
     modalTitle(
@@ -399,10 +436,34 @@ document.addEventListener("click", (event) => {
       : "Preferência aplicada nesta sessão. O armazenamento está indisponível.",
   );
 });
-if (!safeRead("sj-consent-v1"))
+if (!safeRead("sj-consent-v1")) {
+  let consentDue = false;
+  const showConsent = () => {
+    if (
+      !consentDue ||
+      safeRead("sj-consent-v1") ||
+      document.querySelector("dialog[open]") ||
+      document.body.classList.contains("menu-open")
+    )
+      return;
+    $("#cookie-banner").hidden = false;
+  };
+  window.addEventListener(
+    "scroll",
+    () => {
+      if (scrollY > 140) {
+        consentDue = true;
+        showConsent();
+      }
+    },
+    { passive: true },
+  );
   setTimeout(() => {
-    if (!location.hash.startsWith("#admin")) $("#cookie-banner").hidden = false;
-  }, 1800);
+    consentDue = true;
+    showConsent();
+  }, 7000);
+  document.addEventListener("close", showConsent, true);
+}
 if ("ResizeObserver" in window) {
   const cookieObserver = new ResizeObserver(() => {
     const banner = $("#cookie-banner");

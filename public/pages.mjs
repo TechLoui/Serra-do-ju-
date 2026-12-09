@@ -14,7 +14,7 @@ const names = {
 const cta = (title = "Seu próximo respiro<br>pode ser aqui.") =>
   `<section class="page-reservation"><img src="/assets/generated/olive-horizon.webp" alt="" loading="lazy"><div><p class="eyebrow">Um tempo para você</p><h2>${title}</h2><p>Escolha a sua pausa. A gente cuida do acolhimento.</p><div class="page-actions"><button class="button light" data-book>Planejar minha estadia ↗</button><a href="${whatsapp}" target="_blank" rel="noopener" class="text-link">Falar com a Serra</a></div></div></section>`;
 function hero(eyebrow, title, copy, img) {
-  return `<section class="page-hero"><img src="/assets/${img}.webp" alt="${esc(eyebrow)} na Serra do Juá" fetchpriority="high"><div><nav class="page-breadcrumb" aria-label="Caminho da página"><a href="/">Início</a><span aria-hidden="true">/</span><span>${names[path]}</span></nav><p class="eyebrow">${eyebrow}</p><h1>${title}</h1><p>${copy}</p><button class="text-link" data-book>Reserve seu tempo <span aria-hidden="true">↗</span></button></div><span class="page-hero-caption">Serra do Juá · Pirenópolis</span></section>`;
+  return `<section class="page-hero" data-scene="${img}"><img src="/assets/${img}.webp" alt="${esc(eyebrow)} na Serra do Juá" fetchpriority="high"><div><nav class="page-breadcrumb" aria-label="Caminho da página"><a href="/">Início</a><span aria-hidden="true">/</span><span>${names[path]}</span></nav><p class="eyebrow">${eyebrow}</p><h1>${title}</h1><p>${copy}</p><button class="button page-hero-reserve" data-book>Planejar minha estadia <span aria-hidden="true">↗</span></button></div><span class="page-hero-caption">Serra do Juá · Pirenópolis</span></section>`;
 }
 function image(src, alt) {
   return `<img src="/assets/${src}.webp" alt="${alt}" loading="lazy">`;

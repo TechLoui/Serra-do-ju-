@@ -1,7 +1,7 @@
 {
   "name": "serra-do-jua",
   "version": "0.2.0",
-  "description": "Site e experiÃªncia de reservas da Serra do JuÃ¡, PirenÃ³polis.",
+  "description": "Site e experiência de reservas da Serra do Juá, Pirenópolis.",
   "private": true,
   "type": "module",
   "engines": {

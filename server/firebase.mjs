@@ -3,8 +3,9 @@ import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 
 export const defaultContent = Object.freeze({
-  title: "Uma vista infinita, todo o tempo do mundo.",
-  description: "O sol se põe na nossa varanda. Pode puxar a cadeira.",
+  title: "A vista é infinita. O tempo é seu.",
+  description:
+    "Natureza, aconchego e dias sem pressa. Encontre sua pausa na Serra do Juá.",
   revision: 0,
 });
 export function firebaseServices(env = process.env) {
