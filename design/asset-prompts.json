@@ -1,0 +1,24 @@
+{
+  "generator": "Built-in Imagegen",
+  "date": "2026-12-09",
+  "assets": [
+    {
+      "key": "icons",
+      "transparent_background": true,
+      "prompt": "Use case: illustration-story. Asset type: transparent decorative icon atlas for Serra do Juá boutique nature lodge website in Pirenopolis, Brazil. Generate ONE image containing EXACTLY six separate pictograms in a precisely aligned 3-column by 2-row grid, on a genuinely TRANSPARENT background. Each icon is centered in an equal-sized square cell, generous empty transparent margins (at least 22% padding within each cell), no overlap, no labels, no grid lines. Top left: a simple sun setting over two low hills. Top middle: an elegant ceramic coffee cup with a tiny rising wisp. Top right: a small leafy branch of the Brazilian cerrado. Bottom left: a welcoming double bed with two pillows. Bottom middle: three gently rippling water lines and a small glint. Bottom right: two cupped leaves forming a wellness blossom. Style: commissioned botanical travel-journal illustration, hand-inked fine olive outlines plus restrained dry-brush watercolor wash, sophisticated artisanal detail, organic asymmetry, readable silhouette. Dominant exact palette olive #626042 and deep olive #413F27, subtle muted sage washes, very tiny warm ochre accent #EDA505 on the sun only. Consistent stroke weight and identical visual scale across all six. These are website decorative illustrations displayed at 70-110px, not photos and not 3D. No text, no numbers, no letters, no logo, no people, no shadows behind cells. Transparent alpha is essential.",
+      "file": "public/assets/generated/serra-icons.webp"
+    },
+    {
+      "key": "paper",
+      "transparent_background": false,
+      "prompt": "Use case: illustration-story. Asset type: wide landscape background texture for the public Serra do Juá nature-hospitality website. Generate an understated, beautifully tactile artisan cotton paper surface in near-white #F4F5F1, very fine visible paper fibers, subtle blind-embossed organic lines, with delicate hand-painted cerrado leaves and wisps of olive watercolor only at the lower left and upper right outer edges. Olive #626042 and pale sage, restrained natural ochre flecks. 75 percent of the image center is almost blank, extremely low contrast, for overlaying website text and photos. Wide landscape 3:2 composition, contemporary editorial botanical art direction, refined and airy. No text, no lettering, no objects, no frame, no logos, no actual buildings, no photographs. Avoid beige cast; overall base must be cool off-white. No harsh grain, no dense pattern. Render an actual high-quality background artwork, not a website mockup.",
+      "file": "public/assets/generated/paper-botanical.webp"
+    },
+    {
+      "key": "hills",
+      "transparent_background": false,
+      "prompt": "Use case: illustration-story. Asset type: wide atmospheric background artwork for a modern nature lodge website section transition. Create an abstract hand-painted panorama of softly layered Brazilian cerrado hills at dusk, in deep olive #413F27 and olive #626042 with misty sage and near-white #F4F5F1. Fine irregular contour lines like a topographic sketch subtly dissolve into handmade watercolor paper, botanical hints at extreme edges, tiny pale ochre sun low on the distant horizon. Wide landscape 3:2 composition. Lower third contains most of the hills, upper two thirds are predominantly uniform deep olive and very quiet, suitable for high-contrast cream text overlaid in HTML. Elegant expressive organic modern design, tactile screenprint and watercolor blend. No text, no logos, no interface, no photoreal property, no architecture, no black gradients, no dramatic saturated sunset. This is atmospheric brand artwork, not a representation of the hotel's actual view.",
+      "file": "public/assets/generated/olive-horizon.webp"
+    }
+  ]
+}

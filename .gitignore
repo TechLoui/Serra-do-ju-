@@ -1,0 +1,16 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.log
+coverage/
+tmp/
+.DS_Store
+Thumbs.db
+*.pem
+*.key
+*service-account*.json
+*firebase-adminsdk*.json
+.openai/
+*.tar.gz
+*.zip

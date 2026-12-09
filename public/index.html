@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#626042" />
+    <title>Serra do Juá | Hospedagem & natureza em Pirenópolis</title>
+    <meta
+      name="description"
+      content="Uma vista infinita, todo o tempo do mundo. Conheça a Serra do Juá: hospedagem, natureza e o Bistrô Forno & Serra em Pirenópolis."
+    />
+    <meta property="og:title" content="Serra do Juá · Hospedagem & natureza" />
+    <meta
+      property="og:description"
+      content="Fica à vontade. Aqui é sua casa no alto da serra, em Pirenópolis."
+    />
+    <link rel="icon" href="assets/symbol.png" type="image/png" />
+    <link
+      rel="preload"
+      href="assets/seasons.ttf"
+      as="font"
+      type="font/ttf"
+      crossorigin
+    />
+    <link rel="preload" href="assets/hero.webp" as="image" />
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="visual.css" />
+    <script type="module" src="app.mjs"></script>
+    <script type="module" src="motion.mjs"></script>
+  </head>
+  <body>
+    <a class="skip" href="#conteudo">Ir para o conteúdo</a>
+    <svg
+      class="icon-library"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <defs>
+        <symbol id="i-sun" viewBox="0 0 32 32">
+          <circle cx="16" cy="16" r="6" />
+          <path
+            d="M16 2v4m0 20v4M2 16h4m20 0h4M6 6l3 3m14 14 3 3M6 26l3-3M23 9l3-3"
+          />
+        </symbol>
+        <symbol id="i-leaf" viewBox="0 0 32 32">
+          <path
+            d="M25 4C8 3 2 12 8 22c10 7 20-2 17-18ZM5 28 22 10M11 21v-8m5 3h7"
+          />
+        </symbol>
+        <symbol id="i-cup" viewBox="0 0 32 32">
+          <path
+            d="M5 13h17v8a8 8 0 0 1-17 0Zm17 1h3a4 4 0 0 1 0 8h-3M3 29h23M10 8c-4-4 4-3 0-7m7 7c-4-4 4-3 0-7"
+          />
+        </symbol>
+        <symbol id="i-bed" viewBox="0 0 32 32">
+          <path
+            d="M3 28V9m26 19V16H3m0 8h26M7 16v-5h8v5m0-7h10a4 4 0 0 1 4 4v3M3 9V5"
+          />
+        </symbol>
+        <symbol id="i-water" viewBox="0 0 32 32">
+          <path
+            d="M3 20c5-5 8 5 13 0s8 5 13 0M3 27c5-5 8 5 13 0s8 5 13 0M11 16V6a3 3 0 0 1 6 0m4 10V6a3 3 0 0 1 6 0M11 9h10m-10 5h10"
+          />
+        </symbol>
+        <symbol id="i-pin" viewBox="0 0 32 32">
+          <path d="M26 13c0 8-10 16-10 16S6 21 6 13a10 10 0 0 1 20 0Z" />
+          <circle cx="16" cy="13" r="3" />
+        </symbol>
+        <symbol id="i-calendar" viewBox="0 0 32 32">
+          <rect x="4" y="6" width="24" height="23" rx="2" />
+          <path d="M10 2v8m12-8v8M4 14h24m-18 6h4m4 0h4m-12 5h4" />
+        </symbol>
+        <symbol id="i-people" viewBox="0 0 32 32">
+          <circle cx="12" cy="10" r="5" />
+          <path
+            d="M2 28v-3a10 10 0 0 1 20 0v3m0-23a5 5 0 0 1 0 10m4 4a8 8 0 0 1 4 7v2"
+          />
+        </symbol>
+        <symbol id="i-check" viewBox="0 0 32 32">
+          <path d="m6 16 7 7L27 8" />
+        </symbol>
+        <symbol id="i-close" viewBox="0 0 32 32">
+          <path d="m8 8 16 16M24 8 8 24" />
+        </symbol>
+        <symbol id="i-menu" viewBox="0 0 32 32">
+          <path d="M4 10h24M4 22h24" />
+        </symbol>
+        <symbol id="i-lock" viewBox="0 0 32 32">
+          <rect x="6" y="14" width="20" height="15" rx="2" />
+          <path d="M10 14V9a6 6 0 0 1 12 0v5m-6 6v4" />
+        </symbol>
+        <symbol id="i-grid" viewBox="0 0 32 32">
+          <rect x="4" y="4" width="9" height="9" rx="1" />
+          <rect x="19" y="4" width="9" height="9" rx="1" />
+          <rect x="4" y="19" width="9" height="9" rx="1" />
+          <rect x="19" y="19" width="9" height="9" rx="1" />
+        </symbol>
+        <symbol id="i-chart" viewBox="0 0 32 32">
+          <path d="M5 3v25h25M11 21v-6m7 6V9m7 12V3" />
+        </symbol>
+        <symbol id="i-card" viewBox="0 0 32 32">
+          <rect x="3" y="6" width="26" height="21" rx="3" />
+          <path d="M3 13h26M8 21h6" />
+        </symbol>
+        <symbol id="i-edit" viewBox="0 0 32 32">
+          <path d="m5 22-2 7 7-2L28 9l-5-5Zm15-15 5 5M16 28h13" />
+        </symbol>
+        <symbol id="i-link" viewBox="0 0 32 32">
+          <path
+            d="m13 10 4-4a7 7 0 0 1 10 10l-4 4M9 12l-4 4a7 7 0 0 0 10 10l4-4m-8-1 10-10"
+          />
+        </symbol>
+        <symbol id="i-spa" viewBox="0 0 32 32">
+          <path
+            d="M16 28C4 26 2 17 3 12c7 0 11 5 13 16Zm0 0c12-2 14-11 13-16-7 0-11 5-13 16Zm-4-13c-1-5 1-10 4-13 4 4 5 9 4 13"
+          />
+        </symbol>
+      </defs>
+    </svg>
+
+    <div id="public-site">
+      <header class="header" id="header">
+        <a class="brand" href="#inicio" aria-label="Serra do Juá, início"
+          ><img
+            src="assets/logo.png"
+            alt="Serra do Juá · Hospedagem & natureza"
+            width="232"
+            height="74"
+          /><span class="brand-location">Pirenópolis · Goiás</span></a
+        >
+        <nav id="main-nav" aria-label="Navegação principal">
+          <a href="#pousada">A pousada</a><a href="#acomodacoes">Acomodações</a
+          ><a href="#experiencias">Experiências</a
+          ><a href="#bistro">Forno & Serra</a
+          ><a href="#encontrar">Como chegar</a>
+        </nav>
+        <button
+          class="button header-book"
+          data-book
+          aria-label="Reserve seu tempo"
+        >
+          <svg aria-hidden="true"><use href="#i-calendar" /></svg
+          ><span>Reserve seu tempo</span>
+        </button>
+        <button
+          class="icon-button mobile-toggle"
+          aria-label="Abrir menu"
+          aria-controls="main-nav"
+          aria-expanded="false"
+        >
+          <svg><use href="#i-menu" /></svg>
+        </button>
+        <div class="header-progress" aria-hidden="true"></div>
+      </header>
+      <main id="conteudo">
+        <section class="hero" id="inicio">
+          <img
+            class="hero-photo"
+            src="assets/hero.webp"
+            alt="Piscina da Serra do Juá, cercada de verde e com vista para o horizonte de Pirenópolis"
+            fetchpriority="high"
+            width="2400"
+            height="1600"
+          />
+          <div class="hero-shade"></div>
+          <div class="hero-copy">
+            <p class="eyebrow">
+              <span class="small-line"></span> Pirenópolis, Goiás
+            </p>
+            <h1 id="hero-title">
+              Uma vista infinita,<br /><em>todo o tempo<br />do mundo.</em>
+            </h1>
+            <p class="hero-description" id="hero-description">
+              O sol se põe na nossa varanda.<br />Pode puxar a cadeira.
+            </p>
+            <a class="text-link light" href="#pousada">Sinta a Serra do Juá</a>
+          </div>
+          <div class="hero-side">
+            <span>Hospedagem & natureza</span><i></i
+            ><span>No alto da serra</span>
+          </div>
+          <p class="hero-bottom">Seu lugar de respirar, aqui no alto.</p>
+          <button class="photo-button" data-gallery="0">
+            <svg><use href="#i-grid" /></svg> Um olhar pela pousada
+          </button>
+        </section>
+
+        <div class="booking-wrap">
+          <form class="booking-bar" id="search-form">
+            <div class="booking-intro">
+              <svg><use href="#i-calendar" /></svg
+              ><span>Quando a gente<br />recebe você?</span>
+            </div>
+            <label
+              ><span class="label">Chegada</span
+              ><input
+                id="arrival"
+                name="arrival"
+                type="date"
+                required
+                aria-label="Data de chegada"
+            /></label>
+            <label
+              ><span class="label">Partida</span
+              ><input
+                id="departure"
+                name="departure"
+                type="date"
+                required
+                aria-label="Data de partida"
+            /></label>
+            <label class="guest-field"
+              ><span class="label">Quem vem?</span
+              ><select
+                name="adults"
+                id="adults"
+                aria-label="Quantidade de adultos"
+              >
+                <option value="1">1 adulto</option>
+                <option value="2" selected>2 adultos</option>
+                <option value="3">3 adultos</option>
+                <option value="4">4 adultos</option>
+              </select></label
+            >
+            <button class="button" type="submit">Encontrar meu descanso</button>
+            <p class="form-error" id="search-error" role="alert"></p>
+          </form>
+          <p class="preview-caption">
+            Prévia do motor de reservas · valores e disponibilidade
+            demonstrativos
+          </p>
+        </div>
+
+        <section class="intro section" id="pousada">
+          <div class="intro-art reveal">
+            <div class="arch-image">
+              <img
+                src="assets/balcony.webp"
+                alt="Uma rede na varanda com vista para a serra"
+                loading="lazy"
+                width="1100"
+                height="1400"
+              />
+            </div>
+            <img
+              class="tree-art"
+              src="assets/tree.png"
+              alt=""
+              loading="lazy"
+            /><span class="image-note">A calma tem endereço.</span>
+          </div>
+          <div class="intro-copy reveal">
+            <p class="eyebrow">Fica à vontade. Aqui é sua casa.</p>
+            <h2>Tem lugares que<br />abraçam <em>a gente.</em></h2>
+            <p>
+              Às vezes, tudo que a gente precisa é de uma janela aberta, um café
+              quentinho e alguém por perto. No alto da serra, a vida encontra um
+              outro ritmo.
+            </p>
+            <p>
+              Somos uma pousada com doze acomodações em Pirenópolis, feita para
+              descansar de verdade. A natureza faz companhia, a vista convida a
+              ficar e o tempo, enfim, é de vocês.
+            </p>
+            <div class="signature">
+              <span class="art-icon icon-sun" aria-hidden="true"></span
+              ><span>Por aqui, o pôr do sol<br />é sempre um convite.</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="scroll-chapter" aria-label="Uma pausa na Serra">
+          <div class="chapter-stage">
+            <div class="chapter-scenery" aria-hidden="true"></div>
+            <div class="chapter-wash" aria-hidden="true"></div>
+            <span class="chapter-word" aria-hidden="true">desacelere.</span>
+            <div class="chapter-copy">
+              <span class="art-icon icon-sun" aria-hidden="true"></span>
+              <p class="eyebrow">O mundo pode esperar um pouquinho.</p>
+              <h2>O horizonte é infinito.<br /><em>Este tempo é seu.</em></h2>
+              <span class="chapter-footnote"
+                >Respire. Você chegou à Serra.</span
+              >
+            </div>
+            <span class="chapter-line" aria-hidden="true"></span>
+          </div>
+        </section>
+
+        <section class="rooms section" id="acomodacoes">
+          <div class="section-head reveal">
+            <div>
+              <p class="eyebrow">Um ninho no alto da serra</p>
+              <h2>Abra a janela.<br /><em>O descanso chegou.</em></h2>
+            </div>
+            <div class="head-aside">
+              <p>
+                Texturas, luz natural e aquele aconchego<br />de quem preparou
+                tudo para receber você.
+              </p>
+              <button class="text-link" data-book>
+                Encontre sua acomodação
+              </button>
+            </div>
+          </div>
+          <div class="room-grid">
+            <article class="room-card reveal">
+              <button class="room-image" data-room="garden">
+                <img
+                  src="assets/room-garden.webp"
+                  alt="Acomodação com cama de casal e janela para o jardim"
+                  loading="lazy"
+                  width="1000"
+                  height="800"
+                /><span>Conheça por dentro</span>
+              </button>
+              <div class="room-card-title">
+                <h3>Aconchego e verde</h3>
+                <span class="art-icon icon-bed" aria-hidden="true"></span>
+              </div>
+              <p>
+                Uma janela aberta para a natureza.<br />Um convite para ficar um
+                pouco mais.
+              </p>
+              <button class="text-link" data-room="garden">
+                Explorar acomodação
+              </button>
+            </article>
+            <article class="room-card reveal">
+              <button class="room-image" data-room="view">
+                <img
+                  src="assets/room-view.webp"
+                  alt="Quarto com portas abertas para a varanda e a paisagem"
+                  loading="lazy"
+                  width="1000"
+                  height="800"
+                /><span>Conheça por dentro</span>
+              </button>
+              <div class="room-card-title">
+                <h3>Um horizonte só de vocês</h3>
+                <span class="art-icon icon-sun" aria-hidden="true"></span>
+              </div>
+              <p>
+                Do lado de fora, a imensidão.<br />Aqui dentro, tempo para os
+                dois.
+              </p>
+              <button class="text-link" data-room="view">
+                Explorar acomodação
+              </button>
+            </article>
+            <article class="room-card reveal">
+              <button class="room-image" data-room="bath">
+                <img
+                  src="assets/room-bath.webp"
+                  alt="Banheira e acabamentos de tons quentes de uma acomodação"
+                  loading="lazy"
+                  width="1000"
+                  height="800"
+                /><span>Conheça por dentro</span>
+              </button>
+              <div class="room-card-title">
+                <h3>Uma pausa para se cuidar</h3>
+                <span class="art-icon icon-spa" aria-hidden="true"></span>
+              </div>
+              <p>
+                Um banho demorado, uma conversa leve.<br />As coisas simples, no
+                seu tempo.
+              </p>
+              <button class="text-link" data-room="bath">
+                Explorar acomodação
+              </button>
+            </article>
+          </div>
+          <p class="fine-print">
+            Seleção visual das acomodações. Categorias, comodidades e tarifas
+            serão confirmadas na consulta de reserva.
+          </p>
+        </section>
+
+        <div class="fold-divider hill-divider" aria-hidden="true">
+          <svg viewBox="0 0 1440 100" preserveAspectRatio="none">
+            <path
+              d="M0 100V65C220 96 270 5 490 35S820 95 1040 32 1280 10 1440 49V100Z"
+            />
+          </svg>
+        </div>
+        <section class="experiences" id="experiencias">
+          <div class="experience-heading reveal">
+            <p class="eyebrow">Pouco compromisso. Muita presença.</p>
+            <h2>Não fazer nada<br /><em>também é um plano.</em></h2>
+            <p>O dia pode começar devagar. E continuar assim.</p>
+          </div>
+          <div class="experience-grid section">
+            <article class="experience-item reveal">
+              <div class="experience-photo tall">
+                <img
+                  src="assets/breakfast.webp"
+                  alt="Café da manhã servido com frutas, suco e quitandas"
+                  loading="lazy"
+                  width="800"
+                  height="1100"
+                />
+              </div>
+              <span class="art-icon icon-cup" aria-hidden="true"></span>
+              <h3>Manhãs com gosto de casa</h3>
+              <p>
+                Café passado, mesa posta e tempo para uma conversa sem hora de
+                terminar.
+              </p>
+            </article>
+            <article class="experience-item reveal">
+              <div class="experience-photo">
+                <img
+                  src="assets/pool.webp"
+                  alt="Piscina com espreguiçadeiras e vista panorâmica"
+                  loading="lazy"
+                  width="800"
+                  height="1000"
+                />
+              </div>
+              <span class="art-icon icon-water" aria-hidden="true"></span>
+              <h3>Um mergulho na calma</h3>
+              <p>
+                Entre um banho de sol e um horizonte inteiro para contemplar.
+              </p>
+            </article>
+            <article class="experience-item reveal">
+              <div class="experience-photo tall">
+                <img
+                  src="assets/nature.webp"
+                  alt="Caminho sombreado pelas árvores da pousada"
+                  loading="lazy"
+                  width="800"
+                  height="1100"
+                />
+              </div>
+              <span class="art-icon icon-leaf" aria-hidden="true"></span>
+              <h3>A natureza faz companhia</h3>
+              <p>
+                Ouvir os passarinhos. Sentir o vento. Voltar a reparar nos
+                pequenos detalhes.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <section class="sunset-section" data-scroll-reveal>
+          <img
+            src="assets/sunset.webp"
+            alt="O pôr do sol visto da varanda da pousada"
+            loading="lazy"
+            width="1500"
+            height="1500"
+          />
+          <div></div>
+          <blockquote class="reveal">
+            Um horizonte,<br />dois respiros leves,<br /><em
+              >todo tempo do mundo.</em
+            >
+          </blockquote>
+          <span class="label">O nosso fim de tarde, em Pirenópolis.</span
+          ><span class="sunset-caption" aria-hidden="true"
+            >um fim de tarde que fica.</span
+          >
+        </section>
+
+        <section class="bistro section" id="bistro">
+          <div class="bistro-copy reveal">
+            <img
+              class="bistro-logo"
+              src="assets/bistro.png"
+              alt="Forno & Serra Bistrô"
+              loading="lazy"
+              width="220"
+              height="130"
+            />
+            <p class="eyebrow">À mesa, a gente se encontra</p>
+            <h2>Afeto que sai<br /><em>do forno.</em></h2>
+            <p>
+              Uma boa comida tem o poder de fazer a gente ficar. No Forno &
+              Serra, o encontro continua à mesa, entre sabores, uma taça e uma
+              conversa boa.
+            </p>
+            <p>
+              O bistrô da Serra do Juá é mais um jeito de acolher. Da primeira
+              garfada até a vontade de voltar.
+            </p>
+            <button class="text-link" id="bistro-info">
+              Conheça o Forno & Serra
+            </button>
+          </div>
+          <div class="bistro-image reveal">
+            <img
+              src="assets/bistro.webp"
+              alt="Pizza artesanal servida à mesa do Forno & Serra, com vinho"
+              loading="lazy"
+              width="1000"
+              height="1200"
+            /><span class="image-note">Feito para compartilhar.</span>
+          </div>
+        </section>
+
+        <div class="scroll-ribbons" aria-hidden="true">
+          <div class="ribbon ribbon-first">
+            <span>À mesa. Com tempo.</span><span>À mesa. Com tempo.</span>
+          </div>
+          <div class="ribbon ribbon-second">
+            <span>Feito para compartilhar.</span
+            ><span>Feito para compartilhar.</span>
+          </div>
+        </div>
+        <section class="gallery-section section" id="galeria">
+          <div class="section-head reveal">
+            <div>
+              <p class="eyebrow">Um pouquinho de nós</p>
+              <h2>Antes de chegar,<br /><em>já pode sentir.</em></h2>
+            </div>
+            <button class="text-link" data-gallery="0">
+              Passeie pela galeria
+            </button>
+          </div>
+          <div class="gallery-strip">
+            <button data-gallery="1" aria-label="Ampliar foto da varanda">
+              <img
+                src="assets/balcony.webp"
+                alt="Varanda com rede"
+                loading="lazy"
+              /></button
+            ><button data-gallery="2" aria-label="Ampliar foto da acomodação">
+              <img
+                src="assets/room-view.webp"
+                alt="Acomodação com vista"
+                loading="lazy"
+              /></button
+            ><button
+              data-gallery="3"
+              aria-label="Ampliar foto do café da manhã"
+            >
+              <img
+                src="assets/breakfast.webp"
+                alt="Café da manhã"
+                loading="lazy"
+              /></button
+            ><button data-gallery="4" aria-label="Ampliar foto da natureza">
+              <img
+                src="assets/nature.webp"
+                alt="Natureza na pousada"
+                loading="lazy"
+              />
+            </button>
+          </div>
+        </section>
+
+        <section class="location section" id="encontrar">
+          <div class="reveal">
+            <p class="eyebrow">Perto de Piri. Perto de você.</p>
+            <h2>A tranquilidade<br /><em>tem endereço.</em></h2>
+            <p>
+              No alto da serra, em Pirenópolis, Goiás.<br />Com a cidade por
+              perto e a natureza na janela.
+            </p>
+            <address>
+              Rua Nossa Senhora Santana, Quadra 6, Lote 8<br />Mata do Sobrado ·
+              Pirenópolis, GO
+            </address>
+            <a
+              class="button outline"
+              href="https://www.google.com/maps/search/?api=1&query=Serra+do+Ju%C3%A1+Piren%C3%B3polis+Goi%C3%A1s"
+              target="_blank"
+              rel="noopener noreferrer"
+              ><svg><use href="#i-pin" /></svg>Ver como chegar</a
+            >
+          </div>
+          <div class="location-photo reveal">
+            <img
+              src="assets/view.webp"
+              alt="A paisagem e as montanhas vistas da Serra do Juá"
+              loading="lazy"
+              width="1200"
+              height="900"
+            /><span class="location-label">Pirenópolis · Goiás</span>
+          </div>
+        </section>
+
+        <section class="faq section">
+          <div>
+            <p class="eyebrow">Para chegar com calma</p>
+            <h2>Algumas coisas<br /><em>que você quer saber.</em></h2>
+          </div>
+          <div class="faq-list">
+            <details>
+              <summary>Como funciona a reserva pelo site?</summary>
+              <p>
+                Escolha suas datas e a acomodação, confira as condições da
+                estadia e siga para o pagamento no próprio site. Nesta prévia,
+                você pode experimentar esse caminho com dados demonstrativos e
+                sem cobrança.
+              </p>
+            </details>
+            <details>
+              <summary>Onde fica a Serra do Juá?</summary>
+              <p>
+                Ficamos em Pirenópolis, Goiás, na região da Mata do Sobrado. Use
+                o botão “Ver como chegar” para consultar a localização no mapa.
+              </p>
+            </details>
+            <details>
+              <summary>
+                Posso conhecer as acomodações antes de reservar?
+              </summary>
+              <p>
+                Sim. Explore as fotos das acomodações e a galeria. Na consulta
+                de reserva, você poderá comparar as características e condições
+                de cada categoria.
+              </p>
+            </details>
+            <details>
+              <summary>
+                Como consulto horários e políticas da hospedagem?
+              </summary>
+              <p>
+                Os horários de entrada e saída, regras para acompanhantes e pets
+                e condições de cancelamento serão apresentados antes da
+                contratação, após validação com a pousada.
+              </p>
+            </details>
+          </div>
+        </section>
+
+        <section class="final-cta reveal">
+          <img src="assets/birds.png" alt="" loading="lazy" />
+          <p class="eyebrow">A gente prepara o ninho.</p>
+          <h2>Você só precisa<br /><em>se permitir vir.</em></h2>
+          <button class="button" data-book>Reserve seu tempo</button>
+        </section>
+      </main>
+      <button
+        class="booking-float"
+        data-book
+        aria-label="Abrir reserva"
+        aria-haspopup="dialog"
+        aria-controls="booking-dialog"
+      >
+        <span class="booking-float-label"
+          >Um tempo para você.<small>Reserve sua estadia</small></span
+        ><span class="booking-orb"
+          ><svg aria-hidden="true"><use href="#i-calendar" /></svg
+          ><span>Reservar</span></span
+        >
+      </button>
+      <footer class="footer">
+        <div class="footer-main">
+          <a href="#inicio"
+            ><img
+              src="assets/logo-white.png"
+              alt="Serra do Juá · Hospedagem & natureza"
+              width="250"
+              height="90"
+          /></a>
+          <p>Uma vista infinita.<br />Todo o tempo do mundo.</p>
+          <nav aria-label="Links do rodapé">
+            <a href="#acomodacoes">Acomodações</a
+            ><a href="#bistro">Forno & Serra</a
+            ><a href="#encontrar">Como chegar</a>
+          </nav>
+        </div>
+        <div class="footer-bottom">
+          <span
+            >© <span id="year">2026</span> Serra do Juá · Pirenópolis, GO</span
+          >
+          <div>
+            <button class="footer-link" data-privacy>
+              Privacidade e cookies</button
+            ><a href="#admin">Área de gestão</a>
+          </div>
+        </div>
+      </footer>
+    </div>
+
+    <section id="admin-app" hidden aria-label="Painel de gestão"></section>
+    <dialog
+      id="booking-dialog"
+      class="booking-dialog"
+      aria-labelledby="booking-title"
+    >
+      <div id="booking-content"></div>
+    </dialog>
+    <dialog id="gallery-dialog" class="gallery-dialog">
+      <button
+        class="icon-button dialog-close"
+        aria-label="Fechar galeria"
+        data-close-gallery
+      >
+        <svg><use href="#i-close" /></svg>
+      </button>
+      <figure>
+        <img id="gallery-image" alt="" />
+        <figcaption id="gallery-caption"></figcaption>
+      </figure>
+      <div class="gallery-controls">
+        <button class="button outline" id="gallery-prev">Anterior</button
+        ><span id="gallery-count"></span
+        ><button class="button outline" id="gallery-next">Próxima</button>
+      </div>
+    </dialog>
+    <dialog id="info-dialog" class="info-dialog">
+      <button
+        class="icon-button dialog-close"
+        aria-label="Fechar informação"
+        data-close-info
+      >
+        <svg><use href="#i-close" /></svg>
+      </button>
+      <div id="info-content"></div>
+    </dialog>
+    <div class="cookie-banner" id="cookie-banner" hidden>
+      <div>
+        <p class="label">Seu tempo, suas escolhas.</p>
+        <p>
+          Usamos o essencial para o site funcionar. Você escolhe se permite a
+          mensuração de navegação e campanhas.
+        </p>
+      </div>
+      <div class="cookie-actions">
+        <button class="button outline" data-consent="essential">
+          Só o essencial</button
+        ><button class="button" data-consent="all">Permitir mensuração</button>
+      </div>
+    </div>
+    <div class="toast" id="toast" role="status" hidden></div>
+  </body>
+</html>

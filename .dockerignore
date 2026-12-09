@@ -1,0 +1,15 @@
+.git
+.github
+node_modules
+.env
+.env.*
+docs
+design
+tests
+licenses
+README.md
+coverage
+tmp
+*.log
+*.zip
+*.tar.gz

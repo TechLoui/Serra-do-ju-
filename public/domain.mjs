@@ -1,0 +1,108 @@
+export const DEMO_TODAY = "2026-12-09";
+export const rooms = [
+  {
+    id: "garden",
+    name: "Acomodação com jardim",
+    tagline: "Aconchego e verde",
+    image: "room-garden",
+    priceCents: 52000,
+    description: "Luz natural, texturas acolhedoras e o verde como companhia.",
+    features: ["Cama de casal", "Vista para o verde"],
+    capacity: 2,
+  },
+  {
+    id: "view",
+    name: "Acomodação com varanda",
+    tagline: "Um horizonte só de vocês",
+    image: "room-view",
+    priceCents: 64000,
+    description:
+      "Portas abertas para a paisagem. Um lugar para ficar junto e descansar.",
+    features: ["Cama de casal", "Varanda com vista"],
+    capacity: 2,
+  },
+  {
+    id: "bath",
+    name: "Acomodação com banheira",
+    tagline: "Uma pausa para se cuidar",
+    image: "room-bath",
+    priceCents: 78000,
+    description: "Um banho demorado e tempo para cuidar de você.",
+    features: ["Cama de casal", "Banheira"],
+    capacity: 2,
+  },
+];
+export function localISO(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+export function addDays(iso, count) {
+  const d = parseDate(iso);
+  if (!d) throw new Error("Data inválida.");
+  d.setUTCDate(d.getUTCDate() + count);
+  return d.toISOString().slice(0, 10);
+}
+export function parseDate(iso) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || "")) return null;
+  const d = new Date(`${iso}T00:00:00Z`);
+  return Number.isFinite(+d) && d.toISOString().slice(0, 10) === iso ? d : null;
+}
+export function nightsBetween(arrival, departure) {
+  const a = parseDate(arrival),
+    b = parseDate(departure);
+  if (!a || !b) return 0;
+  return Math.round((b - a) / 86400000);
+}
+export function validateStay(
+  { arrival, departure, adults },
+  today = localISO(),
+) {
+  const nights = nightsBetween(arrival, departure);
+  if (!parseDate(arrival) || !parseDate(departure))
+    return "Escolha as datas de chegada e partida.";
+  if (arrival < today)
+    return "A chegada precisa ser hoje ou em uma data futura.";
+  if (nights < 1) return "A partida precisa ser depois da chegada.";
+  if (nights > 30)
+    return "Para estadias acima de 30 noites, consulte a equipe.";
+  if (!Number.isInteger(+adults) || +adults < 1 || +adults > 4)
+    return "Escolha entre 1 e 4 adultos.";
+  return "";
+}
+export function quoteDemo(roomId, stay) {
+  const room = rooms.find((r) => r.id === roomId);
+  if (!room) throw new Error("Acomodação inválida.");
+  const nights = nightsBetween(stay.arrival, stay.departure);
+  if (nights < 1 || nights > 30) throw new Error("Período inválido.");
+  if (+stay.adults > room.capacity)
+    throw new Error("Esta acomodação demonstrativa recebe até 2 adultos.");
+  return {
+    nights,
+    nightlyCents: room.priceCents,
+    totalCents: room.priceCents * nights,
+  };
+}
+export function money(cents) {
+  return new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  }).format(cents / 100);
+}
+export function dateLabel(iso) {
+  const d = parseDate(iso);
+  return d
+    ? new Intl.DateTimeFormat("pt-BR", {
+        day: "2-digit",
+        month: "short",
+        timeZone: "UTC",
+      }).format(d)
+    : "—";
+}
+export function escapeHTML(value) {
+  return String(value ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+}
