@@ -5,6 +5,7 @@ node_modules/
 *.log
 coverage/
 tmp/
+.local-media/
 .DS_Store
 Thumbs.db
 *.pem

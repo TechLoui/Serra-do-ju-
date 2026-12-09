@@ -8,6 +8,7 @@ import {
   categories,
   publicGallery,
   publicSiteData,
+  publicAsset,
 } from "./cms.mjs";
 
 export const firebaseWebConfig = {
@@ -32,7 +33,15 @@ const permissions = {
   ],
   operator: ["overview", "bookings", "integrations"],
   finance: ["overview", "payments", "integrations"],
-  editor: ["content", "gallery", "rooms", "faq", "audit", "integrations"],
+  editor: [
+    "overview",
+    "content",
+    "gallery",
+    "rooms",
+    "faq",
+    "audit",
+    "integrations",
+  ],
 };
 const same = (a, b) => {
   if (typeof a !== "string" || typeof b !== "string") return false;
@@ -60,7 +69,11 @@ async function body(req, maximum = 16000) {
     throw fail(400, "INVALID_JSON");
   }
 }
-export function createApi({ services = null, env = process.env } = {}) {
+export function createApi({
+  services = null,
+  env = process.env,
+  mediaStore,
+} = {}) {
   const csrfKey = randomBytes(32),
     attempts = new Map();
   const csrf = (cookie) =>
@@ -112,6 +125,7 @@ export function createApi({ services = null, env = process.env } = {}) {
           200,
           publicGallery(
             services ? await services.readSection("gallery") : null,
+            services?.mediaAssets ? await services.mediaAssets() : [],
           ),
         );
       if (pathname === "/api/auth/session" && req.method === "POST") {
@@ -179,6 +193,21 @@ export function createApi({ services = null, env = process.env } = {}) {
         const parts = pathname.split("/").slice(4),
           key = parts[0];
         const allowed = permissions[user.role];
+        const assets = services.mediaAssets ? await services.mediaAssets() : [];
+        if (
+          section === "gallery" &&
+          key === "upload" &&
+          parts.length === 1 &&
+          req.method === "POST"
+        ) {
+          if (!mediaStore) throw fail(503, "MEDIA_STORAGE_NOT_CONFIGURED");
+          const asset = await mediaStore.upload(req, {
+            services,
+            user,
+            categories,
+          });
+          return json(req, res, 201, { asset: publicAsset(asset) });
+        }
         if (
           section === "gallery" &&
           key === "catalog" &&
@@ -186,9 +215,16 @@ export function createApi({ services = null, env = process.env } = {}) {
           req.method === "GET"
         )
           return json(req, res, 200, {
-            photos: mediaCatalog,
+            photos: [
+              ...mediaCatalog,
+              ...assets.filter((a) => a.kind === "photo"),
+            ].map(publicAsset),
             categories,
-            videos: publicGallery(null).videos,
+            videos: [
+              ...publicGallery(null).videos,
+              ...assets.filter((a) => a.kind === "video"),
+            ].map(publicAsset),
+            uploads: mediaStore ? await mediaStore.info() : { ready: false },
           });
         if (section === "audit") {
           const scopes = sections.filter((s) => allowed.includes(s));
@@ -214,10 +250,16 @@ export function createApi({ services = null, env = process.env } = {}) {
               !Number.isSafeInteger(value.revision)
             )
               throw fail(400, "INVALID_CONTENT");
-            const restored = validateSection(record.section, {
-              ...record[value.version],
-              revision: value.revision,
-            });
+            if (record.action.endsWith(".upload"))
+              throw fail(400, "INVALID_CONTENT");
+            const restored = validateSection(
+              record.section,
+              {
+                ...record[value.version],
+                revision: value.revision,
+              },
+              assets,
+            );
             try {
               return json(
                 req,
@@ -248,7 +290,8 @@ export function createApi({ services = null, env = process.env } = {}) {
           if (req.method === "PUT") {
             const value = validateSection(
               section,
-              await body(req, section === "gallery" ? 262144 : 65536),
+              await body(req, section === "gallery" ? 512000 : 65536),
+              assets,
             );
             try {
               return json(
@@ -267,17 +310,25 @@ export function createApi({ services = null, env = process.env } = {}) {
           throw fail(405, "METHOD_NOT_ALLOWED");
         }
         if (section === "overview" && !parts.length && req.method === "GET") {
-          const [bookings, payments, rooms, gallery] = await Promise.all([
-            allowed.includes("bookings") ? services.list("bookings") : [],
-            allowed.includes("payments") ? services.list("payments") : [],
-            services.readSection("rooms"),
-            services.readSection("gallery"),
-          ]);
+          const [bookings, payments, rooms, gallery, activity] =
+            await Promise.all([
+              allowed.includes("bookings") ? services.list("bookings") : [],
+              allowed.includes("payments") ? services.list("payments") : [],
+              services.readSection("rooms"),
+              services.readSection("gallery"),
+              allowed.includes("audit")
+                ? services.audit(sections.filter((s) => allowed.includes(s)))
+                : [],
+            ]);
           return json(req, res, 200, {
             bookings,
             payments,
             categories: rooms.items.filter((r) => r.active).length,
             photos: gallery.photos.filter((p) => p.visible).length,
+            videos: gallery.videos.filter((v) => v.visible).length,
+            mediaTotal: gallery.photos.length + gallery.videos.length,
+            activity: activity.slice(0, 5),
+            storage: mediaStore ? await mediaStore.info() : { ready: false },
             limit: 100,
           });
         }

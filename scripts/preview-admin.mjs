@@ -1,6 +1,7 @@
 // Prévia de desenvolvimento, isolada em loopback. Não é copiada para o Docker.
 import { createApp } from "../server/app.mjs";
 import { memoryServices } from "../tests/helpers/memory.mjs";
+import { fileURLToPath } from "node:url";
 if (process.env.NODE_ENV === "production")
   throw new Error("A prévia não pode ser executada em produção.");
 const port = 3005,
@@ -8,6 +9,10 @@ const port = 3005,
     NODE_ENV: "development",
     APP_ORIGIN: "http://127.0.0.1:" + port,
     ADMIN_PREVIEW_MODE: "true",
+    MEDIA_STORAGE_PATH: fileURLToPath(
+      new URL("../.local-media/preview/", import.meta.url),
+    ),
+    FFMPEG_PATH: process.env.FFMPEG_PATH,
   };
 const server = await createApp({
   services: memoryServices({ seed: true }),

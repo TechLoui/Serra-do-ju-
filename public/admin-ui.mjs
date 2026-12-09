@@ -23,9 +23,11 @@ const paths = {
   external: "M14 3h7v7M21 3l-9 9M10 5H4v15h15v-6",
   download: "M12 3v12M7 10l5 5 5-5M4 17v4h16v-4",
   logout: "M9 3H4v18h5M9 12h12M16 7l5 5-5 5",
+  upload: "M12 16V3M7 8l5-5 5 5M4 14v6h16v-6",
+  film: "M3 4h13v16H3zM16 9l5-3v12l-5-3M7 4v16M3 9h4M3 15h4",
 };
 export const icon = (name) =>
-  `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[name] || paths.overview}"/></svg>`;
+  `<svg aria-hidden="true" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name] || paths.overview}"/></svg>`;
 export const tabList = [
   ["overview", "Visão geral", "Operação"],
   ["bookings", "Reservas", "Operação"],
@@ -77,7 +79,7 @@ export function calendarDay(value) {
     : "";
 }
 export const heading = (title, description, action = "") =>
-  `<div class="workspace-heading"><div><p class="workspace-eyebrow">Serra do Juá / Gestão</p><h1>${title}</h1><p>${description}</p></div>${action ? `<div class="heading-action">${action}</div>` : ""}</div>`;
+  `<div class="workspace-heading"><span class="serra-art heading-art" aria-hidden="true"></span><div><p class="workspace-eyebrow">Serra do Juá / Gestão</p><h1>${title}</h1><p>${description}</p></div>${action ? `<div class="heading-action">${action}</div>` : ""}</div>`;
 export const empty = (title, copy, action = "") =>
   `<div class="workspace-empty">${icon("bookings")}<h2>${title}</h2><p>${copy}</p>${action}</div>`;
 export function field(

@@ -8,6 +8,7 @@ import {
 } from "../../server/cms.mjs";
 export function memoryServices({ seed = false } = {}) {
   const docs = new Map(),
+    assets = [],
     history = [],
     collections = { bookings: [], payments: [] };
   if (seed) {
@@ -64,13 +65,13 @@ export function memoryServices({ seed = false } = {}) {
       return { ...services.user };
     },
     async readSection(section) {
-      return mergeSection(section, docs.get(section));
+      return mergeSection(section, docs.get(section), assets);
     },
     async saveSection(section, value, user, meta = {}) {
-      const old = mergeSection(section, docs.get(section));
+      const old = mergeSection(section, docs.get(section), assets);
       if (old.revision !== value.revision) throw new Error("REVISION_CONFLICT");
       const next = {
-        ...validateSection(section, value),
+        ...validateSection(section, value, assets),
         revision: old.revision + 1,
       };
       docs.set(section, structuredClone(next));
@@ -82,7 +83,7 @@ export function memoryServices({ seed = false } = {}) {
         actorEmail: user.email || "",
         revision: next.revision,
         summary: sectionLabels[section],
-        before: validateSection(section, old),
+        before: validateSection(section, old, assets),
         after: structuredClone(next),
         createdAt: new Date().toISOString(),
       });
@@ -90,6 +91,23 @@ export function memoryServices({ seed = false } = {}) {
     },
     async content() {
       return services.readSection("content");
+    },
+    async mediaAssets() {
+      return structuredClone(assets);
+    },
+    async addMedia(record, user) {
+      assets.push(structuredClone(record));
+      history.unshift({
+        id: randomUUID(),
+        section: "gallery",
+        action: "gallery.upload",
+        actor: user.uid,
+        actorEmail: user.email,
+        assetId: record.id,
+        assetTitle: record.title,
+        summary: "Upload de mídia",
+        createdAt: new Date().toISOString(),
+      });
     },
     async saveContent(value, user) {
       return services.saveSection("content", value, user);

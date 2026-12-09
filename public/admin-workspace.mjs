@@ -14,6 +14,8 @@ import {
   currency,
   downloadCsv,
 } from "./admin-ui.mjs";
+import { uploadMarkup, bindUploader, fileSize } from "./admin-upload.mjs";
+import { dashboardMarkup } from "./admin-dashboard.mjs";
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 const names = Object.fromEntries(tabList.map(([id, label]) => [id, label]));
@@ -114,6 +116,27 @@ export function createWorkspace({
   }
   async function catalogueData() {
     return (catalogue ||= await api("admin/gallery/catalog"));
+  }
+  async function openUpload() {
+    if (!(await mayLeave())) return;
+    if (dirty) {
+      edit(loaded);
+      renderEditor();
+    }
+    await catalogueData();
+    modal("Enviar fotos e vídeos", uploadMarkup(catalogue), (root) =>
+      bindUploader(root, {
+        catalogue,
+        csrf: session.csrf,
+        onComplete: async () => {
+          catalogue = null;
+          await render();
+          notice(
+            "Arquivos no acervo. Revise a galeria e publique o que desejar.",
+          );
+        },
+      }),
+    );
   }
   function setDirty() {
     dirty = JSON.stringify(draft) !== JSON.stringify(loaded);
@@ -256,7 +279,7 @@ export function createWorkspace({
     return `<form id="editor-form"><div class="faq-editor-list">${draft.items.map((f, i) => `<section class="workspace-panel faq-editor-card"><div class="editor-card-head"><span class="item-number">Pergunta ${String(i + 1).padStart(2, "0")}</span><div><button type="button" class="small-icon" data-move="${i}" data-delta="-1" aria-label="Mover pergunta ${i + 1} para cima" ${!i ? "disabled" : ""}>↑</button><button type="button" class="small-icon" data-move="${i}" data-delta="1" aria-label="Mover pergunta ${i + 1} para baixo" ${i === draft.items.length - 1 ? "disabled" : ""}>↓</button><button type="button" class="small-icon danger-text" data-remove="${i}" aria-label="Remover pergunta ${i + 1}">${icon("close")}</button></div></div>${field("Pergunta", `items.${i}.question`, f.question, { max: 140 })}${field("Resposta", `items.${i}.answer`, f.answer, { type: "textarea", max: 800, rows: 3 })}${checkbox("Exibir no site", `items.${i}.visible`, f.visible)}</section>`).join("") || empty("Nenhuma pergunta cadastrada.", "Adicione respostas para as dúvidas mais comuns de quem vai chegar.")}</div><button type="button" class="secondary-button" data-add ${draft.items.length >= 20 ? "disabled" : ""}>${icon("plus")} Adicionar pergunta</button>${savebar()}</form>`;
   }
   function mediaEditor() {
-    return `<div class="workspace-panel media-intro"><div><h2>O acervo da Serra</h2><p>Organize a página Galeria e as fotos do bistrô. Ocultar uma foto muda sua exibição; o arquivo continua público no acervo.</p></div><span class="count-chip">${draft.photos.length} fotos · ${draft.videos.length} vídeos</span></div><div class="media-toolbar"><label class="search-field">${icon("search")}<input type="search" id="media-search" placeholder="Buscar foto ou descrição" aria-label="Buscar foto" value="${esc(filters.query)}"></label><select id="media-category" aria-label="Filtrar ambiente"><option value="">Todos os ambientes</option>${Object.entries(
+    return `<section class="media-upload-banner"><div><span class="serra-art art-gallery" aria-hidden="true"></span><div><p class="workspace-eyebrow">A Serra, em novas perspectivas</p><h2>O próximo olhar pode ser seu.</h2><p>Envie fotos e filmes. Revise com calma, publique com cuidado.</p></div></div><button class="button" type="button" data-open-upload>${icon("upload")} Enviar arquivos</button></section><div class="workspace-panel media-intro"><div><h2>O acervo da Serra</h2><p>Organize a página Galeria e as fotos do bistrô. Ocultar uma foto muda sua exibição; o arquivo continua público no acervo.</p></div><span class="count-chip">${draft.photos.length} fotos · ${draft.videos.length} vídeos</span></div><div class="media-toolbar"><label class="search-field">${icon("search")}<input type="search" id="media-search" placeholder="Buscar foto ou descrição" aria-label="Buscar foto" value="${esc(filters.query)}"></label><select id="media-category" aria-label="Filtrar ambiente"><option value="">Todos os ambientes</option>${Object.entries(
       catalogue.categories,
     )
       .map(
@@ -455,66 +478,8 @@ export function createWorkspace({
       );
     }
   }
-  function metric(label, value, copy, name) {
-    return `<article class="workspace-metric"><div><span>${label}</span>${icon(name)}</div><strong>${value}</strong><small>${copy}</small></article>`;
-  }
-  function inRange(record) {
-    const date = calendarDay(record.createdAt || record.arrival);
-    if (!date) return false;
-    const since = new Date(today() + "T12:00:00Z");
-    since.setUTCDate(since.getUTCDate() - rangeDays + 1);
-    return date >= since.toISOString().slice(0, 10) && date <= today();
-  }
   function renderOverview() {
-    const bookings = overview.bookings.filter(inRange),
-      payments = overview.payments.filter(inRange),
-      paid = payments.filter((p) => p.state === "paid"),
-      revenue = paid.reduce(
-        (sum, p) =>
-          sum + (Number.isSafeInteger(p.amountCents) ? p.amountCents : 0),
-        0,
-      );
-    const finance = session.permissions.includes("payments"),
-      operations = session.permissions.includes("bookings");
-    const dates = Array.from({ length: rangeDays }, (_, i) => {
-        const d = new Date(today() + "T12:00:00Z");
-        d.setUTCDate(d.getUTCDate() - rangeDays + 1 + i);
-        return d.toISOString().slice(0, 10);
-      }),
-      values = dates.map((d) =>
-        paid
-          .filter((p) => calendarDay(p.createdAt) === d)
-          .reduce((s, p) => s + (p.amountCents || 0), 0),
-      ),
-      max = Math.max(...values, 1);
-    page.innerHTML =
-      heading(
-        "Cada detalhe faz a diferença.",
-        "Reservas, presença digital e o cuidado com quem vai chegar.",
-        `<select id="overview-period" aria-label="Período do dashboard"><option value="7" ${rangeDays === 7 ? "selected" : ""}>Últimos 7 dias</option><option value="30" ${rangeDays === 30 ? "selected" : ""}>Últimos 30 dias</option></select>`,
-      ) +
-      `<div class="workspace-metrics">${operations ? metric("Reservas confirmadas", bookings.filter((b) => b.state === "confirmed").length, "Criadas no período", "bookings") : ""}${finance ? metric("Pagamentos aprovados", currency(revenue), "Valor efetivamente pago no período", "payments") : ""}${operations ? metric("Aguardando pagamento", bookings.filter((b) => ["payment_pending", "pending"].includes(b.state)).length, "Reservas que precisam de acompanhamento", "audit") : ""}${metric("Categorias no site", overview.categories, overview.photos + " fotos publicadas na galeria", "rooms")}</div><div class="overview-grid"><section class="workspace-panel revenue-panel">${sectionTitle(finance ? "Recebimentos por dia" : "Sua operação em um só lugar", finance ? "Pagamentos aprovados · até 100 registros mais recentes" : "Acompanhe reservas e o conteúdo da pousada.")}${finance && paid.length ? `<div class="revenue-bars" role="img" aria-label="Recebimentos de ${currency(revenue)} no período">${values.map((v, i) => `<div><span style="height:${Math.max((v / max) * 100, 1)}%" title="${date(dates[i])}: ${currency(v)}"></span></div>`).join("")}</div><div class="chart-axis"><span>${date(dates[0])}</span><span>${date(dates.at(-1))}</span></div>` : empty("O próximo capítulo começa aqui.", finance ? "Os recebimentos aparecerão após a conexão e homologação da Cielo." : "As reservas diretas aparecerão após a conexão com o Artax.")}</section><section class="workspace-panel quick-actions">${sectionTitle("Cuide da sua presença digital")}<div>${[
-        [
-          "content",
-          "Atualizar a abertura",
-          "Mensagem e imagem da página inicial",
-        ],
-        [
-          "gallery",
-          "Organizar a galeria",
-          "Fotos e filmes dos nossos ambientes",
-        ],
-        ["rooms", "Revisar acomodações", "Categorias e destaques do site"],
-        ["integrations", "Acompanhar conexões", "Artax, Cielo e campanhas"],
-      ]
-        .filter(([id]) => session.permissions.includes(id))
-        .map(
-          ([id, title, copy]) =>
-            `<button data-tab="${id}">${icon(id)}<span><strong>${title}</strong><small>${copy}</small></span>${icon("arrow")}</button>`,
-        )
-        .join(
-          "",
-        )}</div></section></div>${operations ? `<section class="workspace-panel"><div class="panel-title-row">${sectionTitle("Últimas reservas", "Até 100 registros recentes; filtros do período são aplicados sobre essa seleção.")}<button class="text-link" data-tab="bookings">Ver reservas ↗</button></div>${overview.bookings.length ? recordTable(overview.bookings.slice(0, 5), "bookings") : empty("Ainda não há reservas sincronizadas.", "Assim que o Artax estiver conectado, as próximas chegadas aparecerão aqui.")}</section>` : ""}`;
+    page.innerHTML = dashboardMarkup(overview, session.permissions, rangeDays);
     $("#overview-period").onchange = (e) => {
       rangeDays = +e.target.value;
       renderOverview();
@@ -630,6 +595,12 @@ export function createWorkspace({
   async function auditDetail(id) {
     try {
       const row = await api("admin/audit/" + id);
+      if (row.action.endsWith(".upload"))
+        return modal(
+          "Arquivo adicionado ao acervo",
+          `<div class="upload-history"><span class="serra-art art-gallery" aria-hidden="true"></span><h3>${esc(row.assetTitle || "Nova mídia")}</h3><p>${date(row.createdAt, true)} · ${esc(row.actorEmail || "Equipe Serra")}</p><p>O arquivo foi preparado para o site. Sua exibição é definida nas publicações da galeria.</p></div>`,
+        );
+
       modal(
         "Detalhes da publicação",
         `<p class="muted-copy">${date(row.createdAt, true)} · ${esc(row.actorEmail || "Equipe Serra")} · ${esc(names[row.section])}</p><div class="audit-compare"><section><span class="workspace-eyebrow">Antes da alteração</span>${snapshot(row.section, row.before)}</section><section><span class="workspace-eyebrow">Versão publicada</span>${snapshot(row.section, row.after)}</section></div><p class="muted-copy">Restaurar cria uma nova publicação. O histórico continua preservado.</p><div class="modal-actions"><button class="secondary-button" data-restore="before">Restaurar versão anterior</button><button class="button" data-restore="after">Restaurar esta publicação</button></div>`,
@@ -663,6 +634,7 @@ export function createWorkspace({
     }
   }
   async function render() {
+    document.body.dataset.adminSection = tab;
     const token = ++request;
     page.oninput = null;
     loaded = draft = null;
@@ -740,7 +712,7 @@ export function createWorkspace({
             "Uma história bem cuidada.",
             "Consulte as publicações recentes e restaure versões com segurança.",
           ) +
-          `<section class="workspace-panel">${historyRows.length ? `<div class="audit-timeline">${historyRows.map((r) => `<button data-audit="${r.id}"><span class="audit-dot">${icon(r.section)}</span><span><strong>${esc(names[r.section] || r.summary)}${r.action.endsWith("restore") ? " · versão restaurada" : ""}</strong><small>${date(r.createdAt, true)} · ${esc(r.actorEmail || "Equipe Serra")}</small></span><span class="audit-version">Versão ${r.revision}</span>${icon("arrow")}</button>`).join("")}</div>` : empty("A história começa com a primeira publicação.", "As alterações do site serão registradas aqui com data, autoria e versão.")}</section>`;
+          `<section class="workspace-panel">${historyRows.length ? `<div class="audit-timeline">${historyRows.map((r) => `<button data-audit="${r.id}"><span class="audit-dot">${icon(r.section)}</span><span><strong>${esc(names[r.section] || r.summary)}${r.action.endsWith("restore") ? " · versão restaurada" : ""}</strong><small>${date(r.createdAt, true)} · ${esc(r.actorEmail || "Equipe Serra")}</small></span><span class="audit-version">${r.action.endsWith(".upload") ? "Arquivo enviado" : "Versão " + r.revision}</span>${icon("arrow")}</button>`).join("")}</div>` : empty("A história começa com a primeira publicação.", "As alterações do site serão registradas aqui com data, autoria e versão.")}</section>`;
       }
     } catch (e) {
       if (token !== request) return;
@@ -775,6 +747,7 @@ export function createWorkspace({
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.tab) return navigate(b.dataset.tab);
+    if (b.hasAttribute("data-open-upload")) return openUpload();
     if (b.hasAttribute("data-refresh")) {
       if (await mayLeave()) render();
       return;

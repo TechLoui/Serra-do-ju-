@@ -12,12 +12,12 @@ Provisionado em 9 de dezembro de 2026: projeto `serra-do-jua`, app Web “Serra 
 
 authenticationReady indica configuração do SDK, não teste remoto da credencial.
 
-| Perfil   | Acesso                                                                    |
-| -------- | ------------------------------------------------------------------------- |
-| admin    | Todos os módulos                                                          |
-| operator | Visão geral, reservas, integrações                                        |
-| finance  | Visão geral, financeiro, integrações                                      |
-| editor   | Abertura, galeria, acomodações, FAQ, histórico dessas áreas e integrações |
+| Perfil   | Acesso                                                                                                                   |
+| -------- | ------------------------------------------------------------------------------------------------------------------------ |
+| admin    | Todos os módulos                                                                                                         |
+| operator | Visão geral, reservas, integrações                                                                                       |
+| finance  | Visão geral, financeiro, integrações                                                                                     |
+| editor   | Visão geral sem financeiro/reservas, abertura, galeria e uploads, acomodações, FAQ, histórico dessas áreas e integrações |
 
 Cadastro público não concede perfil. Perfis e autorização UID são administrados fora do painel. Para revogar acesso de UID/e-mail, remover também a variável correspondente. Logout remove cookie local, sem revogar todas as sessões.
 

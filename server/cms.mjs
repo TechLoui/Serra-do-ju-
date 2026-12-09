@@ -68,18 +68,50 @@ const defaultGallery = {
     order: i,
   })),
 };
-export function sectionDefault(section) {
+export function catalogMaps(assets = []) {
+  return {
+    photos: new Map(
+      [...mediaCatalog, ...assets.filter((a) => a.kind === "photo")].map(
+        (a) => [a.id, a],
+      ),
+    ),
+    films: new Map([
+      ...filmById,
+      ...assets.filter((a) => a.kind === "video").map((a) => [a.id, a]),
+    ]),
+  };
+}
+export function sectionDefault(section, assets = []) {
   if (!sections.includes(section)) throw new Error("INVALID_SECTION");
-  return structuredClone(
+  const value = structuredClone(
     section === "gallery" ? defaultGallery : defaults[section],
   );
+  if (section === "gallery")
+    for (const a of assets) {
+      if (a.kind === "photo")
+        value.photos.push({
+          id: a.id,
+          alt: a.alt,
+          category: a.category,
+          visible: false,
+          order: value.photos.length,
+        });
+      else if (a.kind === "video")
+        value.videos.push({
+          id: a.id,
+          title: a.title,
+          visible: false,
+          order: value.videos.length,
+        });
+    }
+  return value;
 }
-export function mergeSection(section, saved) {
-  const base = sectionDefault(section);
+export function mergeSection(section, saved, assets = []) {
+  const base = sectionDefault(section, assets);
   if (!saved) return base;
   const value = { ...base, ...saved };
   if (section === "content")
-    value.heroPhotoId = photoById.has(value.heroPhotoId)
+    value.heroPhotoId = catalogMaps(assets).photos.has(value.heroPhotoId)
       ? value.heroPhotoId
       : "scene-hero";
   if (section === "settings")
@@ -115,13 +147,13 @@ function list(v, max) {
 function unique(values) {
   if (new Set(values).size !== values.length) invalid();
 }
-export function validateSection(section, value) {
+export function validateSection(section, value, assets = []) {
   if (!value || !Number.isSafeInteger(value.revision) || value.revision < 0)
     invalid();
   const revision = value.revision;
   if (section === "content") {
     const c = { ...sectionDefault(section), ...value };
-    if (!photoById.has(c.heroPhotoId)) invalid();
+    if (!catalogMaps(assets).photos.has(c.heroPhotoId)) invalid();
     return {
       revision,
       title: text(c.title, 110),
@@ -173,7 +205,11 @@ export function validateSection(section, value) {
   if (section === "rooms") {
     const units = [];
     const items = list(value.items, 12).map((r) => {
-      if (!r || (r.photoId !== null && !photoById.has(r.photoId))) invalid();
+      if (
+        !r ||
+        (r.photoId !== null && !catalogMaps(assets).photos.has(r.photoId))
+      )
+        invalid();
       const roomUnits = list(r.units, 12);
       for (const unit of roomUnits) {
         if (!Number.isInteger(unit) || unit < 1 || unit > 12) invalid();
@@ -208,10 +244,15 @@ export function validateSection(section, value) {
     return { revision, items };
   }
   if (section === "gallery") {
-    const photos = list(value.photos, manifest.photos.length).map((p) => {
+    const maps = catalogMaps(assets);
+    const photos = list(
+      value.photos,
+      manifest.photos.length + assets.length,
+    ).map((p) => {
       if (
         !p ||
-        !galleryById.has(p.id) ||
+        !maps.photos.has(p.id) ||
+        p.id.startsWith("scene-") ||
         !Object.hasOwn(categories, p.category) ||
         !Number.isInteger(p.order) ||
         p.order < 0 ||
@@ -226,10 +267,10 @@ export function validateSection(section, value) {
         order: p.order,
       };
     });
-    const videos = list(value.videos, films.length).map((v) => {
+    const videos = list(value.videos, films.length + assets.length).map((v) => {
       if (
         !v ||
-        !filmById.has(v.id) ||
+        !maps.films.has(v.id) ||
         !Number.isInteger(v.order) ||
         v.order < 0 ||
         v.order > 10000
@@ -244,29 +285,40 @@ export function validateSection(section, value) {
     });
     unique(photos.map((p) => p.id));
     unique(videos.map((v) => v.id));
-    return mergeSection(section, { revision, photos, videos });
+    return mergeSection(section, { revision, photos, videos }, assets);
   }
   invalid();
 }
-export function publicGallery(value) {
-  const gallery = validateSection("gallery", mergeSection("gallery", value));
+export function publicGallery(value, assets = []) {
+  const gallery = validateSection(
+      "gallery",
+      mergeSection("gallery", value, assets),
+      assets,
+    ),
+    maps = catalogMaps(assets);
   return {
     categories,
     photos: gallery.photos
       .filter((p) => p.visible)
       .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
       .map((p) => ({
-        ...galleryById.get(p.id),
+        ...publicAsset(maps.photos.get(p.id)),
         alt: p.alt,
         category: p.category,
       })),
     videos: gallery.videos
       .filter((v) => v.visible)
       .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
-      .map((v) => ({ ...filmById.get(v.id), id: v.id, title: v.title })),
+      .map((v) => ({
+        ...publicAsset(maps.films.get(v.id)),
+        id: v.id,
+        title: v.title,
+      })),
   };
 }
 export async function publicSiteData(services) {
+  const assets = services?.mediaAssets ? await services.mediaAssets() : [],
+    maps = catalogMaps(assets);
   const data = Object.fromEntries(
     await Promise.all(
       ["content", "settings", "rooms", "faq"].map(async (section) => [
@@ -276,13 +328,38 @@ export async function publicSiteData(services) {
           mergeSection(
             section,
             services ? await services.readSection(section) : null,
+            assets,
           ),
+          assets,
         ),
       ]),
     ),
   );
-  data.heroPhoto = photoById.get(data.content.heroPhotoId);
+  data.heroPhoto = publicAsset(maps.photos.get(data.content.heroPhotoId));
+  data.rooms.items = data.rooms.items.map((r) => ({
+    ...r,
+    photo: r.photoId ? publicAsset(maps.photos.get(r.photoId)) : null,
+  }));
   return data;
+}
+export function publicAsset(a) {
+  const result = {};
+  for (const key of [
+    "id",
+    "kind",
+    "src",
+    "thumb",
+    "poster",
+    "alt",
+    "category",
+    "title",
+    "width",
+    "height",
+    "duration",
+    "bytes",
+  ])
+    if (a?.[key] !== undefined) result[key] = a[key];
+  return result;
 }
 export function safeRecord(record) {
   const result = { id: record.id };

@@ -80,7 +80,7 @@ siteData
         .filter((r) => r.active)
         .map(
           (r, i) =>
-            `<article class="category-card ${r.featured ? "premium" : ""}">${r.photoId ? `<img class="category-photo" src="${r.photoId.startsWith("scene-") ? "/assets/" + r.photoId.slice(6) + ".webp" : "/assets/gallery/" + r.photoId + ".webp"}" alt="${esc(r.name)}" loading="lazy">` : ""}<span class="category-index">${String(i + 1).padStart(2, "0")}${r.featured ? " / Destaque" : ""}</span><h3>${esc(r.name)}</h3><p>${esc(r.description)}</p><span class="category-units">${r.units.length ? "UH" + (r.units.length > 1 ? "s " : " ") + r.units.join(", ") : "Consulte as opções com a equipe"}</span><button class="text-link" data-book>Planejar minha estadia ↗</button></article>`,
+            `<article class="category-card ${r.featured ? "premium" : ""}">${r.photoId ? `<img class="category-photo" src="${r.photo?.src || (r.photoId.startsWith("scene-") ? "/assets/" + r.photoId.slice(6) + ".webp" : "/assets/gallery/" + r.photoId + ".webp")}" alt="${esc(r.name)}" loading="lazy">` : ""}<span class="category-index">${String(i + 1).padStart(2, "0")}${r.featured ? " / Destaque" : ""}</span><h3>${esc(r.name)}</h3><p>${esc(r.description)}</p><span class="category-units">${r.units.length ? "UH" + (r.units.length > 1 ? "s " : " ") + r.units.join(", ") : "Consulte as opções com a equipe"}</span><button class="text-link" data-book>Planejar minha estadia ↗</button></article>`,
         )
         .join("");
     if ($(".faq-list")) {

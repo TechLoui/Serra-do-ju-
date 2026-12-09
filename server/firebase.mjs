@@ -19,6 +19,23 @@ export function firebaseServices(env = process.env) {
     initializeApp({ credential: cert(credential) }, "serra");
   const auth = getAuth(app),
     db = getFirestore(app);
+  let assetCache,
+    assetTime = 0;
+  const mediaAssets = () => {
+    if (!assetCache || Date.now() - assetTime > 3600000) {
+      assetTime = Date.now();
+      assetCache = db
+        .collection("media")
+        .limit(501)
+        .get()
+        .then((s) => s.docs.map((d) => ({ ...d.data(), id: d.id })))
+        .catch((e) => {
+          assetCache = null;
+          throw e;
+        });
+    }
+    return assetCache;
+  };
   const roleFor = (claims) => {
     const role = claims.serraRole;
     if (["admin", "operator", "finance", "editor"].includes(role)) return role;
@@ -38,35 +55,42 @@ export function firebaseServices(env = process.env) {
   };
   const readSection = async (section) => {
     const snap = await db.doc("site/" + section).get();
-    return mergeSection(section, snap.exists ? snap.data() : null);
+    return mergeSection(
+      section,
+      snap.exists ? snap.data() : null,
+      await mediaAssets(),
+    );
   };
   const saveSection = async (section, value, user, meta = {}) =>
-    db.runTransaction(async (tx) => {
-      const ref = db.doc("site/" + section),
-        snap = await tx.get(ref),
-        old = mergeSection(section, snap.exists ? snap.data() : null);
-      if (value.revision !== old.revision) throw new Error("REVISION_CONFLICT");
-      const clean = validateSection(section, value),
-        next = { ...clean, revision: old.revision + 1 };
-      tx.set(ref, {
-        ...next,
-        updatedAt: FieldValue.serverTimestamp(),
-        updatedBy: user.uid,
-      });
-      tx.create(db.collection("audit").doc(), {
-        section,
-        action: section + "." + (meta.action || "update"),
-        actor: user.uid,
-        actorEmail: user.email || "",
-        before: validateSection(section, old),
-        after: next,
-        revision: next.revision,
-        summary: sectionLabels[section],
-        ...(meta.source ? { source: meta.source } : {}),
-        createdAt: FieldValue.serverTimestamp(),
-      });
-      return next;
-    });
+    mediaAssets().then((assets) =>
+      db.runTransaction(async (tx) => {
+        const ref = db.doc("site/" + section),
+          snap = await tx.get(ref),
+          old = mergeSection(section, snap.exists ? snap.data() : null, assets);
+        if (value.revision !== old.revision)
+          throw new Error("REVISION_CONFLICT");
+        const clean = validateSection(section, value, assets),
+          next = { ...clean, revision: old.revision + 1 };
+        tx.set(ref, {
+          ...next,
+          updatedAt: FieldValue.serverTimestamp(),
+          updatedBy: user.uid,
+        });
+        tx.create(db.collection("audit").doc(), {
+          section,
+          action: section + "." + (meta.action || "update"),
+          actor: user.uid,
+          actorEmail: user.email || "",
+          before: validateSection(section, old, assets),
+          after: next,
+          revision: next.revision,
+          summary: sectionLabels[section],
+          ...(meta.source ? { source: meta.source } : {}),
+          createdAt: FieldValue.serverTimestamp(),
+        });
+        return next;
+      }),
+    );
   const auditDetail = async (id) => {
     const snap = await db.doc("audit/" + id).get();
     if (!snap.exists) return null;
@@ -104,6 +128,23 @@ export function firebaseServices(env = process.env) {
     content: () => readSection("content"),
     saveContent: (value, user) => saveSection("content", value, user),
     readSection,
+    mediaAssets,
+    async addMedia(record, user) {
+      const batch = db.batch();
+      batch.create(db.doc("media/" + record.id), record);
+      batch.create(db.collection("audit").doc(), {
+        section: "gallery",
+        action: "gallery.upload",
+        actor: user.uid,
+        actorEmail: user.email || "",
+        summary: "Upload de " + (record.kind === "photo" ? "foto" : "vídeo"),
+        assetId: record.id,
+        assetTitle: record.title,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      await batch.commit();
+      assetCache = null;
+    },
     saveSection,
     auditDetail,
     async audit(allowed) {

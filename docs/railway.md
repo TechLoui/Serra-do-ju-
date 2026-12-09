@@ -10,4 +10,4 @@ Projeto Serra do Juá, TechLoui/Serra-do-ju-, main. [Site](https://serra-do-ju-p
 
 Push publica novo container. Conferir deployment successful, health, galeria, login, gestão anônima 401 e checkout bloqueado. Noindex até abertura oficial. Atualizar APP_ORIGIN ao adicionar domínio próprio.
 
-Mídia no Git/container. Upload futuro requer storage dedicado. Filesystem efêmero Railway não persiste conteúdo. CMS salva Firestore.
+Acervo original no Git/container. Novos uploads usam volume em /data, com MEDIA_STORAGE_PATH=/data/media; catálogo em Firestore. Ver docs/media.md. Volume criado: fee70f16-e836-4374-99bc-7080f6b6a2d6. O entrypoint prepara o diretório e executa o Node como usuário node. Filesystem efêmero não recebe uploads em produção.

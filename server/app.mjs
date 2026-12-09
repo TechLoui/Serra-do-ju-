@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createApi } from "./api.mjs";
 import { firebaseServices } from "./firebase.mjs";
+import { createMediaStore } from "./media.mjs";
 
 const defaultRoot = fileURLToPath(new URL("../public/", import.meta.url));
 const mimeTypes = {
@@ -30,7 +31,7 @@ const headers = {
   "X-Robots-Tag": "noindex, nofollow",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
   "Content-Security-Policy":
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'",
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; font-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'",
 };
 
 function send(
@@ -71,9 +72,11 @@ export async function createApp({
   publicRoot = defaultRoot,
   services = firebaseServices(),
   env = process.env,
+  mediaStore = createMediaStore(env),
 } = {}) {
   const root = await realpath(publicRoot);
-  const api = createApi({ services, env });
+  if (env.MEDIA_STORAGE_PATH) await mediaStore.info();
+  const api = createApi({ services, env, mediaStore });
   return http.createServer(async (req, res) => {
     try {
       let pathname;
@@ -88,6 +91,11 @@ export async function createApp({
 
       if (pathname === "/api" || pathname.startsWith("/api/")) {
         await api(req, res, pathname, json);
+        return;
+      }
+      if (pathname.startsWith("/media/")) {
+        if (!(await mediaStore.serve(req, res, pathname, headers)))
+          json(req, res, 404, { error: "NOT_FOUND" });
         return;
       }
 

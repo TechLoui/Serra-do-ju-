@@ -31,7 +31,9 @@ Login troca token recente por sessão HttpOnly, SameSite Strict, Secure em produ
 
 O painel edita a abertura (textos, imagem e vídeo), organiza as 184 fotos e seis filmes da galeria, apresenta categorias/UHs, perguntas frequentes, contatos e informações de estadia. Cada publicação tem revisão, autoria e histórico restaurável. Reservas e pagamentos têm consulta, filtros, detalhes e exportação CSV; não permitem cobrar, cancelar ou alterar inventário. Dashboard respeita as permissões e usa até 100 registros recentes. Marketing apresenta as conexões pendentes, sem métricas inventadas.
 
-Tarifas, inventário, usuários e upload de novos arquivos não são editados no painel. Checkout de domínio tem testes por portas; adapters operacionais e webhooks não implementados. [Configuração Cielo](docs/cielo-setup.md).
+O painel recebe fotos e vídeos com fila, progresso, validação e preparação para o site. Uploads começam sem publicação; a equipe revisa antes de exibir. Arquivos usam volume Railway e catálogo Firestore. Veja [mídia e uploads](docs/media.md). Dashboard com banner real, ícones próprios, recebimentos diários, distribuição de reservas, agenda de chegadas, origens, atalhos e atividade, respeitando o perfil e os registros disponíveis.
+
+Tarifas, inventário e usuários dependem das integrações e administração Firebase. Checkout de domínio tem testes por portas; adapters operacionais e webhooks não implementados. [Configuração Cielo](docs/cielo-setup.md).
 
 Para revisar o painel sem credenciais, execute `node scripts/preview-admin.mjs` e abra `http://127.0.0.1:3005/admin`. A prévia é exclusiva do computador local, usa dados fictícios em memória e identifica isso na tela. As publicações afetam somente o site nessa mesma porta. O Docker não inclui esse script nem seus dados; o acesso online exige Firebase e usuário autorizado.
 
@@ -39,6 +41,6 @@ Veja [Firebase](docs/firebase.md), [integrações](docs/integrations.md), [arqui
 
 ## Organização
 
-`public/` é o único diretório servido. `server/` contém HTTP, APIs, Firebase e contratos. `tests/` verifica autenticação, permissões, CSRF, domínio e HTTP. `scripts/` contém sintaxe e preparação de mídia; `docs/`, estado operacional; `design/`, artes; `licenses/`, fontes.
+`public/` guarda os arquivos estáticos; `/media/` serve as versões preparadas dos uploads no volume. `server/` contém HTTP, APIs, Firebase e contratos. `tests/` verifica autenticação, permissões, CSRF, domínio e HTTP. `scripts/` contém sintaxe e preparação de mídia; `docs/`, estado operacional; `design/`, artes; `licenses/`, fontes.
 
 Contratos, briefing bruto, originais, dados pessoais e chaves privadas não integram o Git. Configuração Web Firebase pública não concede autorização administrativa. Firestore bloqueia acesso direto pelo navegador.
