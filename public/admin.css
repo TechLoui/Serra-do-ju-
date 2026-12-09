@@ -1,0 +1,349 @@
+.management {
+  background: #f4f5f1;
+}
+.login-layout {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  min-height: 100svh;
+}
+.login-landscape {
+  position: relative;
+  min-height: 760px;
+  background: #413f27;
+  color: white;
+  overflow: hidden;
+}
+.login-landscape > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  position: absolute;
+}
+.login-landscape:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #20251566, #131b1288 70%, #111a13cc);
+}
+.login-landscape > div {
+  position: relative;
+  z-index: 1;
+  padding: 60px 10%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  justify-content: center;
+}
+.login-landscape a {
+  margin-bottom: auto;
+}
+.login-logo {
+  width: 235px;
+}
+.login-landscape .eyebrow {
+  margin-top: 100px;
+  color: #f1ddbc;
+}
+.login-landscape h1 {
+  font-family: var(--display);
+  font-size: clamp(40px, 4.4vw, 72px);
+  line-height: 1.12;
+  font-weight: 300;
+  margin: 20px 0;
+}
+.login-landscape > div > p:last-child {
+  margin-bottom: 80px;
+  font-size: 21px;
+}
+.landscape-caption {
+  position: absolute;
+  z-index: 2;
+  bottom: 40px;
+  left: 10%;
+  font: 12px var(--label);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+.login-panel {
+  padding: 45px clamp(25px, 6vw, 110px) 25px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.login-back {
+  font: 13px var(--label);
+  align-self: flex-end;
+}
+.login-form-wrap {
+  max-width: 410px;
+  width: 100%;
+  margin: auto;
+}
+.login-form-wrap h2 {
+  font: 300 clamp(33px, 3vw, 48px)/1.2 var(--display);
+  margin: 20px 0;
+}
+.login-form-wrap > p {
+  color: #6b6c5e;
+  font-size: 19px;
+  line-height: 1.5;
+}
+.login-form-wrap form {
+  margin-top: 30px;
+}
+.login-form-wrap .field {
+  margin: 20px 0;
+}
+.login-form-wrap input {
+  background: #fff;
+  min-height: 50px;
+  width: 100%;
+  border: 1px solid #cecfbf;
+  border-radius: 4px;
+  padding: 12px;
+  font: 17px var(--body);
+}
+.password-field {
+  display: flex;
+  position: relative;
+}
+.password-field input {
+  padding-right: 80px;
+}
+.password-field button {
+  position: absolute;
+  right: 12px;
+  top: 15px;
+  font: 12px var(--label);
+  color: var(--olive);
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.login-submit {
+  width: 100%;
+  justify-content: space-between;
+  min-height: 54px;
+  margin: 12px 0;
+}
+.login-help {
+  font-size: 14px !important;
+  border-top: 1px solid var(--line);
+  padding-top: 22px;
+}
+.login-bottom {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font: 11px var(--label);
+  color: #777;
+  margin-top: 45px;
+}
+.setup-state {
+  font-size: 14px !important;
+  border-left: 3px solid #ac9658;
+  padding: 12px;
+  background: #ececdf;
+}
+.admin-logout {
+  border: 1px solid #ffffff44;
+  background: none;
+  color: #fff;
+  font: 14px var(--label);
+  padding: 10px 15px;
+  border-radius: 4px;
+  cursor: pointer;
+  margin-top: 25px;
+  width: 100%;
+}
+.live-indicator {
+  font: 11px var(--label);
+  color: var(--olive);
+  margin-right: 20px;
+}
+.live-indicator:before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  background: #626042;
+  border-radius: 50%;
+  margin-right: 8px;
+}
+.empty-illustration {
+  font: 50px var(--display);
+  color: #aaa887;
+}
+.real-empty {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 60px 20px;
+  min-height: 260px;
+}
+.real-empty h2 {
+  font: 30px var(--display);
+  margin: 15px 0;
+}
+.real-empty p {
+  max-width: 480px;
+  color: #777;
+  line-height: 1.6;
+}
+.dashboard-intro {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 30px;
+}
+.dashboard-welcome {
+  background: var(--deep);
+  color: white;
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+  padding: 35px;
+}
+.dashboard-welcome:after {
+  content: "";
+  background: url("/assets/generated/paper-botanical.webp") center/cover;
+  position: absolute;
+  inset: 0;
+  opacity: 0.12;
+  pointer-events: none;
+}
+.dashboard-welcome h2 {
+  font: 36px var(--display);
+  margin: 0 0 20px;
+}
+.dashboard-welcome p {
+  font-size: 18px;
+  line-height: 1.7;
+  max-width: 500px;
+}
+.setup-steps {
+  list-style: none;
+  padding: 0;
+}
+.setup-steps li {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.setup-steps span {
+  font: 11px var(--label);
+  color: var(--muted);
+}
+.integration-state {
+  font: 11px var(--label);
+  background: #eeeadd;
+  padding: 7px 12px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+.integration-state.configured {
+  background: #e3e9d9;
+  color: #465239;
+}
+.content-form input {
+  padding: 12px;
+  border: 1px solid var(--line);
+  font: 17px var(--body);
+  width: 100%;
+}
+.admin-topbar > div {
+  display: flex;
+  align-items: center;
+}
+.admin-nav button span {
+  font-size: 18px;
+  width: 23px;
+}
+.admin-page-error {
+  border-left: 3px solid #a24b3f;
+  padding: 20px;
+  background: #f2e9e4;
+}
+.management [hidden] {
+  display: none !important;
+}
+.button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+@media (max-width: 900px) {
+  .login-layout {
+    grid-template-columns: 1fr;
+  }
+  .login-landscape {
+    min-height: 280px;
+    max-height: 330px;
+  }
+  .login-landscape > div {
+    padding: 25px;
+  }
+  .login-landscape .eyebrow {
+    margin-top: 20px;
+  }
+  .login-landscape h1 {
+    font-size: 33px;
+  }
+  .login-landscape h1 br {
+    display: none;
+  }
+  .login-landscape > div > p:last-child,
+  .landscape-caption {
+    display: none;
+  }
+  .login-logo {
+    width: 160px;
+  }
+  .login-panel {
+    padding: 25px;
+    min-height: 600px;
+  }
+  .login-form-wrap {
+    margin: 35px auto;
+  }
+  .dashboard-intro {
+    grid-template-columns: 1fr;
+  }
+  .live-indicator {
+    display: none;
+  }
+  .management .admin-sidebar-bottom {
+    display: block;
+  }
+  .management .admin-sidebar {
+    position: relative;
+  }
+  .management .admin-nav {
+    display: flex;
+    overflow: auto;
+  }
+  .management .admin-nav button {
+    white-space: nowrap;
+  }
+  .management .admin-sidebar-bottom {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+  .management .admin-sidebar-bottom a {
+    margin: 0;
+  }
+  .management .admin-logout {
+    width: auto;
+    margin: 0;
+  }
+  .management .admin-shell {
+    display: block;
+  }
+  .management .admin-content {
+    margin-left: 0;
+  }
+}

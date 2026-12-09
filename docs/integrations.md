@@ -1,43 +1,29 @@
 # Estado das integrações
 
-| Área | Estado atual | Próximo trabalho |
-| --- | --- | --- |
-| Checkout | Interface demonstrativa | Orquestração no servidor, persistência e preços oficiais |
-| Firebase Auth | Não implementado | Projeto, login, verificação de token, papéis e permissões |
-| Firestore | Não implementado | Modelo, regras de acesso e transações |
-| Storage | Não implementado | Buckets, regras, uploads e retenção |
-| Artax | Não implementado | Contrato técnico, mapeamento e adaptador autorizado |
-| Cielo | Não implementado | Habilitações, adaptador, SOP/Pix e homologação |
-| Webhooks | Não implementados | Autenticidade, persistência durável, consulta e deduplicação |
-| CMS | Edição somente local | Persistência, uploads e auditoria |
-| Meta Pixel / GA4 | Não ativos | IDs, consentimento e eventos validados |
-| Relatórios de anúncios | Dados fictícios | Meta Ads Insights e Google Ads API autorizados |
+## Implementado
+
+Autenticação, perfis, sessão, CSRF e CMS da abertura com revisão/auditoria. `checkout.mjs` contém base testável por portas: cotação PMS, sinal de 50%, aquisição idempotente, bloqueio, pagamento pendente, conciliação e confirmação dependente do PMS. Não exposto em rotas operacionais. Adapters falsos nos testes não homologam fornecedores.
+
+`providers.mjs` prepara consulta Cielo por PaymentId com hosts fixos sandbox/produção. Criação, captura e estorno não implementados. Artax falha explicitamente até receber contrato técnico. Variáveis não habilitam cobrança.
 
 ## Artax
 
-Obter documentação e credenciais de acesso autorizadas. Confirmar operações de consulta de tarifa e disponibilidade, restrições, criação/consulta/cancelamento de reserva, bloqueio temporário e consulta por referência externa. Nenhum endpoint Artax foi inventado ou implementado neste repositório.
-
-Mapear as categorias e as 12 unidades da pousada. Confirmar as regras de ocupação e o vínculo correto das fotos. O motor deve revalidar preço e inventário antes de cobrar e concluir a reserva.
+Faltam documentação/credenciais, testes, propriedade, categorias/UHs, ocupação/restrições, cotação, bloqueio, expiração, cancelamento e confirmação idempotente por referência externa. Não presumir endpoints.
 
 ## Cielo
 
-Checkout próprio com integração E-commerce, sujeito à habilitação comercial. Validar SOP, Pix Cielo2, parcelamento, captura e estornos contra a documentação e a conta da pousada. Chaves ficam no servidor. Dados completos de cartão e CVV não devem passar pelo backend da plataforma ou seus logs.
+Faltam credenciais e habilitação Pix/tokenização. Implementar e homologar solução tokenizada aceita pela Cielo, com PAN/CVV fora deste backend; validar parcelas, captura, expiração Pix e sinal/saldo. Visitante permanece no site.
 
-Não há QR Pix pagável, tokenização de cartão, captura ou consulta financeira implementados. Implementar webhooks com autenticação, persistência, consulta segura do pagamento e verificação do vínculo/valor. Sem confirmação somente pelo retorno do navegador.
+Faltam criação de pagamento, inbox durável de webhook, autenticação de notificação conforme contrato, consulta autoritativa de status, worker com lease/retentativas, conciliação valor/referência/PMS, expiração de inventário e compensação. Webhook responde sucesso após persistência. Não deduplicar permanentemente só por PaymentId+ChangeType; notificações posteriores podem representar novo status.
 
-## Marketing e privacidade
+Storage deve implementar createQuote/getQuote/acquire atômico vinculado à cotação/update/withLease. Sem adapter operacional ainda. acquire recebe depósito/moeda e devolve registro anterior na repetição. Resultado incerto exige conciliação, sem nova cobrança automática. Confirmação PMS precisa ser idempotente. Falha definitiva exige liberação de inventário e compensação/reembolso homologados.
 
-Meta Pixel e GA4 medem eventos; gastos e relatórios de campanhas exigem as APIs e permissões das contas. Definir eventos de visualização, pesquisa, checkout e reserva paga/confirmada. A conversão final deve ser deduplicada e vinculada ao resultado oficial do backend.
+Referência: [Cielo webhook](https://docs.cielo.com.br/ecommerce-cielo/docs/webhook), além do guia fornecido. Validar produto/versão contratados.
 
-A escolha de cookies atual é somente uma preferência local. Ainda não dispara tags ou eventos externos. A política completa e o tratamento de dados precisarão de validação com a pousada.
+## Marketing
 
-## Ordem de implementação
+Sem tags ou consultas ativas. Pixel/GA4 medem eventos após consentimento; investimento/campanhas/ROAS exigem Meta Ads Insights e Google Ads API. Faltam IDs, contas, permissões, OAuth/token, consentimento e worker. Purchase só após pagamento+reserva confirmados, com deduplicação. Não atribuir receita integral ao sinal sem definição contábil.
 
-1. Firebase Auth, Firestore/Storage e permissões do servidor.
-2. Contrato Artax, catálogo real e cotação validada no backend.
-3. Persistência da sessão de reserva e controle de idempotência.
-4. Adaptador Cielo e processamento em ambiente autorizado.
-5. Webhooks, conciliação, confirmação, voucher e compensações.
-6. Painel operacional real, CMS e auditoria.
-7. Eventos de marketing com consentimento e APIs de relatórios.
-8. Homologação ponta a ponta antes de habilitar reservas reais.
+## Abertura real
+
+Validar tarifas, capacidade, horários, cancelamento e desconto Pix. Finalizar adapters/persistência; homologar sucesso, timeout, repetição, expiração, falha PMS após pagamento e compensação. Checkout HTTP atual retorna 503, interface informa simulação.

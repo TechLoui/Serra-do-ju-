@@ -1,7 +1,7 @@
 {
   "name": "serra-do-jua",
   "version": "0.2.0",
-  "description": "Site e experiência de reservas da Serra do Juá, Pirenópolis.",
+  "description": "Site e experiÃªncia de reservas da Serra do JuÃ¡, PirenÃ³polis.",
   "private": true,
   "type": "module",
   "engines": {
@@ -11,6 +11,10 @@
     "start": "node server/index.mjs",
     "dev": "node --watch server/index.mjs",
     "test": "node --test tests/*.test.mjs",
-    "check": "node --check server/app.mjs && node --check server/index.mjs && node --check public/app.mjs && node --check public/domain.mjs && node --check public/motion.mjs"
-  }
+    "check": "node scripts/check.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.6.0"
+  },
+  "packageManager": "pnpm@11.25.0"
 }

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Gestão · Serra do Juá</title>
+    <link rel="icon" href="/assets/symbol.png" />
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/admin.css" />
+    <script type="module" src="/admin.mjs"></script>
+  </head>
+  <body class="management">
+    <a class="skip" href="#workspace">Pular para o conteúdo</a>
+    <section id="login-view" class="login-layout">
+      <div class="login-landscape">
+        <img
+          src="/assets/sunset.webp"
+          alt="O horizonte ao pôr do sol na Serra do Juá"
+        />
+        <div>
+          <a href="/"
+            ><img
+              class="login-logo"
+              src="/assets/logo-white.png"
+              alt="Serra do Juá"
+          /></a>
+          <p class="eyebrow">Hospitalidade, em cada detalhe.</p>
+          <h1>
+            Cuidar de quem chega.<br /><em
+              >Do primeiro olhar<br />à próxima visita.</em
+            >
+          </h1>
+          <p>Seu espaço para acompanhar a Serra.</p>
+        </div>
+        <span class="landscape-caption">Pirenópolis · Goiás</span>
+      </div>
+      <main class="login-panel" id="workspace">
+        <a href="/" class="login-back">← Voltar ao site</a>
+        <div class="login-form-wrap">
+          <p class="eyebrow">Serra do Juá / Gestão</p>
+          <h2>Bem-vindo de volta.</h2>
+          <p>
+            Entre com seu acesso autorizado para cuidar da experiência dos
+            nossos hóspedes.
+          </p>
+          <form id="login-form">
+            <label class="field"
+              >E-mail<input
+                id="login-email"
+                type="email"
+                autocomplete="username"
+                required
+                placeholder="voce@exemplo.com" /></label
+            ><label class="field"
+              >Senha<span class="password-field"
+                ><input
+                  id="login-password"
+                  type="password"
+                  autocomplete="current-password"
+                  required
+                  minlength="6"
+                /><button
+                  type="button"
+                  id="toggle-password"
+                  aria-label="Mostrar senha"
+                  aria-pressed="false"
+                >
+                  Mostrar
+                </button></span
+              ></label
+            >
+            <p id="login-error" class="form-error" role="alert"></p>
+            <button class="button login-submit" id="login-submit">
+              Entrar na gestão <span aria-hidden="true">↗</span>
+            </button>
+          </form>
+          <p class="login-help">
+            Precisa de acesso ou esqueceu a senha? Procure o responsável pela
+            administração da Serra.
+          </p>
+          <p id="setup-state" class="setup-state" role="status" hidden></p>
+        </div>
+        <div class="login-bottom">
+          <img src="/assets/symbol.png" alt="" width="34" /><span
+            >Acesso restrito · conexão protegida</span
+          >
+        </div>
+      </main>
+    </section>
+    <section id="dashboard" hidden>
+      <div class="admin-shell">
+        <aside class="admin-sidebar">
+          <a href="/"
+            ><img src="/assets/logo-white.png" alt="Serra do Juá"
+          /></a>
+          <p class="workspace-name">Gestão da hospitalidade</p>
+          <nav
+            class="admin-nav"
+            id="admin-nav"
+            aria-label="Painel administrativo"
+          ></nav>
+          <div class="admin-sidebar-bottom">
+            <span id="profile-role"></span
+            ><a href="/" target="_blank" rel="noopener">Abrir site ↗</a
+            ><button id="logout" class="admin-logout">Sair da conta</button>
+          </div>
+        </aside>
+        <div class="admin-content">
+          <header class="admin-topbar">
+            <span id="breadcrumb">Serra do Juá / Visão geral</span>
+            <div>
+              <span class="live-indicator">Ambiente de gestão</span
+              ><span class="admin-avatar">SJ</span>
+            </div>
+          </header>
+          <main class="admin-main" id="admin-page" tabindex="-1"></main>
+        </div>
+      </div>
+    </section>
+    <div class="toast" id="admin-toast" role="status" hidden></div>
+  </body>
+</html>

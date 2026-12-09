@@ -61,13 +61,13 @@ test("Caminhos privados, travessia e arquivos inexistentes não expõem o projet
   assert.equal((await fetch(`${origin}/%ZZ`)).status, 400);
 });
 
-test("APIs não implementadas nunca retornam uma falsa confirmação", async () => {
+test("Checkout bloqueado nunca retorna uma falsa confirmação", async () => {
   const response = await fetch(`${origin}/api/checkout/payments`, {
     method: "POST",
     body: "{}",
   });
-  assert.equal(response.status, 501);
-  assert.equal((await response.json()).error, "NOT_IMPLEMENTED");
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error, "BOOKING_NOT_ENABLED");
 });
 
 test("Rotas de arquivo recusam métodos de escrita", async () => {

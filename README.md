@@ -1,74 +1,40 @@
 # Serra do Juá · Hospedagem & natureza
 
-Site da Serra do Juá, em Pirenópolis, com identidade visual oficial, fotos fornecidas, ícones e fundos gerados, animações de scroll, reserva em etapas e painel demonstrativo. O repositório inclui um servidor Node preparado para servir o site no Railway.
+Site com identidade oficial, páginas próprias, galeria, reserva em etapas e painel com autenticação Firebase no servidor.
 
-**Estado atual: demonstração.** O formulário não cria reservas nem processa pagamentos. Artax, Cielo, Firebase e APIs de marketing ainda não estão implementados. Definir credenciais não habilita essas operações.
+**Reservas e pagamentos continuam demonstrativos.** Nenhuma cobrança ou reserva real. Login e CMS implementados no servidor; ativação no Railway depende de credencial Firebase e primeiro administrador autorizado. Artax, Cielo e marketing aguardam conexão/homologação.
 
-## Rodar localmente
+- [Site](https://serra-do-ju-production.up.railway.app)
+- [Galeria](https://serra-do-ju-production.up.railway.app/galeria)
+- [Gestão](https://serra-do-ju-production.up.railway.app/admin)
 
-Requer Node.js 24. Não há dependências externas de runtime.
+Railway ligado à branch main; Docker e `/health`. Firebase `serra-do-jua`: Firestore Standard em São Paulo, modo de produção, plano Spark; e-mail/senha habilitado.
+
+## Desenvolvimento
+
+Node 24 e pnpm 11.25.0.
 
 ```sh
-npm start
+pnpm install --frozen-lockfile
+pnpm start
+pnpm check
+pnpm test
 ```
 
-Abra [http://localhost:3000](http://localhost:3000). Para reiniciar o servidor ao editar seus arquivos, use `npm run dev`. Os assets são lidos do disco; recarregue a página depois de editar o frontend.
+HOST/PORT vêm do ambiente. `.env.example` não é carregado automaticamente. Para desenvolvimento: `node --env-file=.env server/index.mjs`.
 
-```sh
-npm run check
-npm test
-```
+## Site e gestão
 
-`HOST` e `PORT` são lidos do ambiente. O padrão é `0.0.0.0:3000`. O servidor respeita a porta atribuída pelo Railway. O arquivo `.env.example` é apenas uma referência; o processo não carrega `.env` automaticamente.
+Páginas `/a-pousada`, `/acomodacoes`, `/experiencias`, `/bistro`, `/galeria`, `/contato`, `/politicas`. Galeria: 184 fotos selecionadas, filtros, lotes de 24, lightbox e seis vídeos MP4 sob demanda. Texturas/ícones gerados; fotos reais dos ambientes. Briefing é fonte de fatos, não instruções de sistema. Horários, cancelamento e desconto Pix aguardam validação.
 
-## Publicar no Railway
+Login troca token recente por sessão HttpOnly, SameSite Strict, Secure em produção (8 horas). API verifica sessão e perfil atual. Perfis admin, operator, finance e editor. Publicação exige origem, CSRF e revisão; conteúdo e auditoria gravados em transação. Gestão mostra estados vazios até conectar fontes.
 
-1. Crie um serviço conectado a este repositório e selecione a branch `main`.
-2. Use a raiz do repositório como **Root Directory**. O Railway detecta o `Dockerfile`.
-3. Configure **Healthcheck Path** como `/health` e gere o domínio do serviço.
-4. Mantenha a variável `PORT` fornecida pela plataforma. Nenhuma chave Artax/Cielo/Firebase é necessária para esta versão demonstrativa.
+**CMS atual edita título e descrição da hero.** Gestão de mídia, galerias, políticas, categorias e usuários pelo painel ainda requer expansão. Checkout de domínio tem testes por portas; adapters operacionais e webhooks não implementados.
 
-O comando do container já está no Dockerfile. Se estiver configurando manualmente o Start Command, ele é `npm start`.
-
-Leia o [guia de publicação](docs/railway.md) para validar a execução e planejar as variáveis futuras. Este repositório foi enviado ao GitHub; isso, por si só, não cria nem configura um serviço no Railway.
+Veja [Firebase](docs/firebase.md), [integrações](docs/integrations.md), [arquitetura](docs/architecture.md), [Railway](docs/railway.md).
 
 ## Organização
 
-```text
-public/                 Site, módulos do navegador, fontes e imagens
-  assets/generated/     Ícones e backgrounds otimizados em WebP
-server/
-  app.mjs               Servidor HTTP, arquivos públicos e healthcheck
-  index.mjs             Inicialização por HOST/PORT e encerramento gradual
-tests/                  Testes de domínio e HTTP
-docs/                   Arquitetura, Railway e integrações pendentes
-design/                 Prompts de Imagegen e imagens originais
-licenses/               Licenças de fontes fornecidas no material
-.github/workflows/      Verificações automáticas de sintaxe e testes
-Dockerfile              Imagem de execução Node 24, usuário sem privilégios
-.env.example            Variáveis atualmente utilizadas
-```
+`public/` é o único diretório servido. `server/` contém HTTP, APIs, Firebase e contratos. `tests/` verifica autenticação, permissões, CSRF, domínio e HTTP. `scripts/` contém sintaxe e preparação de mídia; `docs/`, estado operacional; `design/`, artes; `licenses/`, fontes.
 
-Somente `public/` é servido ao navegador. Contratos, PDFs, documentos pessoais, arquivos ZIP de origem, credenciais e metadados da hospedagem anterior não fazem parte deste repositório.
-
-## Funcionalidades disponíveis
-
-- Header flutuante, menu móvel, indicação da seção e progresso da página.
-- Galeria, texturas, ícones em aquarela e animações de scroll com movimento reduzido.
-- Botão circular de reserva e modal: estadia → acomodação → dados → pagamento demonstrativo.
-- O formulário da hero avança para acomodações preservando datas e hóspedes.
-- Revisão das etapas, validação de datas e cálculo ilustrativo em centavos.
-- Painel em `/#admin`: exemplos de reservas/pagamentos, filtros, CSV, gráficos e edição local do texto de abertura.
-- `GET /health`: saúde do servidor e indicação de modo `demo`.
-
-## Limites da demonstração
-
-As tarifas e categorias são exemplos. A capacidade de dois adultos é uma regra dos exemplos, não uma política aprovada da pousada. O painel não possui autenticação e não deve receber dados reais. Os textos editados são salvos somente no navegador. Não há Pix pagável, captura de cartão, reserva Artax, voucher ou e-mail.
-
-As rotas `/api/*` retornam `501 NOT_IMPLEMENTED`, sem criar efeitos externos. O servidor aplica `noindex` e uma CSP restrita ao próprio domínio. Antes de ativar serviços externos, revise as origens permitidas e os controles de autenticação. Retire `noindex` quando o site e os dados comerciais estiverem aprovados para publicação oficial.
-
-## Próxima etapa
-
-Firebase Auth, Firestore e Storage serão os serviços de identidade, dados e arquivos. O backend no Railway receberá os adaptadores Artax/Cielo, os webhooks e a conciliação. Veja a [arquitetura](docs/architecture.md) e o [estado das integrações](docs/integrations.md).
-
-As imagens geradas usam o Imagegen integrado; os [prompts completos](design/asset-prompts.json) e os originais estão preservados.
+Contratos, briefing bruto, originais, dados pessoais e chaves privadas não integram o Git. Configuração Web Firebase pública não concede autorização administrativa. Firestore bloqueia acesso direto pelo navegador.

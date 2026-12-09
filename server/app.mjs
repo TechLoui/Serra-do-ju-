@@ -2,6 +2,8 @@ import http from "node:http";
 import { readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createApi } from "./api.mjs";
+import { firebaseServices } from "./firebase.mjs";
 
 const defaultRoot = fileURLToPath(new URL("../public/", import.meta.url));
 const mimeTypes = {
@@ -18,6 +20,7 @@ const mimeTypes = {
   ".ttf": "font/ttf",
   ".woff2": "font/woff2",
   ".ico": "image/x-icon",
+  ".mp4": "video/mp4",
 };
 
 const headers = {
@@ -27,7 +30,7 @@ const headers = {
   "X-Robots-Tag": "noindex, nofollow",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
   "Content-Security-Policy":
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'",
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'",
 };
 
 function send(
@@ -63,9 +66,14 @@ function isInside(root, target) {
   );
 }
 
-/** Servidor do site demonstrativo. Não processa reservas, pagamentos ou credenciais. */
-export async function createApp({ publicRoot = defaultRoot } = {}) {
+/** Site, autenticação administrativa e APIs protegidas. Cobranças ainda bloqueadas. */
+export async function createApp({
+  publicRoot = defaultRoot,
+  services = firebaseServices(),
+  env = process.env,
+} = {}) {
   const root = await realpath(publicRoot);
+  const api = createApi({ services, env });
   return http.createServer(async (req, res) => {
     try {
       let pathname;
@@ -79,11 +87,7 @@ export async function createApp({ publicRoot = defaultRoot } = {}) {
       }
 
       if (pathname === "/api" || pathname.startsWith("/api/")) {
-        json(req, res, 501, {
-          error: "NOT_IMPLEMENTED",
-          message:
-            "As integrações de reservas e pagamentos ainda não estão implementadas.",
-        });
+        await api(req, res, pathname, json);
         return;
       }
 
@@ -117,9 +121,24 @@ export async function createApp({ publicRoot = defaultRoot } = {}) {
         return;
       }
 
+      const pageRoutes = [
+        "/galeria",
+        "/a-pousada",
+        "/acomodacoes",
+        "/experiencias",
+        "/bistro",
+        "/contato",
+        "/politicas",
+      ];
+      const fileRoute =
+        pathname === "/admin" || pathname === "/login"
+          ? "/admin.html"
+          : pageRoutes.includes(pathname)
+            ? "/index.html"
+            : pathname;
       const candidate = path.resolve(
         root,
-        `.${pathname === "/" ? "/index.html" : pathname}`,
+        `.${fileRoute === "/" ? "/index.html" : fileRoute}`,
       );
       if (!isInside(root, candidate)) {
         json(req, res, 403, { error: "FORBIDDEN" });
@@ -143,7 +162,36 @@ export async function createApp({ publicRoot = defaultRoot } = {}) {
       const type =
         mimeTypes[path.extname(resolved).toLowerCase()] ||
         "application/octet-stream";
-      send(req, res, 200, content, type, { "Cache-Control": "no-cache" });
+      if (path.extname(resolved) === ".mp4" && req.headers.range) {
+        const match = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
+        const start = match
+          ? match[1]
+            ? Number(match[1])
+            : Math.max(0, content.length - Number(match[2]))
+          : NaN;
+        const end = match
+          ? match[1] && match[2]
+            ? Math.min(Number(match[2]), content.length - 1)
+            : content.length - 1
+          : NaN;
+        if (
+          !Number.isSafeInteger(start) ||
+          !Number.isSafeInteger(end) ||
+          start > end ||
+          start >= content.length
+        )
+          return send(req, res, 416, "", type, {
+            "Content-Range": `bytes */${content.length}`,
+          });
+        return send(req, res, 206, content.subarray(start, end + 1), type, {
+          "Accept-Ranges": "bytes",
+          "Content-Range": `bytes ${start}-${end}/${content.length}`,
+        });
+      }
+      send(req, res, 200, content, type, {
+        "Cache-Control": "no-cache",
+        ...(type === "video/mp4" ? { "Accept-Ranges": "bytes" } : {}),
+      });
     } catch {
       // Não inclui caminhos internos, payloads ou dados de visitantes nos logs.
       console.error("Falha ao servir uma requisição.");

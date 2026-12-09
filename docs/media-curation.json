@@ -1,0 +1,77 @@
+{
+  "included": 184,
+  "excluded": [
+    {
+      "file": "Foto-230.jpg",
+      "reason": "curadoria: enquadramento ou exposição"
+    },
+    {
+      "file": "Foto-25.jpg",
+      "reason": "curadoria: enquadramento ou exposição"
+    },
+    {
+      "file": "Foto-26.jpg",
+      "reason": "duplicata visual exata"
+    },
+    {
+      "file": "Foto-29.jpg",
+      "reason": "duplicata visual exata"
+    },
+    {
+      "file": "Foto-32.jpg",
+      "reason": "duplicata visual exata"
+    },
+    {
+      "file": "Foto-36.jpg",
+      "reason": "duplicata visual exata"
+    },
+    {
+      "file": "Foto-4.jpg",
+      "reason": "duplicata visual exata"
+    },
+    {
+      "file": "Foto-45.jpg",
+      "reason": "curadoria: enquadramento ou exposição"
+    },
+    {
+      "file": "IMG_0158.jpg.jpeg",
+      "reason": "curadoria: repetição ou baixa exposição"
+    },
+    {
+      "file": "IMG_0161.jpg.jpeg",
+      "reason": "curadoria: repetição ou baixa exposição"
+    },
+    {
+      "file": "IMG_0457.heic",
+      "reason": "curadoria: repetição ou baixa exposição"
+    },
+    {
+      "file": "IMG_1106.JPG",
+      "reason": "curadoria: repetição ou baixa exposição"
+    },
+    {
+      "file": "IMG_1116.HEIC",
+      "reason": "curadoria: repetição ou baixa exposição"
+    },
+    {
+      "file": "IMG_4716.JPG",
+      "reason": "curadoria: repetição ou baixa exposição"
+    },
+    {
+      "file": "IMG_4727.JPG",
+      "reason": "curadoria: repetição ou baixa exposição"
+    },
+    {
+      "file": "IMG_4728.HEIC",
+      "reason": "curadoria: repetição ou baixa exposição"
+    },
+    {
+      "file": "IMG_8229.jpg.jpeg",
+      "reason": "curadoria: repetição ou baixa exposição"
+    },
+    {
+      "file": "IMG_8234.jpg.jpeg",
+      "reason": "curadoria: repetição ou baixa exposição"
+    }
+  ]
+}

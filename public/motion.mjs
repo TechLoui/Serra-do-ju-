@@ -13,7 +13,7 @@ function paintScroll() {
   const y = window.scrollY,
     vh = window.innerHeight;
   header.classList.toggle("is-scrolled", y > 55);
-  if (y < 200)
+  if (y < 200 && !document.body.classList.contains("inner-page"))
     for (const link of document.querySelectorAll("#main-nav a.active")) {
       link.classList.remove("active");
       link.removeAttribute("aria-current");
@@ -88,7 +88,7 @@ if ("IntersectionObserver" in window) {
     { rootMargin: "-20% 0px -50% 0px", threshold: 0 },
   );
   for (const link of links) {
-    const section = document.querySelector(link.hash);
+    const section = link.hash ? document.querySelector(link.hash) : null;
     if (section) observer.observe(section);
   }
 }
