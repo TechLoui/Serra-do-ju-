@@ -29,7 +29,11 @@ Páginas `/a-pousada`, `/acomodacoes`, `/experiencias`, `/bistro`, `/galeria`, `
 
 Login troca token recente por sessão HttpOnly, SameSite Strict, Secure em produção (8 horas). API verifica sessão e perfil atual. Perfis admin, operator, finance e editor. Publicação exige origem, CSRF e revisão; conteúdo e auditoria gravados em transação. Gestão mostra estados vazios até conectar fontes.
 
-**CMS atual edita título e descrição da hero.** Gestão de mídia, galerias, políticas, categorias e usuários pelo painel ainda requer expansão. Checkout de domínio tem testes por portas; adapters operacionais e webhooks não implementados.
+O painel edita a abertura (textos, imagem e vídeo), organiza as 184 fotos e seis filmes da galeria, apresenta categorias/UHs, perguntas frequentes, contatos e informações de estadia. Cada publicação tem revisão, autoria e histórico restaurável. Reservas e pagamentos têm consulta, filtros, detalhes e exportação CSV; não permitem cobrar, cancelar ou alterar inventário. Dashboard respeita as permissões e usa até 100 registros recentes. Marketing apresenta as conexões pendentes, sem métricas inventadas.
+
+Tarifas, inventário, usuários e upload de novos arquivos não são editados no painel. Checkout de domínio tem testes por portas; adapters operacionais e webhooks não implementados. [Configuração Cielo](docs/cielo-setup.md).
+
+Para revisar o painel sem credenciais, execute `node scripts/preview-admin.mjs` e abra `http://127.0.0.1:3005/admin`. A prévia é exclusiva do computador local, usa dados fictícios em memória e identifica isso na tela. As publicações afetam somente o site nessa mesma porta. O Docker não inclui esse script nem seus dados; o acesso online exige Firebase e usuário autorizado.
 
 Veja [Firebase](docs/firebase.md), [integrações](docs/integrations.md), [arquitetura](docs/architecture.md), [Railway](docs/railway.md).
 

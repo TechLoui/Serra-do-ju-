@@ -1,0 +1,133 @@
+{
+  "content": {
+    "revision": 0,
+    "title": "A vista é infinita. O tempo é seu.",
+    "description": "Natureza, aconchego e dias sem pressa. Encontre sua pausa na Serra do Juá.",
+    "eyebrow": "Pirenópolis · Goiás",
+    "buttonLabel": "Planejar minha estadia",
+    "heroPhotoId": "scene-hero",
+    "heroVideoEnabled": true
+  },
+  "settings": {
+    "revision": 0,
+    "name": "Serra do Juá",
+    "tagline": "Uma vista infinita.\nTodo o tempo do mundo.",
+    "email": "reservas@serradojua.com.br",
+    "whatsapp": "5562991716468",
+    "instagram": "serradojua",
+    "address": {
+      "street": "Rua Nossa Senhora Santana, Quadra 6, Lote 8",
+      "neighborhood": "Mata do Sobrado",
+      "city": "Pirenópolis",
+      "state": "GO",
+      "postalCode": "72986-225"
+    },
+    "breakfastNote": "Café da manhã incluído, servido na sua mesa, com produtos locais e preparos da casa.",
+    "parkingNote": "Estacionamento incluído na hospedagem.",
+    "petNote": "Recebemos pets de pequeno porte, mediante taxa adicional. Consulte as condições com a equipe.",
+    "childrenNote": "Crianças de até 2 anos não pagam. A partir de 3 anos, a cobrança segue a tarifa de adulto. Confirme a acomodação adequada com a equipe.",
+    "arrivalNote": "Confirme os horários de check-in e check-out antes de reservar. Para chegar entre 0h e 7h, agende a recepção.",
+    "accessibilityNote": "A estrutura atual não conta com acessibilidade para cadeirantes. Consulte a equipe sobre as condições de circulação antes da sua visita.",
+    "cancellationNote": "Consulte as condições de pagamento e cancelamento com a equipe antes de confirmar sua reserva."
+  },
+  "rooms": {
+    "revision": 0,
+    "items": [
+      {
+        "id": "confortavel",
+        "name": "Confortável",
+        "description": "Acolhimento para uma pausa leve.",
+        "units": [4],
+        "active": true,
+        "featured": false,
+        "photoId": null
+      },
+      {
+        "id": "confortavel-varanda",
+        "name": "Confortável · Varanda e Vista",
+        "description": "Abra espaço para o horizonte.",
+        "units": [1, 2, 3],
+        "active": true,
+        "featured": false,
+        "photoId": null
+      },
+      {
+        "id": "superior-varanda",
+        "name": "Superior · Varanda e Vista",
+        "description": "Conforto e paisagem para aproveitar devagar.",
+        "units": [5, 6],
+        "active": true,
+        "featured": false,
+        "photoId": null
+      },
+      {
+        "id": "superior-mata",
+        "name": "Superior · Sacada Mata",
+        "description": "O verde bem perto do seu descanso.",
+        "units": [8, 9, 10, 12],
+        "active": true,
+        "featured": false,
+        "photoId": null
+      },
+      {
+        "id": "premium-varanda",
+        "name": "Premium · Varanda e Vista",
+        "description": "Um tempo especial, com o horizonte como companhia.",
+        "units": [7],
+        "active": true,
+        "featured": true,
+        "photoId": null
+      },
+      {
+        "id": "premium-mata",
+        "name": "Premium · Sacada Mata",
+        "description": "Uma experiência especial em meio ao verde.",
+        "units": [11],
+        "active": true,
+        "featured": true,
+        "photoId": null
+      }
+    ]
+  },
+  "faq": {
+    "revision": 0,
+    "items": [
+      {
+        "id": "reservar",
+        "question": "Como funciona a reserva pelo site?",
+        "answer": "Nesta prévia, você pode experimentar as etapas com dados demonstrativos e sem cobrança. Para consultar disponibilidade e reservar agora, fale com nossa equipe.",
+        "visible": true
+      },
+      {
+        "id": "localizacao",
+        "question": "Onde fica a Serra do Juá?",
+        "answer": "Estamos na região da Mata do Sobrado, em Pirenópolis, Goiás. Consulte a página Como chegar para abrir a rota no mapa.",
+        "visible": true
+      },
+      {
+        "id": "acomodacoes",
+        "question": "Posso conhecer as acomodações antes de reservar?",
+        "answer": "Sim. Explore as fotos e conheça as categorias na página Acomodações. A equipe confirma as características e condições da unidade na consulta.",
+        "visible": true
+      },
+      {
+        "id": "horarios",
+        "question": "Como consulto horários e políticas da hospedagem?",
+        "answer": "Confirme os horários de entrada e saída com a equipe. Para chegar entre 0h e 7h, agende a recepção com antecedência.",
+        "visible": true
+      },
+      {
+        "id": "pets",
+        "question": "Posso levar meu pet?",
+        "answer": "Recebemos pets de pequeno porte mediante taxa adicional. Consulte as condições com a equipe antes de reservar.",
+        "visible": true
+      },
+      {
+        "id": "cafe",
+        "question": "O café da manhã está incluído?",
+        "answer": "Sim. Servido na sua mesa, com produtos locais e preparos da casa. O estacionamento também está incluído.",
+        "visible": true
+      }
+    ]
+  }
+}

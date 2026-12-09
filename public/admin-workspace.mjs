@@ -1,0 +1,972 @@
+import {
+  icon,
+  tabList,
+  heading,
+  empty,
+  field,
+  checkbox,
+  sectionTitle,
+  esc,
+  badge,
+  labels,
+  date,
+  calendarDay,
+  currency,
+  downloadCsv,
+} from "./admin-ui.mjs";
+const $ = (s, root = document) => root.querySelector(s);
+const $$ = (s, root = document) => [...root.querySelectorAll(s)];
+const names = Object.fromEntries(tabList.map(([id, label]) => [id, label]));
+const editorSections = ["content", "gallery", "rooms", "settings", "faq"];
+const roleNames = {
+  admin: "Administrador",
+  operator: "Operação",
+  finance: "Financeiro",
+  editor: "Conteúdo",
+};
+const noteLabels = {
+  breakfastNote: "Café da manhã",
+  parkingNote: "Estacionamento",
+  petNote: "Pets",
+  childrenNote: "Crianças",
+  arrivalNote: "Chegada e saída",
+  accessibilityNote: "Acessibilidade",
+  cancellationNote: "Pagamento e cancelamento",
+};
+const today = () =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(
+    new Date(),
+  );
+export function createWorkspace({
+  api,
+  session,
+  notice,
+  expired,
+  previewMode,
+}) {
+  let tab = session.permissions.includes(location.hash.slice(1))
+    ? location.hash.slice(1)
+    : session.permissions[0];
+  let loaded,
+    draft,
+    dirty = false,
+    request = 0,
+    catalogue,
+    records = [],
+    filtered = [],
+    selected = new Set(),
+    galleryPage = 1,
+    rangeDays = 30,
+    overview,
+    historyRows = [];
+  let filters = {
+    query: "",
+    status: "",
+    from: "",
+    to: "",
+    category: "",
+    visibility: "",
+  };
+  const page = $("#admin-page"),
+    dialog = $("#admin-dialog"),
+    confirmDialog = $("#admin-confirm");
+  let confirming = false,
+    publishing = false;
+  function modal(title, body, bind) {
+    dialog.innerHTML = `<header class="admin-modal-head"><div><p class="workspace-eyebrow">Serra do Juá / Gestão</p><h2 id="modal-title">${esc(title)}</h2></div><button class="round-button" data-modal-close aria-label="Fechar janela">${icon("close")}</button></header><div class="admin-modal-body">${body}</div>`;
+    if (!dialog.open) dialog.showModal();
+    $("[data-modal-close]", dialog).addEventListener("click", () =>
+      dialog.close(),
+    );
+    bind?.(dialog);
+  }
+  function confirm(title, copy, label = "Descartar rascunho") {
+    if (confirming) return Promise.resolve(false);
+    confirming = true;
+    return new Promise((resolve) => {
+      confirmDialog.innerHTML = `<div class="confirm-body"><p class="workspace-eyebrow">Antes de continuar</p><h2>${esc(title)}</h2><p>${esc(copy)}</p><div class="modal-actions"><button class="button outline" data-cancel>Continuar editando</button><button class="button" data-confirm>${esc(label)}</button></div></div>`;
+      const done = (result) => {
+        confirmDialog.close();
+        confirming = false;
+        resolve(result);
+      };
+      $("[data-cancel]", confirmDialog).onclick = () => done(false);
+      $("[data-confirm]", confirmDialog).onclick = () => done(true);
+      confirmDialog.oncancel = (event) => {
+        event.preventDefault();
+        done(false);
+      };
+      confirmDialog.showModal();
+    });
+  }
+  async function mayLeave() {
+    if (publishing) {
+      notice("Aguarde a conclusão desta publicação.");
+      return false;
+    }
+    return (
+      !dirty ||
+      (await confirm(
+        "Há alterações não publicadas.",
+        "Você pode continuar editando ou descartar este rascunho. O site publicado permanece como está.",
+      ))
+    );
+  }
+  async function catalogueData() {
+    return (catalogue ||= await api("admin/gallery/catalog"));
+  }
+  function setDirty() {
+    dirty = JSON.stringify(draft) !== JSON.stringify(loaded);
+    document.body.classList.toggle("has-draft", dirty);
+    $$("[data-draft-status]").forEach(
+      (n) =>
+        (n.textContent = dirty
+          ? "Alterações não publicadas"
+          : "Tudo publicado"),
+    );
+    $$("[data-publish]").forEach((n) => (n.disabled = !dirty));
+    const discard = $("[data-discard]");
+    if (discard) discard.disabled = !dirty;
+  }
+  function edit(value) {
+    loaded = structuredClone(value);
+    draft = structuredClone(value);
+    dirty = false;
+    document.body.classList.remove("has-draft");
+  }
+  function savebar() {
+    return `<div class="savebar"><div><span class="draft-indicator"></span><div><strong data-draft-status>Tudo publicado</strong><small>Versão ${draft.revision} · autoria e histórico preservados</small></div></div><div><button class="secondary-button" data-discard type="button" disabled>Descartar rascunho</button><button class="button" data-publish type="button" disabled>${icon("check")} Publicar alterações</button></div></div><p class="editor-error" id="editor-error" role="alert"></p>`;
+  }
+  function setValue(path, value) {
+    const keys = path.split(".");
+    let target = draft;
+    for (const key of keys.slice(0, -1)) target = target[key];
+    target[keys.at(-1)] = value;
+  }
+  async function publish() {
+    if (publishing) return;
+    const form = $("#editor-form");
+    if (form && !form.reportValidity()) return;
+    if (tab === "rooms") {
+      const units = draft.items.flatMap((r) => r.units);
+      if (new Set(units).size !== units.length) {
+        $("#editor-error").textContent =
+          "Uma unidade não pode aparecer em duas categorias. Revise os números das UHs.";
+        return;
+      }
+      if (!draft.items.some((r) => r.active)) {
+        $("#editor-error").textContent =
+          "Mantenha pelo menos uma categoria publicada.";
+        return;
+      }
+    }
+    const buttons = $$("[data-publish]");
+    publishing = true;
+    page.inert = true;
+    page.setAttribute("aria-busy", "true");
+    buttons.forEach((b) => (b.disabled = true));
+    $("#editor-error").textContent = "";
+    try {
+      const result = await api("admin/" + tab, {
+        method: "PUT",
+        body: JSON.stringify(draft),
+      });
+      edit(result);
+      notice(
+        previewMode
+          ? "Rascunho publicado nesta prévia local."
+          : "Alterações publicadas no site.",
+      );
+      renderEditor();
+    } catch (e) {
+      if (e.status === 401) return expired(e.message);
+      $("#editor-error").textContent = e.message;
+      buttons.forEach((b) => (b.disabled = false));
+    } finally {
+      publishing = false;
+      page.inert = false;
+      page.removeAttribute("aria-busy");
+    }
+  }
+  function photoPicker(selectedId, choose) {
+    const photos = catalogue.photos;
+    modal(
+      "Escolha uma imagem do acervo",
+      `<label class="search-field">${icon("search")}<input id="picker-search" type="search" placeholder="Buscar ambiente ou nome da foto" aria-label="Buscar imagem"></label><p class="muted-copy">Selecione a imagem que será apresentada no site.</p><div class="picker-grid" id="picker-grid"></div>`,
+    );
+    let visible = 0;
+    const paint = () => {
+      const q = $("#picker-search").value.trim().toLowerCase(),
+        list = photos.filter((p) =>
+          (p.alt + " " + p.id).toLowerCase().includes(q),
+        );
+      visible = Math.min(list.length, visible + 36);
+      $("#picker-grid").innerHTML =
+        list
+          .slice(0, visible)
+          .map(
+            (p) =>
+              `<button class="picker-photo ${p.id === selectedId ? "selected" : ""}" data-pick="${p.id}" aria-label="Escolher ${esc(p.alt)}"><img src="${p.thumb}" alt="${esc(p.alt)}" loading="lazy"><span>${esc(p.alt)}</span></button>`,
+          )
+          .join("") +
+        (visible < list.length
+          ? '<button class="secondary-button picker-more" data-picker-more>Carregar mais imagens</button>'
+          : "");
+    };
+    $("#picker-search").oninput = () => {
+      visible = 0;
+      paint();
+    };
+    $("#picker-grid").onclick = (e) => {
+      const button = e.target.closest("[data-pick]");
+      if (button) {
+        choose(button.dataset.pick);
+        dialog.close();
+      }
+      if (e.target.closest("[data-picker-more]")) paint();
+    };
+    paint();
+  }
+  function contentEditor() {
+    const c = draft,
+      p = catalogue.photos.find((p) => p.id === c.heroPhotoId);
+    return `<form id="editor-form"><div class="editor-columns"><section class="workspace-panel">${sectionTitle("A primeira impressão", "Ajuste a mensagem e o convite da página inicial.")}${field("Chamada de localização", "eyebrow", c.eyebrow, { max: 80 })}${field("Título principal", "title", c.title, { type: "textarea", max: 110, rows: 2 })}${field("Texto de acolhimento", "description", c.description, { type: "textarea", max: 220 })}${field("Texto do botão de reserva", "buttonLabel", c.buttonLabel, { max: 40 })}<div class="editor-divider"></div>${sectionTitle("Imagem e movimento")}${checkbox("Reproduzir o filme da pousada na abertura", "heroVideoEnabled", c.heroVideoEnabled)}<p class="muted-copy">O vídeo respeita movimento reduzido e economia de dados. A imagem aparece enquanto ele carrega ou quando o vídeo está desativado.</p><button type="button" class="secondary-button" data-hero-photo>${icon("gallery")} Escolher imagem de abertura</button></section><aside><div class="editor-preview"><img id="preview-photo" src="${p?.src || "/assets/hero.webp"}" alt="Prévia da abertura"><div><span id="preview-eyebrow">${esc(c.eyebrow)}</span><h2 id="preview-title">${esc(c.title)}</h2><p id="preview-description">${esc(c.description)}</p><span class="preview-button" id="preview-button">${esc(c.buttonLabel)} ↗</span></div></div><p class="muted-copy">Prévia do conteúdo · a composição se adapta à tela do visitante.</p></aside></div>${savebar()}</form>`;
+  }
+  function settingsEditor() {
+    const s = draft;
+    return `<form id="editor-form"><div class="settings-grid"><section class="workspace-panel">${sectionTitle("Identidade e contato", "Informações apresentadas no site e nos links de atendimento.")}${field("Nome de apresentação", "name", s.name, { max: 80 })}${field("Mensagem do rodapé", "tagline", s.tagline, { type: "textarea", max: 160, rows: 2 })}<div class="form-grid">${field("E-mail de reservas", "email", s.email, { type: "email", max: 150 })}${field("WhatsApp com DDI e DDD", "whatsapp", s.whatsapp, { type: "tel", max: 13, pattern: "55[0-9]{10,11}", help: "Somente números. Ex.: 5562999999999." })}</div>${field("Instagram, sem @", "instagram", s.instagram, { max: 30, required: false, pattern: "[a-zA-Z0-9._]*" })}</section><section class="workspace-panel">${sectionTitle("Onde estamos", "O endereço será usado para montar o link do mapa.")}${field("Rua, número e complemento", "address.street", s.address.street, { max: 180 })}${field("Bairro", "address.neighborhood", s.address.neighborhood, { max: 100 })}<div class="form-grid">${field("Cidade", "address.city", s.address.city, { max: 100 })}${field("UF", "address.state", s.address.state, { max: 2, pattern: "[A-Za-z]{2}" })}</div>${field("CEP", "address.postalCode", s.address.postalCode, { max: 9, pattern: "[0-9]{5}-?[0-9]{3}" })}</section><section class="workspace-panel wide-panel">${sectionTitle("Informações da estadia", "Revise as condições antes de publicá-las. Estes textos não alteram regras ou tarifas do Artax.")}<div class="form-grid">${Object.entries(
+      noteLabels,
+    )
+      .map(([key, label]) =>
+        field(label, key, s[key], { type: "textarea", max: 600, rows: 4 }),
+      )
+      .join("")}</div></section></div>${savebar()}</form>`;
+  }
+  function roomsEditor() {
+    return `<form id="editor-form"><div class="section-callout">${icon("rooms")}<p>Este cadastro organiza a apresentação das acomodações. Tarifas, disponibilidade e confirmação de reservas serão sincronizadas com o Artax.</p></div><div class="rooms-editor-grid">${draft.items
+      .map((r, i) => {
+        const p = catalogue.photos.find((p) => p.id === r.photoId);
+        return `<section class="workspace-panel room-editor-card"><div class="editor-card-head"><span class="item-number">${String(i + 1).padStart(2, "0")}</span><div><button class="small-icon" data-move="${i}" data-delta="-1" type="button" aria-label="Mover categoria ${i + 1} para cima" ${!i ? "disabled" : ""}>↑</button><button class="small-icon" data-move="${i}" data-delta="1" type="button" aria-label="Mover categoria ${i + 1} para baixo" ${i === draft.items.length - 1 ? "disabled" : ""}>↓</button><button class="small-icon danger-text" data-remove="${i}" type="button" aria-label="Remover categoria ${i + 1}" ${draft.items.length === 1 ? "disabled" : ""}>${icon("close")}</button></div></div>${p ? `<img class="room-editor-photo" src="${p.thumb}" alt="${esc(r.name)}" loading="lazy">` : '<div class="room-photo-placeholder">' + icon("gallery") + "<span>Imagem da categoria ainda não selecionada</span></div>"}<button type="button" class="text-link editor-photo-link" data-room-photo="${i}">Escolher imagem</button>${field("Nome da categoria", `items.${i}.name`, r.name, { max: 100 })}${field("Descrição", `items.${i}.description`, r.description, { type: "textarea", max: 450, rows: 3 })}${field("Unidades apresentadas", `items.${i}.units`, r.units.join(", "), { max: 50, required: false, pattern: "[0-9,; ]*", help: "Números de 1 a 12, separados por vírgula." })}<div class="editor-flags">${checkbox("Publicada", `items.${i}.active`, r.active)}${checkbox("Em destaque", `items.${i}.featured`, r.featured)}</div></section>`;
+      })
+      .join(
+        "",
+      )}</div><button type="button" class="secondary-button" data-add ${draft.items.length >= 12 ? "disabled" : ""}>${icon("plus")} Adicionar categoria</button>${savebar()}</form>`;
+  }
+  function faqEditor() {
+    return `<form id="editor-form"><div class="faq-editor-list">${draft.items.map((f, i) => `<section class="workspace-panel faq-editor-card"><div class="editor-card-head"><span class="item-number">Pergunta ${String(i + 1).padStart(2, "0")}</span><div><button type="button" class="small-icon" data-move="${i}" data-delta="-1" aria-label="Mover pergunta ${i + 1} para cima" ${!i ? "disabled" : ""}>↑</button><button type="button" class="small-icon" data-move="${i}" data-delta="1" aria-label="Mover pergunta ${i + 1} para baixo" ${i === draft.items.length - 1 ? "disabled" : ""}>↓</button><button type="button" class="small-icon danger-text" data-remove="${i}" aria-label="Remover pergunta ${i + 1}">${icon("close")}</button></div></div>${field("Pergunta", `items.${i}.question`, f.question, { max: 140 })}${field("Resposta", `items.${i}.answer`, f.answer, { type: "textarea", max: 800, rows: 3 })}${checkbox("Exibir no site", `items.${i}.visible`, f.visible)}</section>`).join("") || empty("Nenhuma pergunta cadastrada.", "Adicione respostas para as dúvidas mais comuns de quem vai chegar.")}</div><button type="button" class="secondary-button" data-add ${draft.items.length >= 20 ? "disabled" : ""}>${icon("plus")} Adicionar pergunta</button>${savebar()}</form>`;
+  }
+  function mediaEditor() {
+    return `<div class="workspace-panel media-intro"><div><h2>O acervo da Serra</h2><p>Organize a página Galeria e as fotos do bistrô. Ocultar uma foto muda sua exibição; o arquivo continua público no acervo.</p></div><span class="count-chip">${draft.photos.length} fotos · ${draft.videos.length} vídeos</span></div><div class="media-toolbar"><label class="search-field">${icon("search")}<input type="search" id="media-search" placeholder="Buscar foto ou descrição" aria-label="Buscar foto" value="${esc(filters.query)}"></label><select id="media-category" aria-label="Filtrar ambiente"><option value="">Todos os ambientes</option>${Object.entries(
+      catalogue.categories,
+    )
+      .map(
+        ([key, name]) =>
+          `<option value="${key}" ${filters.category === key ? "selected" : ""}>${esc(name)}</option>`,
+      )
+      .join(
+        "",
+      )}</select><select id="media-visibility" aria-label="Filtrar visibilidade"><option value="">Todas as fotos</option><option value="visible" ${filters.visibility === "visible" ? "selected" : ""}>Publicadas</option><option value="hidden" ${filters.visibility === "hidden" ? "selected" : ""}>Ocultas</option></select></div><div class="media-bulk"><label class="editor-check"><input id="select-page" type="checkbox"><span>Selecionar esta página</span></label><span id="selected-count">${selected.size} selecionadas</span><button type="button" class="text-link" data-bulk="true">Mostrar selecionadas</button><button type="button" class="text-link" data-bulk="false">Ocultar selecionadas</button></div><div class="media-library" id="media-library"></div><div class="table-footer" id="media-pagination"></div><section class="workspace-panel video-library">${sectionTitle("A Serra em movimento", "Títulos e exibição dos filmes na página Galeria.")}<div class="video-editor-grid">${[
+      ...draft.videos,
+    ]
+      .sort((a, b) => a.order - b.order)
+      .map((v) => {
+        const i = draft.videos.findIndex((item) => item.id === v.id),
+          asset = catalogue.videos.find((x) => x.id === v.id);
+        return `<article><video controls playsinline preload="none" poster="${asset.poster}" aria-label="Prévia de ${esc(v.title)}"><source src="${asset.src}" type="video/mp4"></video>${field("Título do filme", `videos.${i}.title`, v.title, { max: 100 })}${checkbox("Exibir na galeria", `videos.${i}.visible`, v.visible)}</article>`;
+      })
+      .join("")}</div></section>${savebar()}`;
+  }
+  function paintMedia() {
+    const q = filters.query.trim().toLowerCase();
+    filtered = [...draft.photos]
+      .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
+      .filter(
+        (p) =>
+          (!filters.category || p.category === filters.category) &&
+          (!q || (p.id + " " + p.alt).toLowerCase().includes(q)) &&
+          (!filters.visibility ||
+            p.visible === (filters.visibility === "visible")),
+      );
+    const maxPage = Math.max(1, Math.ceil(filtered.length / 24));
+    galleryPage = Math.min(galleryPage, maxPage);
+    const photos = filtered.slice((galleryPage - 1) * 24, galleryPage * 24);
+    $("#media-library").innerHTML =
+      photos
+        .map((p) => {
+          const asset = catalogue.photos.find((a) => a.id === p.id);
+          return `<article class="media-card ${p.visible ? "" : "is-hidden"}"><div class="media-card-photo"><button data-media-edit="${p.id}" aria-label="Editar ${esc(p.alt)}"><img src="${asset.thumb}" alt="${esc(p.alt)}" loading="lazy"></button><label class="media-select"><input type="checkbox" data-select="${p.id}" aria-label="Selecionar ${esc(p.alt)}" ${selected.has(p.id) ? "checked" : ""}></label><span class="visibility-pill">${p.visible ? "Publicada" : "Oculta"}</span></div><div class="media-card-caption"><span>${esc(catalogue.categories[p.category])}</span><p>${esc(p.alt)}</p><button class="text-link" data-media-edit="${p.id}">Editar foto ↗</button></div></article>`;
+        })
+        .join("") ||
+      empty("Nenhuma foto encontrada.", "Tente outro ambiente ou descrição.");
+    $("#media-pagination").innerHTML =
+      `<span>${filtered.length} fotos · página ${galleryPage} de ${maxPage}</span><div><button class="secondary-button" data-media-page="-1" ${galleryPage === 1 ? "disabled" : ""}>Anterior</button><button class="secondary-button" data-media-page="1" ${galleryPage === maxPage ? "disabled" : ""}>Próxima</button></div>`;
+    $("#selected-count").textContent = selected.size + " selecionadas";
+    $("#select-page").checked =
+      photos.length > 0 && photos.every((p) => selected.has(p.id));
+    $("#select-page").indeterminate =
+      photos.some((p) => selected.has(p.id)) &&
+      !photos.every((p) => selected.has(p.id));
+  }
+  function editPhoto(id) {
+    const p = draft.photos.find((p) => p.id === id),
+      asset = catalogue.photos.find((p) => p.id === id);
+    modal(
+      "Editar fotografia",
+      `<form id="photo-edit-form" class="photo-edit-layout"><img src="${asset.src}" alt="${esc(p.alt)}"><div><label class="editor-field">Descrição da imagem<textarea name="alt" maxlength="200" rows="4" required>${esc(p.alt)}</textarea><small>Usada também por leitores de tela. Descreva o ambiente de forma clara.</small></label><label class="editor-field">Ambiente<select name="category">${Object.entries(
+        catalogue.categories,
+      )
+        .map(
+          ([key, label]) =>
+            `<option value="${key}" ${key === p.category ? "selected" : ""}>${esc(label)}</option>`,
+        )
+        .join(
+          "",
+        )}</select></label><label class="editor-field">Posição na galeria<input name="order" type="number" min="0" max="10000" value="${p.order}" required><small>Posições menores aparecem primeiro.</small></label><label class="editor-check"><input name="visible" type="checkbox" ${p.visible ? "checked" : ""}><span>Exibir esta foto</span></label><div class="modal-actions"><button class="secondary-button" type="button" data-feature-photo>Destacar no início</button><button class="button" type="submit">Aplicar ao rascunho</button></div></div></form>`,
+      (root) => {
+        let featureFirst = false;
+        $("[data-feature-photo]", root).onclick = () => {
+          featureFirst = true;
+          $('[name="order"]', root).value = 0;
+        };
+        $("#photo-edit-form", root).onsubmit = (e) => {
+          e.preventDefault();
+          const f = e.currentTarget;
+          if (featureFirst && +f.elements.order.value === 0) {
+            [...draft.photos]
+              .filter((photo) => photo.id !== id)
+              .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
+              .forEach((photo, index) => {
+                photo.order = index + 1;
+              });
+          }
+          Object.assign(p, {
+            alt: f.elements.alt.value.trim(),
+            category: f.elements.category.value,
+            order: +f.elements.order.value,
+            visible: f.elements.visible.checked,
+          });
+          setDirty();
+          paintMedia();
+          dialog.close();
+        };
+      },
+    );
+  }
+  function editorHeading() {
+    return heading(
+      {
+        content: "O seu jeito de receber.",
+        gallery: "A Serra, pelo seu olhar.",
+        rooms: "Cada ninho, no seu lugar.",
+        faq: "Respostas que acolhem.",
+        settings: "Tudo bem combinado.",
+      }[tab],
+      {
+        content: "Edite a abertura e acompanhe a prévia antes de publicar.",
+        gallery:
+          "Escolha o que aparece, organize os ambientes e cuide dos detalhes.",
+        rooms:
+          "Apresente as categorias com clareza e valorize cada experiência.",
+        faq: "Organize as dúvidas mais comuns de quem vai chegar.",
+        settings:
+          "Mantenha contatos, endereço e informações da estadia atualizados.",
+      }[tab],
+      '<a href="' +
+        {
+          content: "/",
+          gallery: "/galeria",
+          rooms: "/acomodacoes",
+          faq: "/#pousada",
+          settings: "/contato",
+        }[tab] +
+        '" class="secondary-button" target="_blank" rel="noopener">' +
+        icon("external") +
+        "Ver no site</a>",
+    );
+  }
+  function renderEditor() {
+    page.innerHTML =
+      editorHeading() +
+      {
+        content: contentEditor,
+        gallery: mediaEditor,
+        rooms: roomsEditor,
+        faq: faqEditor,
+        settings: settingsEditor,
+      }[tab]();
+    bindEditor();
+    if (tab === "gallery") paintMedia();
+    setDirty();
+  }
+  function bindEditor() {
+    $("#editor-form")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      publish();
+    });
+    page.oninput = (e) => {
+      const input = e.target.closest("[data-path]");
+      if (!input) return;
+      let value = input.type === "checkbox" ? input.checked : input.value;
+      if (input.dataset.path.endsWith(".units"))
+        value = input.value
+          .split(/[,;\s]+/)
+          .filter(Boolean)
+          .map(Number);
+      setValue(input.dataset.path, value);
+      setDirty();
+      if (tab === "content") {
+        for (const key of ["title", "description", "eyebrow", "buttonLabel"]) {
+          const n = $("#preview-" + (key === "buttonLabel" ? "button" : key));
+          if (n)
+            n.textContent = draft[key] + (key === "buttonLabel" ? " ↗" : "");
+        }
+      }
+    };
+    if (tab === "gallery") {
+      $("#media-search").oninput = (e) => {
+        filters.query = e.target.value;
+        galleryPage = 1;
+        paintMedia();
+      };
+      $("#media-category").onchange = (e) => {
+        filters.category = e.target.value;
+        galleryPage = 1;
+        paintMedia();
+      };
+      $("#media-visibility").onchange = (e) => {
+        filters.visibility = e.target.value;
+        galleryPage = 1;
+        paintMedia();
+      };
+      $("#select-page").onchange = (e) => {
+        filtered
+          .slice((galleryPage - 1) * 24, galleryPage * 24)
+          .forEach((p) =>
+            e.target.checked ? selected.add(p.id) : selected.delete(p.id),
+          );
+        paintMedia();
+      };
+      $$("video", page).forEach((v) =>
+        v.addEventListener("play", () =>
+          $$("video", page).forEach((other) => {
+            if (v !== other) other.pause();
+          }),
+        ),
+      );
+    }
+  }
+  function metric(label, value, copy, name) {
+    return `<article class="workspace-metric"><div><span>${label}</span>${icon(name)}</div><strong>${value}</strong><small>${copy}</small></article>`;
+  }
+  function inRange(record) {
+    const date = calendarDay(record.createdAt || record.arrival);
+    if (!date) return false;
+    const since = new Date(today() + "T12:00:00Z");
+    since.setUTCDate(since.getUTCDate() - rangeDays + 1);
+    return date >= since.toISOString().slice(0, 10) && date <= today();
+  }
+  function renderOverview() {
+    const bookings = overview.bookings.filter(inRange),
+      payments = overview.payments.filter(inRange),
+      paid = payments.filter((p) => p.state === "paid"),
+      revenue = paid.reduce(
+        (sum, p) =>
+          sum + (Number.isSafeInteger(p.amountCents) ? p.amountCents : 0),
+        0,
+      );
+    const finance = session.permissions.includes("payments"),
+      operations = session.permissions.includes("bookings");
+    const dates = Array.from({ length: rangeDays }, (_, i) => {
+        const d = new Date(today() + "T12:00:00Z");
+        d.setUTCDate(d.getUTCDate() - rangeDays + 1 + i);
+        return d.toISOString().slice(0, 10);
+      }),
+      values = dates.map((d) =>
+        paid
+          .filter((p) => calendarDay(p.createdAt) === d)
+          .reduce((s, p) => s + (p.amountCents || 0), 0),
+      ),
+      max = Math.max(...values, 1);
+    page.innerHTML =
+      heading(
+        "Cada detalhe faz a diferença.",
+        "Reservas, presença digital e o cuidado com quem vai chegar.",
+        `<select id="overview-period" aria-label="Período do dashboard"><option value="7" ${rangeDays === 7 ? "selected" : ""}>Últimos 7 dias</option><option value="30" ${rangeDays === 30 ? "selected" : ""}>Últimos 30 dias</option></select>`,
+      ) +
+      `<div class="workspace-metrics">${operations ? metric("Reservas confirmadas", bookings.filter((b) => b.state === "confirmed").length, "Criadas no período", "bookings") : ""}${finance ? metric("Pagamentos aprovados", currency(revenue), "Valor efetivamente pago no período", "payments") : ""}${operations ? metric("Aguardando pagamento", bookings.filter((b) => ["payment_pending", "pending"].includes(b.state)).length, "Reservas que precisam de acompanhamento", "audit") : ""}${metric("Categorias no site", overview.categories, overview.photos + " fotos publicadas na galeria", "rooms")}</div><div class="overview-grid"><section class="workspace-panel revenue-panel">${sectionTitle(finance ? "Recebimentos por dia" : "Sua operação em um só lugar", finance ? "Pagamentos aprovados · até 100 registros mais recentes" : "Acompanhe reservas e o conteúdo da pousada.")}${finance && paid.length ? `<div class="revenue-bars" role="img" aria-label="Recebimentos de ${currency(revenue)} no período">${values.map((v, i) => `<div><span style="height:${Math.max((v / max) * 100, 1)}%" title="${date(dates[i])}: ${currency(v)}"></span></div>`).join("")}</div><div class="chart-axis"><span>${date(dates[0])}</span><span>${date(dates.at(-1))}</span></div>` : empty("O próximo capítulo começa aqui.", finance ? "Os recebimentos aparecerão após a conexão e homologação da Cielo." : "As reservas diretas aparecerão após a conexão com o Artax.")}</section><section class="workspace-panel quick-actions">${sectionTitle("Cuide da sua presença digital")}<div>${[
+        [
+          "content",
+          "Atualizar a abertura",
+          "Mensagem e imagem da página inicial",
+        ],
+        [
+          "gallery",
+          "Organizar a galeria",
+          "Fotos e filmes dos nossos ambientes",
+        ],
+        ["rooms", "Revisar acomodações", "Categorias e destaques do site"],
+        ["integrations", "Acompanhar conexões", "Artax, Cielo e campanhas"],
+      ]
+        .filter(([id]) => session.permissions.includes(id))
+        .map(
+          ([id, title, copy]) =>
+            `<button data-tab="${id}">${icon(id)}<span><strong>${title}</strong><small>${copy}</small></span>${icon("arrow")}</button>`,
+        )
+        .join(
+          "",
+        )}</div></section></div>${operations ? `<section class="workspace-panel"><div class="panel-title-row">${sectionTitle("Últimas reservas", "Até 100 registros recentes; filtros do período são aplicados sobre essa seleção.")}<button class="text-link" data-tab="bookings">Ver reservas ↗</button></div>${overview.bookings.length ? recordTable(overview.bookings.slice(0, 5), "bookings") : empty("Ainda não há reservas sincronizadas.", "Assim que o Artax estiver conectado, as próximas chegadas aparecerão aqui.")}</section>` : ""}`;
+    $("#overview-period").onchange = (e) => {
+      rangeDays = +e.target.value;
+      renderOverview();
+    };
+  }
+  function recordTable(rows, kind = tab) {
+    return `<div class="workspace-table-wrap"><table class="workspace-table"><thead><tr><th>Referência / hóspede</th><th>${kind === "payments" ? "Meio" : "Estadia"}</th><th>Valor</th><th>Status</th><th></th></tr></thead><tbody>${rows.map((r) => `<tr><td><strong>${esc(r.id)}</strong><small>${esc(r.guestName || r.category || "Reserva direta")}</small></td><td>${esc(kind === "payments" ? r.method || "—" : date(r.arrival) + " → " + date(r.departure))}</td><td>${currency(r.amountCents ?? r.totalCents)}</td><td>${badge(r.state)}</td><td><button class="table-detail" data-record="${esc(r.id)}" data-kind="${kind}">Detalhes ${icon("arrow")}</button></td></tr>`).join("")}</tbody></table></div>`;
+  }
+  function recordsView() {
+    return (
+      heading(
+        tab === "bookings"
+          ? "Cada chegada, acompanhada."
+          : "Financeiro, com clareza.",
+        tab === "bookings"
+          ? "Consulte estadias, hóspedes e sincronização das reservas diretas."
+          : "Acompanhe os pagamentos recebidos e as pendências de conciliação.",
+        `<button class="secondary-button" data-export>${icon("download")} Exportar seleção</button>`,
+      ) +
+      `<section class="workspace-panel"><div class="record-filters"><label class="search-field">${icon("search")}<input type="search" id="record-search" placeholder="Referência, hóspede ou origem" aria-label="Buscar registro"></label><select id="record-status" aria-label="Filtrar status"><option value="">Todos os status</option>${[...new Set(records.map((r) => r.state).filter(Boolean))].map((s) => `<option value="${esc(s)}">${esc(labels[s] || s)}</option>`).join("")}</select><label class="filter-date">Criado de<input type="date" id="record-from"></label><label class="filter-date">Até<input type="date" id="record-to"></label></div><div id="record-table"></div><div class="table-footer"><span id="record-count"></span><span>Até 100 registros mais recentes</span></div></section><p class="muted-copy">${tab === "payments" ? "A aprovação do pagamento e a confirmação da hospedagem são acompanhadas separadamente. Estornos e cobranças serão habilitados somente após a homologação." : "Disponibilidade, tarifas e confirmação serão sincronizadas com o Artax. Este painel não altera o inventário do PMS."}</p>`
+    );
+  }
+  function filterRecords() {
+    const q = filters.query.toLowerCase();
+    filtered = records.filter(
+      (r) =>
+        (!q ||
+          [r.id, r.guestName, r.category, r.source].some((v) =>
+            String(v || "")
+              .toLowerCase()
+              .includes(q),
+          )) &&
+        (!filters.status || r.state === filters.status) &&
+        (!filters.from || calendarDay(r.createdAt) >= filters.from) &&
+        (!filters.to ||
+          (calendarDay(r.createdAt) && calendarDay(r.createdAt) <= filters.to)),
+    );
+    $("#record-table").innerHTML = filtered.length
+      ? recordTable(filtered)
+      : empty(
+          records.length
+            ? "Nenhum resultado encontrado."
+            : "Ainda não há registros sincronizados.",
+          records.length
+            ? "Tente outro período, status ou termo de busca."
+            : tab === "payments"
+              ? "Os pagamentos serão exibidos após a conexão com a Cielo."
+              : "As reservas serão exibidas após a conexão com o Artax.",
+        );
+    $("#record-count").textContent =
+      filtered.length +
+      " registro" +
+      (filtered.length === 1 ? "" : "s") +
+      " na seleção";
+  }
+  async function recordDetail(id, kind) {
+    try {
+      const r = await api("admin/" + kind + "/" + encodeURIComponent(id));
+      modal(
+        kind === "payments" ? "Detalhes do pagamento" : "Detalhes da reserva",
+        `<div class="detail-reference"><span class="workspace-eyebrow">${esc(r.id)}</span>${badge(r.state)}</div><dl class="record-details">${Object.entries(
+          {
+            Hóspede: r.guestName,
+            "E-mail": r.guestEmail,
+            Telefone: r.guestPhone,
+            Categoria: r.category,
+            Chegada: date(r.arrival),
+            Partida: date(r.departure),
+            Adultos: r.adults,
+            Valor: currency(r.amountCents ?? r.totalCents),
+            Meio: r.method,
+            Origem: r.source,
+            "Criado em": date(r.createdAt, true),
+            Sincronização: r.syncState,
+            "Referência Artax": r.pmsId,
+            "Referência do pagamento": r.paymentId,
+          },
+        )
+          .filter(([, v]) => v !== undefined && v !== null && v !== "")
+          .map(
+            ([label, value]) =>
+              `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`,
+          )
+          .join(
+            "",
+          )}</dl><div class="section-callout">${icon("integrations")}<p>O status é recebido das integrações. Não há ações manuais de cobrança ou estorno nesta etapa.</p></div>`,
+      );
+    } catch (e) {
+      notice(e.message);
+    }
+  }
+  function integrationsView(items) {
+    return (
+      heading(
+        "Tudo se encontra aqui.",
+        "Veja o estado das conexões e o que falta para colocar cada serviço em operação.",
+      ) +
+      `<div class="integration-workspace-grid">${items.map((i) => `<section class="workspace-panel integration-workspace-card"><div class="integration-card-top"><span class="integration-symbol">${icon(i.id === "firebase" ? "settings" : i.id === "cielo" ? "payments" : i.id === "artax" ? "bookings" : "marketing")}</span><span class="integration-state ${esc(i.state)}">${i.state === "configured" ? "Configurado" : "Aguardando conexão"}</span></div><h2>${esc(i.name)}</h2><p>${esc(i.detail)}</p></section>`).join("")}</div><div class="section-callout">${icon("integrations")}<p>Chaves e segredos são definidos no ambiente protegido do servidor. O painel apresenta o estado da configuração, sem exibir credenciais.</p></div>`
+    );
+  }
+  function snapshot(section, value) {
+    if (!value) return "<p>Sem versão anterior.</p>";
+    if (section === "content")
+      return `<h3>${esc(value.title)}</h3><p>${esc(value.description)}</p><small>${value.heroVideoEnabled === false ? "Imagem estática" : "Vídeo na abertura"}</small>`;
+    if (section === "rooms")
+      return `<ul>${value.items.map((r) => `<li>${esc(r.name)} · ${r.active ? "publicada" : "oculta"}</li>`).join("")}</ul>`;
+    if (section === "faq")
+      return `<ul>${value.items.map((f) => `<li>${esc(f.question)} · ${f.visible ? "visível" : "oculta"}</li>`).join("")}</ul>`;
+    if (section === "gallery")
+      return `<h3>${value.photos.filter((p) => p.visible).length} fotos publicadas</h3><p>${value.videos.filter((v) => v.visible).length} vídeos visíveis.</p><p>Inclui a organização, as descrições e os ambientes registrados nesta versão.</p>`;
+    return `<h3>${esc(value.name)}</h3><p>${esc(value.email)}<br>${esc(value.whatsapp)}<br>${esc(value.address?.street || "")}</p><p>Inclui os textos das informações de estadia dessa publicação.</p>`;
+  }
+  async function auditDetail(id) {
+    try {
+      const row = await api("admin/audit/" + id);
+      modal(
+        "Detalhes da publicação",
+        `<p class="muted-copy">${date(row.createdAt, true)} · ${esc(row.actorEmail || "Equipe Serra")} · ${esc(names[row.section])}</p><div class="audit-compare"><section><span class="workspace-eyebrow">Antes da alteração</span>${snapshot(row.section, row.before)}</section><section><span class="workspace-eyebrow">Versão publicada</span>${snapshot(row.section, row.after)}</section></div><p class="muted-copy">Restaurar cria uma nova publicação. O histórico continua preservado.</p><div class="modal-actions"><button class="secondary-button" data-restore="before">Restaurar versão anterior</button><button class="button" data-restore="after">Restaurar esta publicação</button></div>`,
+        (root) => {
+          $$("[data-restore]", root).forEach(
+            (b) =>
+              (b.onclick = async () => {
+                b.disabled = true;
+                try {
+                  const current = await api("admin/" + row.section);
+                  await api("admin/audit/" + id + "/restore", {
+                    method: "POST",
+                    body: JSON.stringify({
+                      version: b.dataset.restore,
+                      revision: current.revision,
+                    }),
+                  });
+                  dialog.close();
+                  notice("Versão restaurada com uma nova publicação.");
+                  await render();
+                } catch (e) {
+                  notice(e.message);
+                  b.disabled = false;
+                }
+              }),
+          );
+        },
+      );
+    } catch (e) {
+      notice(e.message);
+    }
+  }
+  async function render() {
+    const token = ++request;
+    page.oninput = null;
+    loaded = draft = null;
+    dirty = false;
+    filters = {
+      query: "",
+      status: "",
+      from: "",
+      to: "",
+      category: "",
+      visibility: "",
+    };
+    selected.clear();
+    galleryPage = 1;
+    history.replaceState(null, "", "#" + tab);
+    $("#breadcrumb").textContent = names[tab];
+    $$("#admin-nav [data-tab]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.tab === tab);
+      b.setAttribute("aria-current", b.dataset.tab === tab ? "page" : "false");
+    });
+    page.innerHTML =
+      '<div class="workspace-loading" role="status"><span></span>Preparando seu espaço…</div>';
+    try {
+      if (editorSections.includes(tab)) {
+        const [value] = await Promise.all([
+          api("admin/" + tab),
+          catalogueData(),
+        ]);
+        if (token !== request) return;
+        edit(value);
+        renderEditor();
+      } else if (tab === "overview") {
+        const value = await api("admin/overview");
+        if (token !== request) return;
+        overview = value;
+        renderOverview();
+      } else if (["bookings", "payments"].includes(tab)) {
+        const value = await api("admin/" + tab);
+        if (token !== request) return;
+        records = value.records;
+        page.innerHTML = recordsView();
+        for (const [id, key] of [
+          ["record-search", "query"],
+          ["record-status", "status"],
+          ["record-from", "from"],
+          ["record-to", "to"],
+        ])
+          $("#" + id).addEventListener(
+            id === "record-search" ? "input" : "change",
+            (e) => {
+              filters[key] = e.target.value;
+              filterRecords();
+            },
+          );
+        filterRecords();
+      } else if (tab === "integrations") {
+        const value = await api("admin/integrations");
+        if (token !== request) return;
+        page.innerHTML = integrationsView(value.items);
+      } else if (tab === "marketing") {
+        await api("admin/marketing");
+        if (token !== request) return;
+        page.innerHTML =
+          heading(
+            "De onde vêm os encontros.",
+            "Acompanhe a aquisição e as conversões quando as fontes estiverem conectadas.",
+          ) +
+          `<section class="workspace-panel">${empty("Vamos conectar os caminhos.", "Pixel e GA4 medem eventos após consentimento. Campanhas e investimento dependem de autorização das APIs Meta Ads e Google Ads. Nenhuma tag está ativa.", '<button class="secondary-button" data-tab="integrations">Ver conexões ' + icon("arrow") + "</button>")}</section><div class="funnel-steps">${["Visita ao site", "Pesquisa de datas", "Início do checkout", "Pagamento e reserva confirmados"].map((name, i) => `<div><span>0${i + 1}</span><strong>${name}</strong>${icon("arrow")}</div>`).join("")}</div>`;
+      } else if (tab === "audit") {
+        const value = await api("admin/audit");
+        if (token !== request) return;
+        historyRows = value.records;
+        page.innerHTML =
+          heading(
+            "Uma história bem cuidada.",
+            "Consulte as publicações recentes e restaure versões com segurança.",
+          ) +
+          `<section class="workspace-panel">${historyRows.length ? `<div class="audit-timeline">${historyRows.map((r) => `<button data-audit="${r.id}"><span class="audit-dot">${icon(r.section)}</span><span><strong>${esc(names[r.section] || r.summary)}${r.action.endsWith("restore") ? " · versão restaurada" : ""}</strong><small>${date(r.createdAt, true)} · ${esc(r.actorEmail || "Equipe Serra")}</small></span><span class="audit-version">Versão ${r.revision}</span>${icon("arrow")}</button>`).join("")}</div>` : empty("A história começa com a primeira publicação.", "As alterações do site serão registradas aqui com data, autoria e versão.")}</section>`;
+      }
+    } catch (e) {
+      if (token !== request) return;
+      if (e.status === 401) return expired(e.message);
+      page.innerHTML = `<section class="workspace-panel"><div class="workspace-error" role="alert"><h2>Não foi possível carregar esta área.</h2><p>${esc(e.message)}</p><button class="secondary-button" data-refresh>Tentar novamente</button></div></section>`;
+    }
+  }
+  function mobileMenu(open) {
+    document.body.classList.toggle("admin-menu-open", open);
+    $(".admin-content").inert = open;
+    $(".skip").inert = open;
+    $("#admin-menu-toggle").setAttribute("aria-expanded", String(open));
+    $("#admin-menu-toggle").setAttribute(
+      "aria-label",
+      open ? "Fechar menu do painel" : "Abrir menu do painel",
+    );
+    if (open) $("#admin-nav button.active")?.focus();
+    else if ($(".admin-sidebar").contains(document.activeElement))
+      $("#admin-menu-toggle").focus();
+  }
+  async function navigate(id) {
+    if (!session.permissions.includes(id) || id === tab) return;
+    if (!(await mayLeave())) return;
+    tab = id;
+    document.body.classList.remove("has-draft");
+    mobileMenu(false);
+    await render();
+    page.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+  const click = async (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.tab) return navigate(b.dataset.tab);
+    if (b.hasAttribute("data-refresh")) {
+      if (await mayLeave()) render();
+      return;
+    }
+    if (b.hasAttribute("data-publish")) return publish();
+    if (b.hasAttribute("data-discard")) {
+      if (await mayLeave()) {
+        draft = structuredClone(loaded);
+        renderEditor();
+      }
+      return;
+    }
+    if (b.hasAttribute("data-hero-photo"))
+      return photoPicker(draft.heroPhotoId, (id) => {
+        draft.heroPhotoId = id;
+        renderEditor();
+      });
+    if (b.hasAttribute("data-room-photo")) {
+      const i = +b.dataset.roomPhoto;
+      return photoPicker(draft.items[i].photoId, (id) => {
+        draft.items[i].photoId = id;
+        renderEditor();
+      });
+    }
+    if (b.hasAttribute("data-add")) {
+      if (tab === "rooms" && draft.items.length < 12)
+        draft.items.push({
+          id: "r-" + crypto.randomUUID(),
+          name: "Nova categoria",
+          description: "Descreva o conforto e os diferenciais desta categoria.",
+          units: [],
+          active: true,
+          featured: false,
+          photoId: null,
+        });
+      if (tab === "faq" && draft.items.length < 20)
+        draft.items.push({
+          id: "f-" + crypto.randomUUID(),
+          question: "Nova pergunta",
+          answer: "Escreva aqui a resposta para os hóspedes.",
+          visible: true,
+        });
+      renderEditor();
+      return;
+    }
+    if (b.hasAttribute("data-move")) {
+      const index = +b.dataset.move,
+        next = index + +b.dataset.delta;
+      if (next >= 0 && next < draft.items.length)
+        [draft.items[index], draft.items[next]] = [
+          draft.items[next],
+          draft.items[index],
+        ];
+      renderEditor();
+      return;
+    }
+    if (b.hasAttribute("data-remove")) {
+      draft.items.splice(+b.dataset.remove, 1);
+      renderEditor();
+      return;
+    }
+    if (b.dataset.mediaEdit) return editPhoto(b.dataset.mediaEdit);
+    if (b.hasAttribute("data-media-page")) {
+      galleryPage += +b.dataset.mediaPage;
+      paintMedia();
+      return;
+    }
+    if (b.hasAttribute("data-bulk")) {
+      if (!selected.size)
+        return notice("Selecione as fotos que deseja organizar.");
+      draft.photos.forEach((p) => {
+        if (selected.has(p.id)) p.visible = b.dataset.bulk === "true";
+      });
+      setDirty();
+      paintMedia();
+      return;
+    }
+    if (b.hasAttribute("data-export"))
+      return downloadCsv(
+        [
+          [
+            "Referência",
+            "Hóspede",
+            "Entrada",
+            "Saída",
+            "Meio",
+            "Valor BRL",
+            "Status",
+            "Origem",
+            "Criado em",
+          ],
+          ...filtered.map((r) => [
+            r.id,
+            r.guestName,
+            r.arrival,
+            r.departure,
+            r.method,
+            Number.isSafeInteger(r.amountCents ?? r.totalCents)
+              ? ((r.amountCents ?? r.totalCents) / 100).toFixed(2)
+              : "",
+            labels[r.state] || r.state,
+            r.source,
+            r.createdAt,
+          ]),
+        ],
+        `serra-do-jua-${tab}-${today()}.csv`,
+      );
+    if (b.dataset.record)
+      return recordDetail(b.dataset.record, b.dataset.kind || tab);
+    if (b.dataset.audit) return auditDetail(b.dataset.audit);
+  };
+  $("#dashboard").addEventListener("click", click);
+  const change = (e) => {
+    if (e.target.dataset.select) {
+      e.target.checked
+        ? selected.add(e.target.dataset.select)
+        : selected.delete(e.target.dataset.select);
+      paintMedia();
+    }
+  };
+  page.addEventListener("change", change);
+  const unload = (e) => {
+    if (dirty) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+  };
+  window.addEventListener("beforeunload", unload);
+  $("#admin-menu-toggle").onclick = () =>
+    mobileMenu(!document.body.classList.contains("admin-menu-open"));
+  $("#admin-menu-scrim").onclick = () => mobileMenu(false);
+  $("#admin-menu-close").onclick = () => mobileMenu(false);
+  const escape = (e) => {
+    if (
+      !document.body.classList.contains("admin-menu-open") ||
+      dialog.open ||
+      confirmDialog.open
+    )
+      return;
+    if (e.key === "Escape") {
+      mobileMenu(false);
+      $("#admin-menu-toggle").focus();
+    }
+    if (e.key === "Tab") {
+      const links = $$(
+          ".admin-sidebar a,.admin-sidebar button:not(:disabled)",
+        ).filter((n) => n.getClientRects().length),
+        first = links[0],
+        last = links.at(-1);
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last?.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first?.focus();
+      }
+    }
+  };
+  document.addEventListener("keydown", escape);
+  const resize = () => {
+    if (innerWidth > 980 && document.body.classList.contains("admin-menu-open"))
+      mobileMenu(false);
+  };
+  window.addEventListener("resize", resize);
+  $("#admin-nav").innerHTML = tabList
+    .filter(([id]) => session.permissions.includes(id))
+    .map(
+      ([id, label, group], i, array) =>
+        (i === 0 || array[i - 1][2] !== group
+          ? `<span class="admin-nav-group">${group}</span>`
+          : "") +
+        `<button data-tab="${id}">${icon(id)}<span>${label}</span></button>`,
+    )
+    .join("");
+  $("#profile-role").textContent = roleNames[session.user.role];
+  $("#profile-email").textContent = session.user.email || "Equipe Serra";
+  $("#admin-preview-banner").hidden = !previewMode;
+  render();
+  return {
+    mayLeave,
+    destroy() {
+      request++;
+      $("#dashboard").removeEventListener("click", click);
+      page.removeEventListener("change", change);
+      window.removeEventListener("beforeunload", unload);
+      window.removeEventListener("resize", resize);
+      document.removeEventListener("keydown", escape);
+      page.oninput = null;
+      mobileMenu(false);
+      document.body.classList.remove("has-draft");
+      dialog.close();
+      confirmDialog.close();
+    },
+  };
+}

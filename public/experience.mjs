@@ -1,4 +1,5 @@
 // Filme decorativo: respeita movimento reduzido e economia de dados.
+import { siteData } from "./site-data.mjs";
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 const mobile = matchMedia("(max-width: 760px)");
 const hero = document.querySelector(
@@ -8,7 +9,9 @@ const video = document.querySelector("#hero-video");
 const control = document.querySelector("#hero-playback");
 const isHome = location.pathname === "/" || location.pathname === "/index.html";
 let visible = true;
-let wantsPlayback = !reduce.matches && !navigator.connection?.saveData;
+let videoEnabled = (await siteData).content.heroVideoEnabled !== false;
+let wantsPlayback =
+  videoEnabled && !reduce.matches && !navigator.connection?.saveData;
 let playing = false;
 
 function updateButton() {
@@ -60,6 +63,7 @@ if (hero && "IntersectionObserver" in window) {
   ).observe(hero);
 }
 if (isHome && video) {
+  control.hidden = !videoEnabled;
   video.addEventListener("playing", () => {
     playing = true;
     hero.classList.add("video-ready");
@@ -82,7 +86,8 @@ if (isHome && video) {
     if (wantsPlayback) syncVideo();
   });
   reduce.addEventListener("change", () => {
-    wantsPlayback = !reduce.matches && !navigator.connection?.saveData;
+    wantsPlayback =
+      videoEnabled && !reduce.matches && !navigator.connection?.saveData;
     syncVideo();
   });
   document.addEventListener("visibilitychange", syncVideo);

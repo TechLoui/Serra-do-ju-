@@ -1,13 +1,14 @@
 import { initializeApp, cert, getApps } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
-
-export const defaultContent = Object.freeze({
-  title: "A vista é infinita. O tempo é seu.",
-  description:
-    "Natureza, aconchego e dias sem pressa. Encontre sua pausa na Serra do Juá.",
-  revision: 0,
-});
+import {
+  defaultContent,
+  mergeSection,
+  sectionLabels,
+  safeRecord,
+  validateSection,
+} from "./cms.mjs";
+export { defaultContent } from "./cms.mjs";
 export function firebaseServices(env = process.env) {
   if (!env.FIREBASE_SERVICE_ACCOUNT_JSON) return null;
   const credential = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON);
@@ -35,6 +36,48 @@ export function firebaseServices(env = process.env) {
       ? "admin"
       : null;
   };
+  const readSection = async (section) => {
+    const snap = await db.doc("site/" + section).get();
+    return mergeSection(section, snap.exists ? snap.data() : null);
+  };
+  const saveSection = async (section, value, user, meta = {}) =>
+    db.runTransaction(async (tx) => {
+      const ref = db.doc("site/" + section),
+        snap = await tx.get(ref),
+        old = mergeSection(section, snap.exists ? snap.data() : null);
+      if (value.revision !== old.revision) throw new Error("REVISION_CONFLICT");
+      const clean = validateSection(section, value),
+        next = { ...clean, revision: old.revision + 1 };
+      tx.set(ref, {
+        ...next,
+        updatedAt: FieldValue.serverTimestamp(),
+        updatedBy: user.uid,
+      });
+      tx.create(db.collection("audit").doc(), {
+        section,
+        action: section + "." + (meta.action || "update"),
+        actor: user.uid,
+        actorEmail: user.email || "",
+        before: validateSection(section, old),
+        after: next,
+        revision: next.revision,
+        summary: sectionLabels[section],
+        ...(meta.source ? { source: meta.source } : {}),
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      return next;
+    });
+  const auditDetail = async (id) => {
+    const snap = await db.doc("audit/" + id).get();
+    if (!snap.exists) return null;
+    const a = snap.data();
+    return {
+      id: snap.id,
+      ...a,
+      section: a.section || a.action?.split(".")[0],
+      createdAt: a.createdAt?.toDate?.().toISOString() || null,
+    };
+  };
   return {
     async login(idToken) {
       const claims = await auth.verifyIdToken(idToken, true);
@@ -58,36 +101,37 @@ export function firebaseServices(env = process.env) {
       if (!role) throw new Error("FORBIDDEN");
       return { uid: user.uid, email: user.email, role };
     },
-    async content() {
-      const snap = await db.doc("site/content").get();
-      return snap.exists ? snap.data() : defaultContent;
+    content: () => readSection("content"),
+    saveContent: (value, user) => saveSection("content", value, user),
+    readSection,
+    saveSection,
+    auditDetail,
+    async audit(allowed) {
+      const snap = await db
+        .collection("audit")
+        .orderBy("createdAt", "desc")
+        .limit(100)
+        .get();
+      return snap.docs
+        .map((d) => {
+          const a = d.data();
+          return {
+            id: d.id,
+            section: a.section || a.action?.split(".")[0],
+            action: a.action,
+            actor: a.actor,
+            actorEmail: a.actorEmail || "",
+            revision: a.revision || a.after?.revision || 0,
+            summary: a.summary || sectionLabels[a.action?.split(".")[0]],
+            createdAt: a.createdAt?.toDate?.().toISOString() || null,
+          };
+        })
+        .filter((a) => allowed.includes(a.section))
+        .slice(0, 50);
     },
-    async saveContent(value, user) {
-      return db.runTransaction(async (tx) => {
-        const ref = db.doc("site/content"),
-          snap = await tx.get(ref),
-          old = snap.exists ? snap.data() : defaultContent;
-        if (value.revision !== old.revision)
-          throw new Error("REVISION_CONFLICT");
-        const next = {
-          title: value.title,
-          description: value.description,
-          revision: old.revision + 1,
-        };
-        tx.set(ref, {
-          ...next,
-          updatedAt: FieldValue.serverTimestamp(),
-          updatedBy: user.uid,
-        });
-        tx.create(db.collection("audit").doc(), {
-          action: "content.update",
-          actor: user.uid,
-          before: old,
-          after: next,
-          createdAt: FieldValue.serverTimestamp(),
-        });
-        return next;
-      });
+    async record(collection, id) {
+      const snap = await db.collection(collection).doc(id).get();
+      return snap.exists ? safeRecord({ ...snap.data(), id: snap.id }) : null;
     },
     async list(collection) {
       const snap = await db
@@ -95,22 +139,7 @@ export function firebaseServices(env = process.env) {
         .orderBy("createdAt", "desc")
         .limit(100)
         .get();
-      return snap.docs.map((d) => {
-        const value = d.data(),
-          record = { id: d.id };
-        for (const key of [
-          "arrival",
-          "departure",
-          "method",
-          "state",
-          "amountCents",
-          "category",
-          "source",
-          "createdAt",
-        ])
-          if (value[key] !== undefined) record[key] = value[key];
-        return record;
-      });
+      return snap.docs.map((d) => safeRecord({ ...d.data(), id: d.id }));
     },
   };
 }

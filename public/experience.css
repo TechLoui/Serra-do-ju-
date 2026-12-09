@@ -1,4 +1,9 @@
 /* Composição imersiva e ajustes de leitura/toque do site público. */
+.hero.hero-long-copy {
+  height: auto;
+  min-height: 100svh;
+  max-height: none;
+}
 html {
   scroll-padding-top: 96px;
 }

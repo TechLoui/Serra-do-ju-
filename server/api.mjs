@@ -1,5 +1,14 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { defaultContent } from "./firebase.mjs";
+import {
+  sections,
+  validateSection,
+  sectionDefault,
+  mediaCatalog,
+  categories,
+  publicGallery,
+  publicSiteData,
+} from "./cms.mjs";
 
 export const firebaseWebConfig = {
   apiKey: "AIzaSyBlsAxiQXC8Pfjc56oYGtk3haLlC8sxOvo",
@@ -15,27 +24,36 @@ const permissions = {
     "content",
     "marketing",
     "integrations",
+    "gallery",
+    "rooms",
+    "settings",
+    "faq",
+    "audit",
   ],
   operator: ["overview", "bookings", "integrations"],
   finance: ["overview", "payments", "integrations"],
-  editor: ["content", "integrations"],
+  editor: ["content", "gallery", "rooms", "faq", "audit", "integrations"],
 };
-const same = (a, b) =>
-  typeof a === "string" &&
-  typeof b === "string" &&
-  a.length === b.length &&
-  timingSafeEqual(Buffer.from(a), Buffer.from(b));
+const same = (a, b) => {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  const x = Buffer.from(a),
+    y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+};
 const fail = (status, code) => Object.assign(new Error(code), { status });
-async function body(req) {
-  let data = "",
+async function body(req, maximum = 16000) {
+  let chunks = [],
     size = 0;
-  for await (const chunk of req) {
+  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
     size += chunk.length;
-    if (size > 16000) throw fail(413, "PAYLOAD_TOO_LARGE");
-    data += chunk;
+    if (size > maximum) {
+      req.resume();
+      throw fail(413, "PAYLOAD_TOO_LARGE");
+    }
+    chunks.push(chunk);
   }
   try {
-    const result = JSON.parse(data);
+    const result = JSON.parse(Buffer.concat(chunks).toString("utf8"));
     if (!result || Array.isArray(result) || typeof result !== "object") throw 0;
     return result;
   } catch {
@@ -74,6 +92,8 @@ export function createApi({ services = null, env = process.env } = {}) {
         return json(req, res, 200, {
           firebase: firebaseWebConfig,
           authenticationReady: !!services,
+          previewMode:
+            env.NODE_ENV !== "production" && env.ADMIN_PREVIEW_MODE === "true",
         });
       if (pathname === "/api/site-content" && req.method === "GET") {
         const c = services ? await services.content() : defaultContent;
@@ -83,6 +103,17 @@ export function createApi({ services = null, env = process.env } = {}) {
           revision: c.revision,
         });
       }
+      if (pathname === "/api/site-data" && req.method === "GET")
+        return json(req, res, 200, await publicSiteData(services));
+      if (pathname === "/api/gallery" && req.method === "GET")
+        return json(
+          req,
+          res,
+          200,
+          publicGallery(
+            services ? await services.readSection("gallery") : null,
+          ),
+        );
       if (pathname === "/api/auth/session" && req.method === "POST") {
         checkOrigin(req);
         rateLimit(req);
@@ -145,41 +176,124 @@ export function createApi({ services = null, env = process.env } = {}) {
           if (!same(req.headers["x-csrf-token"], csrf(cookie)))
             throw fail(403, "INVALID_CSRF");
         }
-        if (section === "content") {
-          if (req.method === "GET")
-            return json(req, res, 200, await services.content());
-          if (req.method === "PUT") {
-            const c = await body(req);
+        const parts = pathname.split("/").slice(4),
+          key = parts[0];
+        const allowed = permissions[user.role];
+        if (
+          section === "gallery" &&
+          key === "catalog" &&
+          parts.length === 1 &&
+          req.method === "GET"
+        )
+          return json(req, res, 200, {
+            photos: mediaCatalog,
+            categories,
+            videos: publicGallery(null).videos,
+          });
+        if (section === "audit") {
+          const scopes = sections.filter((s) => allowed.includes(s));
+          if (!key && req.method === "GET")
+            return json(req, res, 200, {
+              records: await services.audit(scopes),
+            });
+          if (!/^[A-Za-z0-9_-]{1,100}$/.test(key || ""))
+            throw fail(400, "INVALID_ID");
+          const record = await services.auditDetail(key);
+          if (!record || !scopes.includes(record.section))
+            throw fail(404, "NOT_FOUND");
+          if (parts.length === 1 && req.method === "GET")
+            return json(req, res, 200, record);
+          if (
+            parts.length === 2 &&
+            parts[1] === "restore" &&
+            req.method === "POST"
+          ) {
+            const value = await body(req);
             if (
-              typeof c.title !== "string" ||
-              !c.title.trim() ||
-              c.title.length > 110 ||
-              typeof c.description !== "string" ||
-              !c.description.trim() ||
-              c.description.length > 220 ||
-              !Number.isInteger(c.revision)
+              !["before", "after"].includes(value.version) ||
+              !Number.isSafeInteger(value.revision)
             )
               throw fail(400, "INVALID_CONTENT");
+            const restored = validateSection(record.section, {
+              ...record[value.version],
+              revision: value.revision,
+            });
             try {
               return json(
                 req,
                 res,
                 200,
-                await services.saveContent(
-                  {
-                    ...c,
-                    title: c.title.trim(),
-                    description: c.description.trim(),
-                  },
-                  user,
-                ),
+                await services.saveSection(record.section, restored, user, {
+                  action: "restore",
+                  source: key,
+                }),
               );
             } catch (e) {
               if (e.message === "REVISION_CONFLICT") throw fail(409, e.message);
               throw e;
             }
           }
+          throw fail(405, "METHOD_NOT_ALLOWED");
         }
+        if (sections.includes(section) && !parts.length) {
+          if (req.method === "GET")
+            return json(
+              req,
+              res,
+              200,
+              services.readSection
+                ? await services.readSection(section)
+                : await services.content(),
+            );
+          if (req.method === "PUT") {
+            const value = validateSection(
+              section,
+              await body(req, section === "gallery" ? 262144 : 65536),
+            );
+            try {
+              return json(
+                req,
+                res,
+                200,
+                services.saveSection
+                  ? await services.saveSection(section, value, user)
+                  : await services.saveContent(value, user),
+              );
+            } catch (e) {
+              if (e.message === "REVISION_CONFLICT") throw fail(409, e.message);
+              throw e;
+            }
+          }
+          throw fail(405, "METHOD_NOT_ALLOWED");
+        }
+        if (section === "overview" && !parts.length && req.method === "GET") {
+          const [bookings, payments, rooms, gallery] = await Promise.all([
+            allowed.includes("bookings") ? services.list("bookings") : [],
+            allowed.includes("payments") ? services.list("payments") : [],
+            services.readSection("rooms"),
+            services.readSection("gallery"),
+          ]);
+          return json(req, res, 200, {
+            bookings,
+            payments,
+            categories: rooms.items.filter((r) => r.active).length,
+            photos: gallery.photos.filter((p) => p.visible).length,
+            limit: 100,
+          });
+        }
+        if (
+          ["bookings", "payments"].includes(section) &&
+          key &&
+          parts.length === 1 &&
+          req.method === "GET"
+        ) {
+          if (!/^[A-Za-z0-9_-]{1,100}$/.test(key))
+            throw fail(400, "INVALID_ID");
+          const record = await services.record(section, key);
+          if (!record) throw fail(404, "NOT_FOUND");
+          return json(req, res, 200, record);
+        }
+        if (parts.length) throw fail(404, "NOT_FOUND");
         if (["bookings", "payments"].includes(section) && req.method === "GET")
           return json(req, res, 200, {
             records: await services.list(section),

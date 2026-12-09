@@ -491,13 +491,3 @@ if ("IntersectionObserver" in window) {
 
 // O painel usa uma rota própria e APIs autenticadas.
 if (location.hash.startsWith("#admin")) location.replace("/admin");
-fetch("/api/site-content")
-  .then((r) => (r.ok ? r.json() : null))
-  .then((c) => {
-    if (!c) return;
-    if (c.revision > 0) {
-      document.querySelector("#hero-title").textContent = c.title;
-      document.querySelector("#hero-description").textContent = c.description;
-    }
-  })
-  .catch(() => {});

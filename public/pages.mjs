@@ -180,7 +180,7 @@ let photos = [],
   category = "all";
 async function loadMedia() {
   try {
-    const response = await fetch("/gallery.json");
+    const response = await fetch("/api/gallery");
     if (!response.ok) throw new Error();
     const manifest = await response.json();
     photos = manifest.photos;
@@ -226,7 +226,7 @@ async function loadMedia() {
       renderPhotos();
       $("#photo-grid").children[previous]?.focus({ preventScroll: true });
     });
-    const videos = await (await fetch("/videos.json")).json();
+    const videos = manifest.videos;
     $("#films-grid").innerHTML = videos
       .map(
         (v) =>

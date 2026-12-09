@@ -2,12 +2,16 @@
 <html lang="pt-BR">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
     <meta name="robots" content="noindex,nofollow" />
     <title>Gestão · Serra do Juá</title>
     <link rel="icon" href="/assets/symbol.png" />
     <link rel="stylesheet" href="/styles.css" />
     <link rel="stylesheet" href="/admin.css" />
+    <link rel="stylesheet" href="/admin-workspace.css" />
     <script type="module" src="/admin.mjs"></script>
   </head>
   <body class="management">
@@ -89,8 +93,20 @@
       </main>
     </section>
     <section id="dashboard" hidden>
+      <button
+        id="admin-menu-scrim"
+        class="admin-menu-scrim"
+        aria-label="Fechar navegação"
+      ></button>
       <div class="admin-shell">
         <aside class="admin-sidebar">
+          <button
+            id="admin-menu-close"
+            class="sidebar-close"
+            aria-label="Fechar menu do painel"
+          >
+            ×
+          </button>
           <a href="/"
             ><img src="/assets/logo-white.png" alt="Serra do Juá"
           /></a>
@@ -101,23 +117,53 @@
             aria-label="Painel administrativo"
           ></nav>
           <div class="admin-sidebar-bottom">
-            <span id="profile-role"></span
+            <span id="profile-role"></span><span id="profile-email"></span
             ><a href="/" target="_blank" rel="noopener">Abrir site ↗</a
             ><button id="logout" class="admin-logout">Sair da conta</button>
           </div>
         </aside>
         <div class="admin-content">
           <header class="admin-topbar">
-            <span id="breadcrumb">Serra do Juá / Visão geral</span>
             <div>
-              <span class="live-indicator">Ambiente de gestão</span
+              <button
+                id="admin-menu-toggle"
+                class="round-button"
+                aria-label="Abrir menu do painel"
+                aria-expanded="false"
+                aria-controls="admin-nav"
+              >
+                ☰</button
+              ><span id="breadcrumb">Visão geral</span>
+            </div>
+            <div>
+              <a
+                class="topbar-site-link"
+                href="/"
+                target="_blank"
+                rel="noopener"
+                >Ver site ↗</a
+              ><span class="live-indicator">Gestão da Serra</span
               ><span class="admin-avatar">SJ</span>
             </div>
           </header>
+          <div id="admin-preview-banner" class="admin-preview-banner" hidden>
+            Prévia local · dados de teste. Publicações nesta sessão não alteram
+            o site online.
+          </div>
           <main class="admin-main" id="admin-page" tabindex="-1"></main>
         </div>
       </div>
     </section>
+    <dialog
+      id="admin-dialog"
+      class="admin-modal"
+      aria-labelledby="modal-title"
+    ></dialog>
+    <dialog
+      id="admin-confirm"
+      class="admin-confirm"
+      aria-label="Confirmar descarte do rascunho"
+    ></dialog>
     <div class="toast" id="admin-toast" role="status" hidden></div>
   </body>
 </html>
