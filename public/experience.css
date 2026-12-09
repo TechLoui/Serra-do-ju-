@@ -1836,6 +1836,36 @@ body:has(#cookie-banner:not([hidden])) .booking-float {
     display: none;
   }
 }
+/* Títulos de abertura das dobras usam a largura disponível antes dos atalhos. */
+@media (min-width: 761px) {
+  .section-head,
+  .moments-heading {
+    flex-wrap: wrap;
+    row-gap: 24px;
+  }
+  .section-head > div:first-child,
+  .moments-heading > div:first-child {
+    flex: 1 0 auto;
+    max-width: 100%;
+  }
+  .section-head h2,
+  .moments-heading h2,
+  .experience-heading h2,
+  .final-cta h2,
+  .page-intro h2,
+  .page-values h2,
+  .page-packages h2,
+  .page-reservation h2 {
+    font-size: clamp(36px, 3.6vw, 58px);
+    line-height: 1.14;
+    letter-spacing: -0.025em;
+    text-wrap: pretty;
+    max-width: none;
+  }
+  .head-aside {
+    flex: 0 1 auto;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .cookie-banner {
     animation: none;
