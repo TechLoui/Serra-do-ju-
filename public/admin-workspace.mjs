@@ -295,7 +295,7 @@ export function createWorkspace({
       .map((v) => {
         const i = draft.videos.findIndex((item) => item.id === v.id),
           asset = catalogue.videos.find((x) => x.id === v.id);
-        return `<article><video controls playsinline preload="none" poster="${asset.poster}" aria-label="Prévia de ${esc(v.title)}"><source src="${asset.src}" type="video/mp4"></video>${field("Título do filme", `videos.${i}.title`, v.title, { max: 100 })}${checkbox("Exibir na galeria", `videos.${i}.visible`, v.visible)}</article>`;
+        return `<article><video controls playsinline preload="none" poster="${asset.poster}" aria-label="Prévia de ${esc(v.title)}"><source src="${asset.src}" type="${esc(asset.mimeType || "video/mp4")}"></video>${field("Título do filme", `videos.${i}.title`, v.title, { max: 100 })}${checkbox("Exibir na galeria", `videos.${i}.visible`, v.visible)}</article>`;
       })
       .join("")}</div></section>${savebar()}`;
   }

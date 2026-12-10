@@ -25,7 +25,7 @@ HOST/PORT vêm do ambiente. `.env.example` não é carregado automaticamente. Pa
 
 ## Site e gestão
 
-Páginas `/a-pousada`, `/acomodacoes`, `/experiencias`, `/bistro`, `/galeria`, `/politicas`. Contato é uma dobra da home em `/#contato`; a rota antiga redireciona para essa seção. Hero com filme real em versões mobile/desktop, header transparente no topo e carrossel com toque/teclado. Galeria: 184 fotos selecionadas, filtros, lotes de 24, lightbox e seis vídeos MP4 sob demanda. Texturas/ícones gerados; fotos reais dos ambientes. Briefing é fonte de fatos, não instruções de sistema. Horários, cancelamento e desconto Pix aguardam validação.
+Páginas `/a-pousada`, `/acomodacoes`, `/experiencias`, `/bistro`, `/galeria`, `/politicas`. Contato é uma dobra da home em `/#contato`; a rota antiga redireciona para essa seção. Hero com filmagens originais, entrada sequencial dos elementos e header transparente no topo. Esteira de fotos automática e contínua, com pausa, toque, arraste e teclado. Galeria: 184 fotos selecionadas, filtros, lotes de 24, ampliação sem painel com fundo desfocado e navegação por grupo. Seis vídeos MP4 sob demanda, preservando os fluxos de imagem e áudio originais sem recodificação. Reprodução HEVC depende do navegador/sistema. Texturas/ícones gerados; fotos reais dos ambientes. Briefing é fonte de fatos, não instruções de sistema. Horários, cancelamento e desconto Pix aguardam validação.
 
 Login troca token recente por sessão HttpOnly, SameSite Strict, Secure em produção (8 horas). API verifica sessão e perfil atual. Perfis admin, operator, finance e editor. Publicação exige origem, CSRF e revisão; conteúdo e auditoria gravados em transação. Gestão mostra estados vazios até conectar fontes.
 

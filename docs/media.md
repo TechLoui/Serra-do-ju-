@@ -8,12 +8,14 @@ Ocultar uma mídia altera sua publicação, sem apagar o arquivo ou outros desta
 
 ## Limites e processamento
 
-| Tipo  | Entrada                                                                                 | Saída                                                                                           |
-| ----- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Foto  | JPG, PNG, WebP ou AVIF; 12 MiB; até 40 megapixels; sem animação                         | Orientação corrigida, sem EXIF, WebP até 2400 px e miniatura até 520 px                         |
-| Vídeo | MP4, MOV ou WebM; 80 MiB; duração identificável até 120 s; até 17 megapixels por quadro | H.264/AAC até 1280 px no maior eixo, capa WebP, faststart; HDR identificado convertido para SDR |
+| Tipo  | Entrada                                                                                               | Saída                                                                                                                                 |
+| ----- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Foto  | JPG, PNG, WebP ou AVIF; 12 MiB; até 40 megapixels; sem animação                                       | Orientação corrigida, sem EXIF, WebP até 2400 px e miniatura até 520 px                                                               |
+| Vídeo | MP4/MOV com H.264, HEVC ou AV1, ou WebM com VP8/VP9/AV1; 80 MiB; até 120 s e 17 megapixels por quadro | Cópia dos fluxos originais em MP4/WebM, sem recodificar imagem/áudio, redimensionar, alterar FPS ou converter HDR; capa WebP separada |
 
 Até 500 novos arquivos além do acervo original. Cota da aplicação: 2 GiB por padrão, ajustável por MEDIA_QUOTA_BYTES e inferior à capacidade real do volume. O envio reserva margem de 80 MiB. Uma conversão roda por vez. O servidor inspeciona conteúdo, sem confiar no nome ou MIME. SVG, HTML e executáveis são recusados. Solicitações exigem sessão autorizada, origem e CSRF. Arquivos preparados aceitam HEAD/Range.
+
+A qualidade do vídeo é preservada por stream copy; metadados de arquivo são removidos. Codecs fora dos aceitos exigem exportação pelo responsável, sem compressão automática no servidor. A reprodução de HEVC/HDR depende do navegador, sistema e tela; não há troca silenciosa por cópia de menor qualidade. Somente a capa é redimensionada e, quando necessário, convertida para SDR. As seis filmagens do Drive usam versões `filme-N-original.mp4`, verificadas por hash dos fluxos de vídeo e áudio contra os MOV originais.
 
 ## Persistência
 

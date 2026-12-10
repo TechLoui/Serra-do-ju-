@@ -1,5 +1,6 @@
 import http from "node:http";
 import { readFile, realpath, stat } from "node:fs/promises";
+import { createReadStream } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createApi } from "./api.mjs";
@@ -22,6 +23,7 @@ const mimeTypes = {
   ".woff2": "font/woff2",
   ".ico": "image/x-icon",
   ".mp4": "video/mp4",
+  ".webm": "video/webm",
 };
 
 const headers = {
@@ -169,36 +171,56 @@ export async function createApp({
         }
         throw error;
       }
-      const content = await readFile(resolved);
       const type =
         mimeTypes[path.extname(resolved).toLowerCase()] ||
         "application/octet-stream";
-      if (path.extname(resolved) === ".mp4" && req.headers.range) {
-        const match = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
-        const start = match
-          ? match[1]
-            ? Number(match[1])
-            : Math.max(0, content.length - Number(match[2]))
-          : NaN;
-        const end = match
-          ? match[1] && match[2]
-            ? Math.min(Number(match[2]), content.length - 1)
-            : content.length - 1
-          : NaN;
+      if (["video/mp4", "video/webm"].includes(type)) {
+        const { size } = await stat(resolved);
+        const match =
+          req.headers.range && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
+        const start = !req.headers.range
+          ? 0
+          : match
+            ? match[1]
+              ? Number(match[1])
+              : Math.max(0, size - Number(match[2]))
+            : NaN;
+        const end = !req.headers.range
+          ? size - 1
+          : match
+            ? match[1] && match[2]
+              ? Math.min(Number(match[2]), size - 1)
+              : size - 1
+            : NaN;
         if (
           !Number.isSafeInteger(start) ||
           !Number.isSafeInteger(end) ||
           start > end ||
-          start >= content.length
+          start >= size
         )
           return send(req, res, 416, "", type, {
-            "Content-Range": `bytes */${content.length}`,
+            "Content-Range": `bytes */${size}`,
           });
-        return send(req, res, 206, content.subarray(start, end + 1), type, {
+        res.writeHead(req.headers.range ? 206 : 200, {
+          ...headers,
+          "Content-Type": type,
+          "Content-Length": end - start + 1,
+          "Cache-Control": "no-cache",
           "Accept-Ranges": "bytes",
-          "Content-Range": `bytes ${start}-${end}/${content.length}`,
+          ...(req.headers.range
+            ? { "Content-Range": `bytes ${start}-${end}/${size}` }
+            : {}),
         });
+        if (req.method === "HEAD") res.end();
+        else {
+          const stream = createReadStream(resolved, { start, end });
+          stream.on("error", () => res.destroy());
+          res.on("close", () => stream.destroy());
+          stream.pipe(res);
+        }
+        return;
       }
+      const content = await readFile(resolved);
       send(req, res, 200, content, type, {
         "Cache-Control": "no-cache",
         ...(type === "video/mp4" ? { "Accept-Ranges": "bytes" } : {}),

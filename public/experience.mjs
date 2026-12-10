@@ -1,159 +1,191 @@
-// Filme decorativo: respeita movimento reduzido e economia de dados.
+// Filme original em duas camadas; a introdução acompanha o primeiro quadro reproduzido.
 import { siteData } from "./site-data.mjs";
-const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-const mobile = matchMedia("(max-width: 760px)");
-const hero = document.querySelector(
-  document.body.classList.contains("inner-page") ? ".page-hero" : ".hero",
-);
-const video = document.querySelector("#hero-video");
+import "./moments.mjs";
+const home = location.pathname === "/" || location.pathname === "/index.html";
+const hero = document.querySelector(".hero");
 const control = document.querySelector("#hero-playback");
-const isHome = location.pathname === "/" || location.pathname === "/index.html";
-let visible = true;
-let videoEnabled = (await siteData).content.heroVideoEnabled !== false;
-let wantsPlayback =
-  videoEnabled && !reduce.matches && !navigator.connection?.saveData;
-let playing = false;
-
-function updateButton() {
-  if (!control) return;
-  control.setAttribute(
-    "aria-label",
-    playing ? "Pausar vídeo de fundo" : "Reproduzir vídeo de fundo",
-  );
-  control.setAttribute("aria-pressed", String(playing));
-  control.querySelector("span").textContent = playing ? "Ⅱ" : "▶";
-}
-function chooseSource() {
-  const source = `/assets/hero/${mobile.matches ? "mobile" : "desktop"}.mp4`;
-  if (video.getAttribute("src") === source) return;
-  hero.classList.remove("video-ready");
-  video.src = source;
-  video.muted = true;
-  video.defaultMuted = true;
-  video.load();
-}
-async function syncVideo() {
-  if (!isHome || !video) return;
-  if (
-    !visible ||
-    document.hidden ||
-    document.querySelector("dialog[open]") ||
-    document.body.classList.contains("menu-open") ||
-    !wantsPlayback
-  ) {
-    video.pause();
-    return;
+const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+if (home && hero) {
+  const first = document.querySelector("#hero-video");
+  const second = first.cloneNode(true);
+  second.removeAttribute("id");
+  second.removeAttribute("loop");
+  first.removeAttribute("loop");
+  first.classList.add("is-active");
+  first.after(second);
+  const layers = [first, second];
+  const scenes = [
+    { src: "/assets/gallery/filme-6-original.mp4", start: 8 },
+    { src: "/assets/gallery/filme-5-original.mp4", start: 7 },
+    { src: "/assets/gallery/filme-1-original.mp4", start: 8 },
+    { src: "/assets/gallery/filme-4-original.mp4", start: 10 },
+  ];
+  let active = first,
+    scene = 0,
+    prepared = -1,
+    switching = false;
+  let configured = false;
+  let visible = true,
+    enabled = true,
+    requested = !reduce.matches && !navigator.connection?.saveData;
+  let revealed = false,
+    revealTimer;
+  if (!reduce.matches) hero.classList.add("hero-intro-pending");
+  function reveal() {
+    if (revealed) return;
+    revealed = true;
+    clearTimeout(fallback);
+    clearTimeout(revealTimer);
+    hero.classList.remove("hero-intro-pending");
+    hero.classList.add("hero-intro-started");
   }
-  chooseSource();
-  try {
-    await video.play();
-  } catch {
-    playing = false;
+  // Em conexão lenta ou autoplay bloqueado, a abertura continua utilizável.
+  const fallback = setTimeout(reveal, 3200);
+  if (reduce.matches) reveal();
+  const canRun = () =>
+    configured &&
+    requested &&
+    visible &&
+    !document.hidden &&
+    !document.querySelector("dialog[open]") &&
+    !document.body.classList.contains("menu-open");
+  function updateButton() {
+    const playing = !active.paused;
+    control.setAttribute(
+      "aria-label",
+      playing ? "Pausar vídeo de fundo" : "Reproduzir vídeo de fundo",
+    );
+    control.setAttribute("aria-pressed", String(playing));
+    control.querySelector("span").textContent = playing ? "Ⅱ" : "▶";
+  }
+  function load(layer, index) {
+    const clip = scenes[index];
+    layer.dataset.scene = String(index);
+    layer.muted = layer.defaultMuted = true;
+    layer.preload = "metadata";
+    layer.onloadedmetadata = () => {
+      layer.currentTime = clip.start;
+    };
+    layer.src = clip.src;
+    layer.load();
+  }
+  function prepare() {
+    const index = (scene + 1) % scenes.length;
+    if (prepared === index) return;
+    prepared = index;
+    load(
+      layers.find((layer) => layer !== active),
+      index,
+    );
+  }
+  async function switchScene() {
+    const next = layers.find((layer) => layer !== active);
+    if (switching || next.readyState < 3 || !canRun()) return;
+    switching = true;
+    const old = active;
+    try {
+      await next.play();
+      if (!canRun()) {
+        next.pause();
+        return;
+      }
+      active = next;
+      scene = +next.dataset.scene;
+      next.classList.add("is-active");
+      old.classList.remove("is-active");
+      updateButton();
+      setTimeout(() => {
+        old.pause();
+        prepared = -1;
+        switching = false;
+      }, 700);
+    } catch {
+      switching = false;
+    } finally {
+      if (active === old) switching = false;
+    }
+  }
+  async function sync() {
+    if (!canRun()) {
+      layers.forEach((layer) => layer.pause());
+      updateButton();
+      return;
+    }
+    if (!active.getAttribute("src")) load(active, scene);
+    try {
+      await active.play();
+    } catch {
+      reveal();
+    }
     updateButton();
   }
-}
-if (hero && "IntersectionObserver" in window) {
+  for (const layer of layers) {
+    layer.addEventListener("playing", () => {
+      if (layer !== active) return;
+      hero.classList.add("video-ready");
+      if (!revealed && !revealTimer) revealTimer = setTimeout(reveal, 550);
+      updateButton();
+    });
+    layer.addEventListener("pause", () => {
+      if (layer === active) updateButton();
+    });
+    layer.addEventListener("timeupdate", () => {
+      if (layer !== active || !canRun()) return;
+      if (layer.currentTime >= scenes[scene].start + 2) prepare();
+      if (layer.currentTime >= scenes[scene].start + 6) switchScene();
+    });
+    layer.addEventListener("ended", () => {
+      if (layer !== active || !canRun()) return;
+      if (
+        prepared !== -1 &&
+        layers.find((other) => other !== active).readyState >= 3
+      )
+        switchScene();
+      else {
+        layer.currentTime = scenes[scene].start;
+        sync();
+      }
+    });
+    layer.addEventListener("error", () => {
+      if (layer !== active) return;
+      hero.classList.remove("video-ready");
+      reveal();
+      updateButton();
+    });
+  }
+  control.addEventListener("click", () => {
+    requested = active.paused;
+    sync();
+  });
+  reduce.addEventListener("change", () => {
+    requested = enabled && !reduce.matches && !navigator.connection?.saveData;
+    if (reduce.matches) reveal();
+    sync();
+  });
   new IntersectionObserver(
-    (entries) => {
-      visible = entries[0].isIntersecting;
+    ([entry]) => {
+      visible = entry.isIntersecting;
       document.body.classList.toggle("hero-in-view", visible);
-      syncVideo();
+      sync();
     },
     { threshold: 0.12 },
   ).observe(hero);
-}
-if (isHome && video) {
-  control.hidden = !videoEnabled;
-  video.addEventListener("playing", () => {
-    playing = true;
-    hero.classList.add("video-ready");
-    updateButton();
-  });
-  video.addEventListener("pause", () => {
-    playing = false;
-    updateButton();
-  });
-  video.addEventListener("error", () => {
-    hero.classList.remove("video-ready");
-    playing = false;
-    updateButton();
-  });
-  control.addEventListener("click", () => {
-    wantsPlayback = !playing;
-    syncVideo();
-  });
-  mobile.addEventListener("change", () => {
-    if (wantsPlayback) syncVideo();
-  });
-  reduce.addEventListener("change", () => {
-    wantsPlayback =
-      videoEnabled && !reduce.matches && !navigator.connection?.saveData;
-    syncVideo();
-  });
-  document.addEventListener("visibilitychange", syncVideo);
-  document.addEventListener("navigation:change", syncVideo);
-  new MutationObserver(syncVideo).observe(document.body, {
-    subtree: true,
-    attributes: true,
-    attributeFilter: ["open"],
-  });
-  syncVideo();
-}
-
-// Deslizamento nativo: toque, teclado e controles usam o mesmo carrossel.
-const track = isHome && document.querySelector("#moments-track");
-if (track) {
-  const slides = [...track.children];
-  const previous = document.querySelector("[data-carousel-prev]");
-  const next = document.querySelector("[data-carousel-next]");
-  const count = document.querySelector("#moment-count");
-  let index = 0,
-    frame = 0;
-  const positions = () =>
-    slides.map((slide) => slide.offsetLeft - slides[0].offsetLeft);
-  function update() {
-    frame = 0;
-    const left = track.scrollLeft;
-    const offsets = positions();
-    index = offsets.reduce(
-      (best, position, i) =>
-        Math.abs(position - left) < Math.abs(offsets[best] - left) ? i : best,
-      0,
+  document.addEventListener("visibilitychange", sync);
+  document.addEventListener("navigation:change", sync);
+  document
+    .querySelectorAll("dialog")
+    .forEach((dialog) =>
+      new MutationObserver(sync).observe(dialog, {
+        attributes: true,
+        attributeFilter: ["open"],
+      }),
     );
-    count.textContent = `${String(index + 1).padStart(2, "0")} / ${String(slides.length).padStart(2, "0")}`;
-    previous.disabled = left < 4;
-    next.disabled = left >= track.scrollWidth - track.clientWidth - 4;
-  }
-  function move(direction) {
-    const offsets = positions();
-    const target = Math.min(slides.length - 1, Math.max(0, index + direction));
-    track.scrollTo({
-      left: offsets[target],
-      behavior: reduce.matches ? "instant" : "smooth",
-    });
-  }
-  previous.addEventListener("click", () => move(-1));
-  next.addEventListener("click", () => move(1));
-  track.addEventListener(
-    "scroll",
-    () => {
-      if (!frame) frame = requestAnimationFrame(update);
-    },
-    { passive: true },
-  );
-  track.addEventListener("keydown", (event) => {
-    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-      event.preventDefault();
-      move(event.key === "ArrowLeft" ? -1 : 1);
-    }
-    if (event.key === "Home" || event.key === "End") {
-      event.preventDefault();
-      track.scrollTo({
-        left: event.key === "Home" ? 0 : track.scrollWidth,
-        behavior: reduce.matches ? "instant" : "smooth",
-      });
-    }
+  siteData.then((data) => {
+    configured = true;
+    enabled = data.content.heroVideoEnabled !== false;
+    control.hidden = !enabled;
+    requested = enabled && !reduce.matches && !navigator.connection?.saveData;
+    if (!enabled || !requested) reveal();
+    sync();
   });
-  new ResizeObserver(update).observe(track);
-  update();
 }

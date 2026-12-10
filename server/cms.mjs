@@ -357,6 +357,8 @@ export function publicAsset(a) {
     "height",
     "duration",
     "bytes",
+    "mimeType",
+    "codec",
   ])
     if (a?.[key] !== undefined) result[key] = a[key];
   return result;

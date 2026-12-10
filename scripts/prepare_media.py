@@ -1,7 +1,7 @@
 """Prepara o acervo local autorizado. Não distribui os arquivos originais."""
 from pathlib import Path
 from PIL import Image, ImageOps, ImageDraw
-import hashlib, json, re, subprocess
+import hashlib, json, re, subprocess, os
 import imageio_ffmpeg
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,17 +44,9 @@ for p in sorted(SOURCE.rglob('*')):
         report.append({'file':p.name,'reason':type(e).__name__})
 (ROOT/'public/gallery.json').write_text(json.dumps({'categories':categories,'photos':manifest},ensure_ascii=False),encoding='utf-8')
 (ROOT/'docs/media-curation.json').write_text(json.dumps({'included':len(manifest),'excluded':report},ensure_ascii=False,indent=2),encoding='utf-8')
-videos=[]
-for i,p in enumerate(sorted(SOURCE.rglob('*.mov')),1):
-    slug=f'filme-{i}'
-    target=OUT/f'{slug}.mp4'
-    title=p.stem.strip().replace('Note piscina','Noite na piscina').replace('Cafe da Manha','Café da manhã').replace('Jantar Bistro','Jantar no bistrô').replace('Piscina banho','Um banho de piscina').replace('Piscina por do sol','Pôr do sol na piscina')
-    if not target.exists():
-        subprocess.run([ffmpeg,'-y','-i',str(p),'-vf',"scale=720:1280:force_original_aspect_ratio=decrease:force_divisible_by=2",'-c:v','libx264','-preset','fast','-crf','27','-an','-movflags','+faststart',str(target)],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-    poster=OUT/f'{slug}.webp'
-    subprocess.run([ffmpeg,'-y','-ss','1','-i',str(target),'-frames:v','1',str(poster)],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-    videos.append({'title':title,'src':f'/assets/gallery/{slug}.mp4','poster':f'/assets/gallery/{slug}.webp'})
-(ROOT/'public/videos.json').write_text(json.dumps(videos,ensure_ascii=False),encoding='utf-8')
+# Vídeos preservam os fluxos originais; somente o contêiner muda.
+subprocess.run(['node', str(ROOT/'scripts/prepare-videos.mjs')], check=True, env={**os.environ, 'FFMPEG_PATH': ffmpeg})
+videos=json.loads((ROOT/'public/videos.json').read_text(encoding='utf-8'))
 sheet=Image.new('RGB',(len(videos)*180,350),'#eee')
 for i,v in enumerate(videos):
     im=Image.open(ROOT/'public'/v['poster'].lstrip('/')); im.thumbnail((174,310));sheet.paste(im,(i*180,0));ImageDraw.Draw(sheet).text((i*180,315),v['title'],fill='black')

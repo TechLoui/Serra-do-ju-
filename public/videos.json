@@ -1,1 +1,44 @@
-[{"title": "Café da manhã", "src": "/assets/gallery/filme-1.mp4", "poster": "/assets/gallery/filme-1.webp"}, {"title": "Fogueira", "src": "/assets/gallery/filme-2.mp4", "poster": "/assets/gallery/filme-2.webp"}, {"title": "Jantar no bistrô", "src": "/assets/gallery/filme-3.mp4", "poster": "/assets/gallery/filme-3.webp"}, {"title": "Noite na piscina", "src": "/assets/gallery/filme-4.mp4", "poster": "/assets/gallery/filme-4.webp"}, {"title": "Um banho de piscina", "src": "/assets/gallery/filme-5.mp4", "poster": "/assets/gallery/filme-5.webp"}, {"title": "Pôr do sol na piscina", "src": "/assets/gallery/filme-6.mp4", "poster": "/assets/gallery/filme-6.webp"}]
+[
+  {
+    "title": "Café da manhã",
+    "src": "/assets/gallery/filme-1-original.mp4",
+    "poster": "/assets/gallery/filme-1.webp",
+    "mimeType": "video/mp4",
+    "codec": "hevc"
+  },
+  {
+    "title": "Fogueira",
+    "src": "/assets/gallery/filme-2-original.mp4",
+    "poster": "/assets/gallery/filme-2.webp",
+    "mimeType": "video/mp4",
+    "codec": "hevc"
+  },
+  {
+    "title": "Jantar no bistrô",
+    "src": "/assets/gallery/filme-3-original.mp4",
+    "poster": "/assets/gallery/filme-3.webp",
+    "mimeType": "video/mp4",
+    "codec": "hevc"
+  },
+  {
+    "title": "Noite na piscina",
+    "src": "/assets/gallery/filme-4-original.mp4",
+    "poster": "/assets/gallery/filme-4.webp",
+    "mimeType": "video/mp4",
+    "codec": "hevc"
+  },
+  {
+    "title": "Um banho de piscina",
+    "src": "/assets/gallery/filme-5-original.mp4",
+    "poster": "/assets/gallery/filme-5.webp",
+    "mimeType": "video/mp4",
+    "codec": "hevc"
+  },
+  {
+    "title": "Pôr do sol na piscina",
+    "src": "/assets/gallery/filme-6-original.mp4",
+    "poster": "/assets/gallery/filme-6.webp",
+    "mimeType": "video/mp4",
+    "codec": "hevc"
+  }
+]

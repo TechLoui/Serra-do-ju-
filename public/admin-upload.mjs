@@ -11,6 +11,8 @@ const messages = {
     "Formato não aceito. Use uma foto ou vídeo MP4, MOV ou WebM.",
   INVALID_VIDEO:
     "Não foi possível preparar este vídeo. Exporte uma versão MP4 e tente novamente.",
+  VIDEO_CODEC_UNSUPPORTED:
+    "Use MP4/MOV com H.264 ou HEVC, ou WebM com VP8, VP9 ou AV1. O vídeo é preservado sem compressão adicional.",
   VIDEO_LIMIT_EXCEEDED: "O vídeo deve ter até 2 minutos e resolução de até 4K.",
   MEDIA_QUOTA_EXCEEDED: "O armazenamento atingiu o limite disponível.",
   MEDIA_LIBRARY_FULL: "A biblioteca atingiu o limite de novos arquivos.",
@@ -34,7 +36,7 @@ export function uploadMarkup(catalogue) {
     .map(([id, name]) => `<option value="${id}">${esc(name)}</option>`)
     .join(
       "",
-    )}</select></label><p>Fotos recebem versões otimizadas. Vídeos são preparados para reprodução no site, com uma imagem de capa.</p></div><div id="upload-queue" class="upload-queue"></div><p id="upload-status" class="upload-status" role="status">${info.ready ? fileSize(info.usedBytes) + " de " + fileSize(info.quotaBytes) + " utilizados" : "Aguardando armazenamento"}</p><div class="upload-footer"><button class="secondary-button" id="upload-cancel" type="button" hidden>Interromper fila</button><button class="button" id="upload-start" type="button" disabled>${icon("upload")} Enviar arquivos</button></div>`;
+    )}</select></label><p>Fotos recebem versões otimizadas. Vídeos mantêm a qualidade, a resolução, os quadros e o áudio originais. Criamos apenas uma imagem de capa.</p></div><div id="upload-queue" class="upload-queue"></div><p id="upload-status" class="upload-status" role="status">${info.ready ? fileSize(info.usedBytes) + " de " + fileSize(info.quotaBytes) + " utilizados" : "Aguardando armazenamento"}</p><div class="upload-footer"><button class="secondary-button" id="upload-cancel" type="button" hidden>Interromper fila</button><button class="button" id="upload-start" type="button" disabled>${icon("upload")} Enviar arquivos</button></div>`;
 }
 export function bindUploader(root, { catalogue, csrf, onComplete }) {
   const $ = (s) => root.querySelector(s),

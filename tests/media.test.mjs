@@ -271,7 +271,7 @@ test("Produção recusa uploads em filesystem sem volume persistente", async () 
     (e) => e.status === 503 && e.message === "MEDIA_STORAGE_NOT_CONFIGURED",
   );
 });
-test("Vídeo real é convertido em MP4 com capa e publicado somente após revisão", async () => {
+test("Vídeo mantém resolução, FPS e fluxos de imagem e áudio originais, com capa e revisão", async () => {
   const ffmpeg = env.FFMPEG_PATH || "ffmpeg";
   try {
     await run(ffmpeg, ["-version"], { windowsHide: true });
@@ -290,11 +290,17 @@ test("Vídeo real é convertido em MP4 com capa e publicado somente após revis�
       "-f",
       "lavfi",
       "-i",
-      "color=c=olive:s=96x64:d=1",
+      "color=c=olive:s=1440x810:r=60:d=0.4",
+      "-f",
+      "lavfi",
+      "-i",
+      "sine=frequency=440:duration=0.4",
       "-c:v",
       "libx264",
       "-pix_fmt",
       "yuv420p",
+      "-c:a",
+      "aac",
       "-y",
       file,
     ],
@@ -310,7 +316,39 @@ test("Vídeo real é convertido em MP4 com capa e publicado somente após revis�
   assert.equal(r.status, 201, await r.clone().text());
   const asset = (await r.json()).asset;
   assert.equal(asset.kind, "video");
+  assert.equal(asset.width, 1440);
+  assert.equal(asset.height, 810);
   assert.ok(asset.duration > 0);
+  const output = path.join(root, asset.id, "film.mp4");
+  for (const stream of ["0:v:0", "0:a:0"]) {
+    const hash = async (input) =>
+      (
+        await run(
+          ffmpeg,
+          [
+            "-v",
+            "error",
+            "-i",
+            input,
+            "-map",
+            stream,
+            "-c",
+            "copy",
+            "-f",
+            "hash",
+            "-hash",
+            "sha256",
+            "-",
+          ],
+          { windowsHide: true },
+        )
+      ).stdout;
+    assert.equal(
+      await hash(output),
+      await hash(file),
+      "O fluxo original deve permanecer idêntico",
+    );
+  }
   assert.equal((await fetch(origin + asset.poster)).status, 200);
   const clip = await fetch(origin + asset.src, {
     headers: { Range: "bytes=0-15" },
@@ -332,4 +370,41 @@ test("Vídeo real é convertido em MP4 com capa e publicado somente após revis�
   assert.ok(
     (await (await api("gallery")).json()).videos.some((v) => v.id === asset.id),
   );
+});
+
+test("WebM mantém o codec e é servido com MIME correto, incluindo Range", async () => {
+  const file = path.join(root, "fixture.webm");
+  const ffmpeg = env.FFMPEG_PATH || "ffmpeg";
+  await run(
+    ffmpeg,
+    [
+      "-v",
+      "error",
+      "-f",
+      "lavfi",
+      "-i",
+      "color=c=olive:s=96x64:r=24:d=0.4",
+      "-c:v",
+      "libvpx-vp9",
+      "-y",
+      file,
+    ],
+    { windowsHide: true },
+  );
+  const response = await send(
+    form(await readFile(file), {
+      name: "filme.webm",
+      type: "video/webm",
+      title: "Um novo olhar",
+    }),
+  );
+  assert.equal(response.status, 201, await response.clone().text());
+  const asset = (await response.json()).asset;
+  assert.equal(asset.codec, "vp9");
+  assert.equal(asset.mimeType, "video/webm");
+  const clip = await fetch(origin + asset.src, {
+    headers: { Range: "bytes=0-15" },
+  });
+  assert.equal(clip.status, 206);
+  assert.equal(clip.headers.get("content-type"), "video/webm");
 });

@@ -313,7 +313,7 @@
             id="moments-track"
             tabindex="0"
             role="region"
-            aria-label="Carrossel de fotos da pousada. Use as setas do teclado para navegar."
+            aria-label="Esteira de fotos da pousada. Arraste ou use as setas para explorar. Clique em uma foto para ampliar."
           >
             <figure class="moment-slide">
               <button data-gallery="5" aria-label="Ampliar o pôr do sol">
@@ -407,11 +407,19 @@
             </figure>
           </div>
           <div class="moments-controls">
-            <p>Deslize e encontre o seu momento.</p>
+            <p>Arraste para explorar. Toque para sentir de perto.</p>
             <div>
-              <span id="moment-count" aria-live="polite" aria-atomic="true"
-                >01 / 06</span
-              ><button
+              <span id="moment-count">01 / 06</span>
+              <button
+                class="carousel-arrow moments-playback"
+                data-carousel-playback
+                aria-label="Pausar esteira de fotos"
+                aria-pressed="false"
+                aria-controls="moments-track"
+              >
+                <span aria-hidden="true">Ⅱ</span>
+              </button>
+              <button
                 class="carousel-arrow"
                 data-carousel-prev
                 aria-label="Foto anterior"
@@ -933,23 +941,44 @@
     >
       <div id="booking-content"></div>
     </dialog>
-    <dialog id="gallery-dialog" class="gallery-dialog">
+    <dialog
+      id="gallery-dialog"
+      class="photo-preview"
+      aria-label="Fotografia ampliada"
+    >
       <button
-        class="icon-button dialog-close"
-        aria-label="Fechar galeria"
-        data-close-gallery
+        class="photo-preview-close"
+        aria-label="Fechar fotografia"
+        data-photo-close
       >
         <svg><use href="#i-close" /></svg>
       </button>
       <figure>
         <img id="gallery-image" alt="" />
-        <figcaption id="gallery-caption"></figcaption>
       </figure>
-      <div class="gallery-controls">
-        <button class="button outline" id="gallery-prev">Anterior</button
-        ><span id="gallery-count"></span
-        ><button class="button outline" id="gallery-next">Próxima</button>
-      </div>
+      <button
+        class="photo-preview-previous"
+        data-photo-previous
+        aria-label="Fotografia anterior"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m15 5-7 7 7 7" />
+        </svg>
+      </button>
+      <button
+        class="photo-preview-next"
+        data-photo-next
+        aria-label="Próxima fotografia"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m9 5 7 7-7 7" />
+        </svg>
+      </button>
+      <span
+        class="photo-preview-status"
+        role="status"
+        aria-live="polite"
+      ></span>
     </dialog>
     <dialog id="info-dialog" class="info-dialog">
       <button

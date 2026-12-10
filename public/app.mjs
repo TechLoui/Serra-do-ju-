@@ -1,3 +1,4 @@
+import { openPhotoPreview } from "./photo-preview.mjs";
 import {
   rooms,
   addDays,
@@ -287,7 +288,7 @@ function showPolicies() {
   );
 }
 const gallery = [
-  ["hero", "Piscina e horizonte na Serra do Juá"],
+  ["pool", "Piscina e horizonte na Serra do Juá"],
   ["balcony", "Uma rede, a varanda e tempo para descansar"],
   ["room-view", "A natureza na janela da acomodação"],
   ["breakfast", "Manhãs com gosto de casa"],
@@ -296,49 +297,61 @@ const gallery = [
   ["bistro", "À mesa do Forno & Serra"],
   ["room-bath", "Uma pausa para se cuidar"],
 ];
-let galleryIndex = 0;
-function renderGallery() {
-  const [src, caption] = gallery[galleryIndex];
-  $("#gallery-image").src = `assets/${src}.webp`;
-  $("#gallery-image").alt = caption;
-  $("#gallery-caption").textContent = caption;
-  $("#gallery-count").textContent = `${galleryIndex + 1} / ${gallery.length}`;
+function openGallery(index, group = [index], trigger) {
+  openPhotoPreview(
+    group.map((id) => ({
+      src: "/assets/" + gallery[id][0] + ".webp",
+      alt: gallery[id][1],
+    })),
+    group.indexOf(index),
+    trigger,
+  );
 }
-function openGallery(index) {
-  galleryIndex = index;
-  renderGallery();
-  $("#gallery-dialog").showModal();
-}
-$("#gallery-prev").addEventListener("click", () => {
-  galleryIndex = (galleryIndex + gallery.length - 1) % gallery.length;
-  renderGallery();
-});
-$("#gallery-next").addEventListener("click", () => {
-  galleryIndex = (galleryIndex + 1) % gallery.length;
-  renderGallery();
-});
-$("#gallery-dialog").addEventListener("keydown", (event) => {
-  if (event.key === "ArrowLeft") $("#gallery-prev").click();
-  if (event.key === "ArrowRight") $("#gallery-next").click();
-});
 document.addEventListener("click", (event) => {
   if (event.target.closest("[data-book]")) openBooking();
 });
 document.addEventListener("booking:open", () => openBooking());
 $$("[data-room]").forEach((node) =>
   node.addEventListener("click", () => {
+    if (node.classList.contains("room-image")) {
+      const images = [
+        ...node.closest(".room-grid").querySelectorAll(".room-image"),
+      ];
+      openPhotoPreview(
+        images.map((button) => {
+          const image = button.querySelector("img");
+          return { src: image.src, alt: image.alt };
+        }),
+        images.indexOf(node),
+        node,
+      );
+      return;
+    }
     const room = rooms.find((r) => r.id === node.dataset.room);
     showInfo(
       `<img class="room-detail-image" src="assets/${room.image}.webp" alt="${room.name}" style="width:100%;height:230px;object-fit:cover;margin:10px 0 25px"><p class="eyebrow">Um olhar pela acomodação</p><h2>${room.tagline}</h2><p>${room.description}</p><p class="fine-print">Foto real da pousada. Nome descritivo nesta prévia; categoria e comodidades aguardam confirmação.</p><button class="button" data-info-reserve="${room.id}">Simular uma reserva</button>`,
     );
   }),
 );
-$$("[data-gallery]").forEach((node) =>
-  node.addEventListener("click", () => openGallery(+node.dataset.gallery)),
-);
-$("[data-close-gallery]").addEventListener("click", () =>
-  $("#gallery-dialog").close(),
-);
+document.addEventListener("click", (event) => {
+  const node = event.target.closest("[data-gallery]");
+  if (!node) return;
+  const container = node.closest("[data-carousel], .gallery-strip");
+  const originals = container
+    ? [...container.querySelectorAll("[data-gallery]")].filter(
+        (button) => !button.closest("[data-moment-copy]"),
+      )
+    : [node];
+  const group = [
+    ...new Set(originals.map((button) => +button.dataset.gallery)),
+  ];
+  openGallery(
+    +node.dataset.gallery,
+    group,
+    originals.find((button) => button.dataset.gallery === node.dataset.gallery),
+  );
+});
+
 $("[data-close-info]").addEventListener("click", () => infoDialog.close());
 infoDialog.addEventListener("click", (event) => {
   const button = event.target.closest("[data-info-reserve]");
@@ -355,7 +368,7 @@ $("#bistro-info").addEventListener("click", () =>
 infoDialog.addEventListener("click", (e) => {
   if (e.target.id === "bistro-gallery") {
     infoDialog.close();
-    openGallery(6);
+    openGallery(6, [6], $("#bistro-info"));
   }
 });
 function setMenu(open) {

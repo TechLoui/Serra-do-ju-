@@ -37,6 +37,7 @@ const variants = new Map([
   ["thumb.webp", "image/webp"],
   ["poster.webp", "image/webp"],
   ["film.mp4", "video/mp4"],
+  ["film.webm", "video/webm"],
 ]);
 
 async function receive(req, destination) {
@@ -202,14 +203,18 @@ async function processFile(input, folder, env) {
     +dimensions[1] * +dimensions[2] > 17_000_000
   )
     throw fail(400, "VIDEO_LIMIT_EXCEEDED");
+  const codec = video.match(/Video: (h264|hevc|vp8|vp9|av1)\b/)?.[1];
+  if (
+    !codec ||
+    (isWebm
+      ? !["vp8", "vp9", "av1"].includes(codec)
+      : !["h264", "hevc", "av1"].includes(codec))
+  )
+    throw fail(415, "VIDEO_CODEC_UNSUPPORTED");
+  const format = isWebm ? "webm" : "mp4";
   const hdr = /bt2020|smpte2084|arib-std-b67/.test(description);
-  const filters =
-    "fps=30," +
-    (hdr
-      ? "zscale=t=linear:npl=100,format=gbrpf32le,tonemap=hable:desat=0,zscale=p=bt709:t=bt709:m=bt709:r=tv,"
-      : "") +
-    "scale='min(1280,iw)':'min(1280,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1,format=yuv420p";
   try {
+    // Copia os fluxos comprimidos originais: sem resize, alteração de FPS ou recodificação.
     await run(
       ffmpeg,
       [
@@ -225,33 +230,23 @@ async function processFile(input, folder, env) {
         "0:v:0",
         "-map",
         "0:a:0?",
-        "-vf",
-        filters,
-        "-c:v",
-        "libx264",
-        "-preset",
-        "veryfast",
-        "-crf",
-        "25",
-        "-threads",
-        "2",
-        "-c:a",
-        "aac",
-        "-b:a",
-        "96k",
-        "-ac",
-        "2",
+        "-c",
+        "copy",
         "-map_metadata",
         "-1",
-        "-movflags",
-        "+faststart",
-        "-t",
-        "120",
+        ...(format === "mp4"
+          ? [
+              "-movflags",
+              "+faststart",
+              ...(codec === "hevc" ? ["-tag:v", "hvc1"] : []),
+            ]
+          : []),
         "-y",
-        path.join(folder, "film.mp4"),
+        path.join(folder, "film." + format),
       ],
-      { timeout: 180000, maxBuffer: 256 * 1024, windowsHide: true },
+      { timeout: 60000, maxBuffer: 256 * 1024, windowsHide: true },
     );
+    // A redução e a conversão HDR/SDR são exclusivas da capa estática.
     await run(
       ffmpeg,
       [
@@ -259,8 +254,16 @@ async function processFile(input, folder, env) {
         "-loglevel",
         "error",
         "-nostdin",
+        "-protocol_whitelist",
+        "file,pipe",
         "-i",
-        path.join(folder, "film.mp4"),
+        input,
+        ...(hdr
+          ? [
+              "-vf",
+              "zscale=t=linear:npl=100,format=gbrpf32le,tonemap=hable:desat=0,zscale=p=bt709:t=bt709:m=bt709:r=tv",
+            ]
+          : []),
         "-frames:v",
         "1",
         "-y",
@@ -284,6 +287,9 @@ async function processFile(input, folder, env) {
     );
     return {
       kind: "video",
+      format,
+      mimeType: format === "webm" ? "video/webm" : "video/mp4",
+      codec,
       width: info.width,
       height: info.height,
       duration: Math.round(seconds * 10) / 10,
@@ -391,7 +397,9 @@ export function createMediaStore(env = process.env) {
           src:
             "/media/" +
             id +
-            (metadata.kind === "photo" ? "/photo.webp" : "/film.mp4"),
+            (metadata.kind === "photo"
+              ? "/photo.webp"
+              : "/film." + metadata.format),
           ...(metadata.kind === "photo"
             ? { thumb: "/media/" + id + "/thumb.webp" }
             : { poster: "/media/" + id + "/poster.webp" }),
@@ -414,7 +422,7 @@ export function createMediaStore(env = process.env) {
     async serve(req, res, pathname, headers) {
       if (!ready) return false;
       const match =
-        /^\/media\/(upload-[a-f0-9-]{36})\/(photo\.webp|thumb\.webp|poster\.webp|film\.mp4)$/.exec(
+        /^\/media\/(upload-[a-f0-9-]{36})\/(photo\.webp|thumb\.webp|poster\.webp|film\.mp4|film\.webm)$/.exec(
           pathname,
         );
       if (!match || !["GET", "HEAD"].includes(req.method)) return false;

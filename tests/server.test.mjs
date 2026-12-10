@@ -1,6 +1,7 @@
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { open } from "node:fs/promises";
 import { createApp } from "../server/app.mjs";
 
 let server, origin;
@@ -45,6 +46,32 @@ test("HEAD tem metadados e não envia o conteúdo da página", async () => {
   assert.equal(response.status, 200);
   assert.ok(Number(response.headers.get("content-length")) > 0);
   assert.equal(await response.text(), "");
+});
+
+test("Filme original aceita HEAD e faixas exatas sem carregar o filme todo na resposta", async () => {
+  const route = "/assets/gallery/filme-1-original.mp4";
+  const head = await fetch(origin + route, { method: "HEAD" });
+  assert.equal(head.status, 200);
+  assert.equal(head.headers.get("content-type"), "video/mp4");
+  assert.equal(head.headers.get("accept-ranges"), "bytes");
+  assert.equal(await head.text(), "");
+  const clip = await fetch(origin + route, {
+    headers: { Range: "bytes=8-31" },
+  });
+  assert.equal(clip.status, 206);
+  assert.equal(clip.headers.get("content-length"), "24");
+  const file = await open(new URL("../public" + route, import.meta.url));
+  const expected = Buffer.alloc(24);
+  try {
+    await file.read(expected, 0, 24, 8);
+  } finally {
+    await file.close();
+  }
+  assert.deepEqual(Buffer.from(await clip.arrayBuffer()), expected);
+  const invalid = await fetch(origin + route, {
+    headers: { Range: "bytes=999999999999-" },
+  });
+  assert.equal(invalid.status, 416);
 });
 
 test("Caminhos privados, travessia e arquivos inexistentes não expõem o projeto", async () => {

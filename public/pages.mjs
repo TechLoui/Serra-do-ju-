@@ -1,3 +1,4 @@
+import { openPhotoPreview } from "./photo-preview.mjs";
 import { escapeHTML as esc } from "./domain.mjs";
 const path = location.pathname.replace(/\/$/, "") || "/";
 const $ = (s) => document.querySelector(s);
@@ -175,13 +176,14 @@ async function loadMedia() {
     const manifest = await response.json();
     photos = manifest.photos;
     if (path === "/bistro") {
-      $("#bistro-photos").innerHTML = photos
+      filtered = photos
         .filter((p) => p.category === "bistro")
         .filter((_, i) => [8, 24, 35, 48].includes(i))
-        .slice(0, 4)
+        .slice(0, 4);
+      $("#bistro-photos").innerHTML = filtered
         .map(
-          (p) =>
-            `<a href="/galeria?ambiente=bistro"><img src="${p.thumb}" alt="${esc(p.alt)}" loading="lazy" width="${p.width}" height="${p.height}"></a>`,
+          (p, i) =>
+            `<button data-full-photo="${i}" aria-label="Ampliar: ${esc(p.alt)}"><img src="${p.thumb}" alt="${esc(p.alt)}" loading="lazy" width="${p.width}" height="${p.height}"></button>`,
         )
         .join("");
       return;
@@ -220,7 +222,7 @@ async function loadMedia() {
     $("#films-grid").innerHTML = videos
       .map(
         (v) =>
-          `<figure><div class="film-player"><video controls playsinline preload="none" poster="${v.poster}" aria-label="${esc(v.title)}"><source src="${v.src}" type="video/mp4"></video><span aria-hidden="true">Serra do Juá</span></div><figcaption>${esc(v.title)}</figcaption></figure>`,
+          `<figure><div class="film-player"><video controls playsinline preload="none" poster="${v.poster}" aria-label="${esc(v.title)}"><source src="${v.src}" type="${esc(v.mimeType || "video/mp4")}"></video><span aria-hidden="true">Serra do Juá</span></div><figcaption>${esc(v.title)}</figcaption></figure>`,
       )
       .join("");
     document.querySelectorAll("video").forEach((v) =>
@@ -256,50 +258,7 @@ function renderPhotos() {
       b.setAttribute("aria-pressed", String(b.dataset.category === category)),
     );
 }
-let current = 0;
-const lightbox = document.createElement("dialog");
-lightbox.className = "media-lightbox";
-lightbox.setAttribute("aria-label", "Fotografia ampliada");
-lightbox.innerHTML =
-  '<button class="media-close" aria-label="Fechar fotografia">×</button><figure><img alt=""><figcaption></figcaption></figure><div class="media-navigation"><button data-direction="-1" aria-label="Fotografia anterior">←</button><span role="status"></span><button data-direction="1" aria-label="Próxima fotografia">→</button><button data-lightbox-book>Planejar estadia ↗</button></div>';
-document.body.append(lightbox);
-function showPhoto() {
-  const p = filtered[current];
-  lightbox.querySelector("img").src = p.src;
-  lightbox.querySelector("img").alt = p.alt;
-  lightbox.querySelector("figcaption").textContent = p.alt;
-  lightbox.querySelector('[role="status"]').textContent =
-    `${current + 1} / ${filtered.length}`;
-}
-document.addEventListener("click", (e) => {
-  const b = e.target.closest("[data-full-photo]");
-  if (b) {
-    current = +b.dataset.fullPhoto;
-    showPhoto();
-    lightbox.showModal();
-  }
-});
-lightbox.addEventListener("click", (e) => {
-  const b = e.target.closest("button");
-  if (!b) return;
-  if (b.classList.contains("media-close")) lightbox.close();
-  if (b.dataset.direction) {
-    current =
-      (current + Number(b.dataset.direction) + filtered.length) %
-      filtered.length;
-    showPhoto();
-  }
-  if (b.hasAttribute("data-lightbox-book")) {
-    lightbox.close();
-    document.dispatchEvent(new Event("booking:open"));
-  }
-});
-lightbox.addEventListener("keydown", (e) => {
-  if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
-    e.preventDefault();
-    current =
-      (current + (e.key === "ArrowLeft" ? -1 : 1) + filtered.length) %
-      filtered.length;
-    showPhoto();
-  }
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-full-photo]");
+  if (button) openPhotoPreview(filtered, +button.dataset.fullPhoto, button);
 });
