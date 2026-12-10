@@ -7,6 +7,7 @@ import {
   validateStay,
   quoteDemo,
   escapeHTML,
+  partyLabel,
 } from "../public/domain.mjs";
 test("Datas reais e virada de mês/ano são tratadas em UTC", () => {
   assert.equal(parseDate("2026-02-30"), null);
@@ -50,4 +51,49 @@ test("Texto editável é escapado antes de entrar em templates HTML", () => {
     escapeHTML('<img src=x onerror="alert(1)">'),
     "&lt;img src=x onerror=&quot;alert(1)&quot;&gt;",
   );
+});
+
+test("Crianças exigem uma idade por hóspede, preservando bebê de zero anos", () => {
+  const stay = {
+    arrival: "2026-12-10",
+    departure: "2026-12-12",
+    adults: 1,
+    kids: 1,
+    ages: [0],
+  };
+  assert.equal(validateStay(stay, "2026-12-09"), "");
+  for (const changes of [
+    { ages: [] },
+    { ages: [null] },
+    { ages: [""] },
+    { ages: ["0"] },
+    { ages: [-1] },
+    { ages: [18] },
+    { ages: [1.5] },
+    { ages: [0, 4] },
+    { kids: -1 },
+    { kids: 5 },
+  ])
+    assert.notEqual(validateStay({ ...stay, ...changes }, "2026-12-09"), "");
+  assert.equal(partyLabel(stay, true), "1 adulto · 1 criança (menos de 1 ano)");
+  assert.equal(
+    partyLabel({ ...stay, kids: 2, ages: [1, 7] }, true),
+    "1 adulto · 2 crianças (1 ano, 7 anos)",
+  );
+});
+
+test("Crianças não desaparecem da ocupação nem autorizam exceder capacidade ilustrativa", () => {
+  const stay = {
+    arrival: "2026-12-10",
+    departure: "2026-12-12",
+    adults: 1,
+    kids: 1,
+    ages: [6],
+  };
+  assert.equal(quoteDemo("garden", stay).nights, 2);
+  assert.throws(
+    () => quoteDemo("garden", { ...stay, adults: 2 }),
+    /2 hóspedes/,
+  );
+  assert.throws(() => quoteDemo("garden", { ...stay, ages: [] }), /idade/);
 });

@@ -270,19 +270,24 @@
                 required
                 aria-label="Data de partida"
             /></label>
-            <label class="guest-field"
-              ><span class="label">Quem vem?</span
-              ><select
-                name="adults"
+            <div class="guest-field booking-party">
+              <span class="label" id="search-guests-title">Quem vem?</span
+              ><input
+                type="hidden"
                 id="adults"
-                aria-label="Quantidade de adultos"
+                name="adults"
+                value="2"
+              /><button
+                type="button"
+                id="search-guests"
+                aria-labelledby="search-guests-title search-guests-label"
               >
-                <option value="1">1 adulto</option>
-                <option value="2" selected>2 adultos</option>
-                <option value="3">3 adultos</option>
-                <option value="4">4 adultos</option>
-              </select></label
-            >
+                <span id="search-guests-label">2 adultos</span
+                ><svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+            </div>
             <button class="button" type="submit">
               Escolher acomodação <span aria-hidden="true">↗</span>
             </button>

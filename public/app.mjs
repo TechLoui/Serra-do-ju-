@@ -6,6 +6,7 @@ import {
   parseDate,
   nightsBetween,
   validateStay,
+  partyLabel,
   quoteDemo,
   money,
   dateLabel,
@@ -35,12 +36,22 @@ let stay = {
   arrival: addDays(localISO(), 1),
   departure: addDays(localISO(), 3),
   adults: 2,
+  kids: 0,
+  ages: [],
 };
 let booking = {
   step: 0,
   room: null,
   payment: "pix",
-  guest: { name: "Pessoa de teste", email: "teste@example.com" },
+  guest: {
+    first_name: "Pessoa",
+    last_name: "de teste",
+    email: "teste@example.com",
+    phone: "",
+    document: "",
+    document_type: "cpf",
+    type: "guest",
+  },
   accepted: false,
 };
 let toastTimer;
@@ -62,6 +73,7 @@ function syncSearch() {
   $("#arrival").value = stay.arrival;
   $("#departure").value = stay.departure;
   $("#adults").value = stay.adults;
+  $("#search-guests-label").textContent = partyLabel(stay);
   $("#arrival").min = localISO();
   $("#departure").min = addDays(
     parseDate(stay.arrival) ? stay.arrival : localISO(),
@@ -70,12 +82,18 @@ function syncSearch() {
 }
 function readSearch() {
   return {
+    ...stay,
+    ages: [...stay.ages],
     arrival: $("#arrival").value,
     departure: $("#departure").value,
     adults: +$("#adults").value,
   };
 }
 syncSearch();
+$("#search-guests").addEventListener("click", () => {
+  openBooking();
+  $("#modal-adults").focus();
+});
 $("#arrival").addEventListener("change", () => {
   const value = $("#arrival").value;
   if (!value) return;
@@ -86,8 +104,9 @@ $("#search-form").addEventListener("submit", (event) => {
   event.preventDefault();
   stay = readSearch();
   const error = validateStay(stay);
-  $("#search-error").textContent = error;
-  if (!error) openBooking(null, true);
+  $("#search-error").textContent = "";
+  openBooking(null, !error);
+  if (error) $("#modal-stay-error").textContent = error;
 });
 function openBooking(roomId = null, fromSearch = false) {
   stay = readSearch();
@@ -95,7 +114,15 @@ function openBooking(roomId = null, fromSearch = false) {
     step: fromSearch && !validateStay(stay) ? 1 : 0,
     room: roomId,
     payment: "pix",
-    guest: { name: "Pessoa de teste", email: "teste@example.com" },
+    guest: {
+      first_name: "Pessoa",
+      last_name: "de teste",
+      email: "teste@example.com",
+      phone: "",
+      document: "",
+      document_type: "cpf",
+      type: "guest",
+    },
     accepted: false,
   };
   renderBooking();
@@ -115,11 +142,18 @@ function captureGuestDraft() {
   const form = $("#guest-form");
   if (!form) return;
   const data = new FormData(form);
-  booking.guest = {
-    name: String(data.get("name") || ""),
-    email: String(data.get("email") || ""),
-    note: String(data.get("note") || ""),
-  };
+  booking.guest = Object.fromEntries(
+    [
+      "first_name",
+      "last_name",
+      "email",
+      "phone",
+      "document",
+      "document_type",
+      "note",
+    ].map((key) => [key, String(data.get(key) || "")]),
+  );
+  booking.guest.type = "guest";
   booking.accepted = data.has("policies");
 }
 function closeBooking() {
@@ -129,7 +163,7 @@ function closeBooking() {
 function summaryHTML() {
   const room = rooms.find((r) => r.id === booking.room);
   const quote = quoteDemo(room.id, stay);
-  return `<aside class="order-summary"><img src="assets/${room.image}.webp" alt="${esc(room.name)}"><h3>${room.name}</h3><div class="order-line"><span>Chegada</span><span>${dateLabel(stay.arrival)}</span></div><div class="order-line"><span>Partida</span><span>${dateLabel(stay.departure)}</span></div><div class="order-line"><span>${quote.nights} noites · ${stay.adults} adulto${stay.adults > 1 ? "s" : ""}</span></div><div class="order-line"><span>Diária ilustrativa</span><span>${money(quote.nightlyCents)}</span></div><div class="order-line order-total"><span>Total</span><span>${money(quote.totalCents)}</span></div><p class="payment-help">Cotação demonstrativa, sem validade comercial.</p></aside>`;
+  return `<aside class="order-summary"><img src="assets/${room.image}.webp" alt="${esc(room.name)}"><h3>${room.name}</h3><div class="order-line"><span>Chegada</span><span>${dateLabel(stay.arrival)}</span></div><div class="order-line"><span>Partida</span><span>${dateLabel(stay.departure)}</span></div><div class="order-line"><span>${quote.nights} noites · ${esc(partyLabel(stay, true))}</span></div><div class="order-line"><span>Diária ilustrativa</span><span>${money(quote.nightlyCents)}</span></div><div class="order-line order-total"><span>Total</span><span>${money(quote.totalCents)}</span></div><p class="payment-help">Cotação demonstrativa, sem validade comercial.</p></aside>`;
 }
 function renderBooking() {
   const steps = [
@@ -140,28 +174,28 @@ function renderBooking() {
   ];
   let html = `<div class="checkout-header"><img src="assets/logo.png" alt="Serra do Juá"><span>Seu descanso começa aqui</span><button class="icon-button" aria-label="Fechar reserva" data-close-booking>${icon("close")}</button></div><nav class="reservation-progress" aria-label="Etapas da reserva"><ol>${steps.map(([title, name], index) => `<li class="${booking.step === index ? "active" : booking.step > index ? "complete" : ""}">${index < booking.step && booking.step < 4 ? `<button type="button" data-book-step="${index}" aria-label="Voltar para ${title.toLowerCase()}">${icon("check")}<span>${title}</span></button>` : `<span ${booking.step === index ? 'aria-current="step"' : ""}>${icon(booking.step > index ? "check" : name)}<span>${title}</span></span>`}</li>`).join("")}</ol></nav><div class="checkout-body">`;
   if (booking.step === 0) {
-    html += `<div class="stay-step-layout"><div class="stay-step-form"><h2>Quando a gente <em>recebe você?</em></h2><form id="modal-stay-form" novalidate><div class="stay-date-grid"><label class="field">${icon("calendar")}<span>Chegada</span><input name="arrival" id="modal-arrival" type="date" min="${localISO()}" value="${esc(stay.arrival)}" required></label><label class="field">${icon("calendar")}<span>Partida</span><input name="departure" id="modal-departure" type="date" min="${addDays(parseDate(stay.arrival) ? stay.arrival : localISO(), 1)}" value="${esc(stay.departure)}" required></label></div><label class="field stay-guests">${icon("people")}<span>Quem vem?</span><select name="adults" id="modal-adults">${[1, 2, 3, 4].map((n) => `<option value="${n}" ${stay.adults === n ? "selected" : ""}>${n} adulto${n > 1 ? "s" : ""}</option>`).join("")}</select></label><div class="stay-duration" id="stay-duration" aria-live="polite">${stayDurationLabel()}</div><p class="form-error" id="modal-stay-error" role="alert"></p><button class="button stay-continue" type="submit">Escolher acomodação</button><p class="stay-reassurance">${icon("lock")} Sem cobrança nesta etapa.</p></form></div><aside class="stay-step-photo"><img src="assets/balcony.webp" alt="Uma rede na varanda da Serra do Juá"><div><svg aria-hidden="true"><use href="#i-sun"/></svg><p>Um horizonte.<br>Dois respiros leves.<br><em>Tempo para vocês.</em></p><span>Pirenópolis · Goiás</span></div></aside></div>`;
+    html += `<div class="stay-step-layout"><div class="stay-step-form"><h2>Quando a gente <em>recebe você?</em></h2><form id="modal-stay-form" novalidate><div class="stay-date-grid"><label class="field">${icon("calendar")}<span>Chegada</span><input name="arrival" id="modal-arrival" type="date" min="${localISO()}" value="${esc(stay.arrival)}" required></label><label class="field">${icon("calendar")}<span>Partida</span><input name="departure" id="modal-departure" type="date" min="${addDays(parseDate(stay.arrival) ? stay.arrival : localISO(), 1)}" value="${esc(stay.departure)}" required></label></div><fieldset class="stay-party"><legend>Quem vem?</legend><div class="stay-party-grid"><label class="field"><span>Adultos</span><select name="adults" id="modal-adults">${[1, 2, 3, 4].map((n) => `<option value="${n}" ${stay.adults === n ? "selected" : ""}>${n} adulto${n === 1 ? "" : "s"}</option>`).join("")}</select></label><label class="field"><span>Crianças</span><select name="kids" id="modal-kids">${[0, 1, 2, 3, 4].map((n) => `<option value="${n}" ${stay.kids === n ? "selected" : ""}>${n === 0 ? "Nenhuma" : n + " criança" + (n === 1 ? "" : "s")}</option>`).join("")}</select></label></div><div id="child-ages">${childAgesHTML()}</div></fieldset><div class="stay-duration" id="stay-duration" aria-live="polite">${stayDurationLabel()}</div><p class="form-error" id="modal-stay-error" role="alert"></p><button class="button stay-continue" type="submit">Escolher acomodação</button><p class="stay-reassurance">${icon("lock")} Sem cobrança nesta etapa.</p></form></div><aside class="stay-step-photo"><img src="assets/balcony.webp" alt="Uma rede na varanda da Serra do Juá"><div><svg aria-hidden="true"><use href="#i-sun"/></svg><p>Um horizonte.<br>Dois respiros leves.<br><em>Tempo para vocês.</em></p><span>Pirenópolis · Goiás</span></div></aside></div>`;
   } else if (booking.step === 1) {
-    html += `<h2>Escolha o seu ninho.</h2><div class="stay-summary"><span>${icon("calendar")}${dateLabel(stay.arrival)} a ${dateLabel(stay.departure)}</span><span>${icon("people")}${stay.adults} adulto${stay.adults > 1 ? "s" : ""}</span><button class="text-link" data-change-dates>Alterar datas</button></div>`;
-    if (stay.adults > 2) {
-      html += `<div class="empty-state">As opções demonstrativas recebem até 2 adultos por acomodação. Para grupos, precisamos consultar a composição das unidades.<div class="checkout-actions"><button class="button" data-change-dates>Revisar hóspedes e datas</button></div></div>`;
+    html += `<h2>Escolha o seu ninho.</h2><div class="stay-summary"><span>${icon("calendar")}${dateLabel(stay.arrival)} a ${dateLabel(stay.departure)}</span><span>${icon("people")}${esc(partyLabel(stay, true))}</span><button class="text-link" data-change-dates>Alterar hóspedes e datas</button></div>`;
+    if (+stay.adults + stay.kids > 2) {
+      html += `<div class="empty-state">As opções ilustrativas recebem até 2 hóspedes por acomodação. Para esta composição, consulte a equipe para confirmar a acomodação e as condições para crianças.<div class="checkout-actions"><button class="button" data-change-dates>Revisar hóspedes e datas</button><a class="button outline" href="${esc(document.querySelector('a[href^="https://wa.me/"]')?.href || "https://wa.me/5562991716468")}" target="_blank" rel="noopener">Falar com a equipe</a></div></div>`;
     } else
       html += rooms
         .map((r) => {
           const q = quoteDemo(r.id, stay);
-          return `<article class="checkout-room"><img src="assets/${r.image}.webp" alt="${esc(r.name)}"><div><h3>${r.name}</h3><p>${r.description}</p><div class="feature-tags">${r.features.map((f) => `<span>${f}</span>`).join("")}<span>Até ${r.capacity} adultos</span></div></div><div class="checkout-price"><div><strong>${money(q.totalCents)}</strong><small>${q.nights} noites · ${money(q.nightlyCents)}/noite</small></div><button class="button" data-select-room="${r.id}">Escolher</button></div></article>`;
+          return `<article class="checkout-room"><img src="assets/${r.image}.webp" alt="${esc(r.name)}"><div><h3>${r.name}</h3><p>${r.description}</p><div class="feature-tags">${r.features.map((f) => `<span>${f}</span>`).join("")}<span>Até ${r.capacity} hóspedes</span></div></div><div class="checkout-price"><div><strong>${money(q.totalCents)}</strong><small>${q.nights} noites · ${money(q.nightlyCents)}/noite</small></div><button class="button" data-select-room="${r.id}">Escolher</button></div></article>`;
         })
         .join("");
     html +=
       '<p class="fine-print">Nomes descritivos e valores de exemplo. O catálogo oficial virá do mapeamento das categorias com a pousada e o Artax.</p>';
   } else if (booking.step === 2) {
-    html += `<h2>Como podemos chamar você?</h2><p>Experimente com os dados de teste já preenchidos.</p><div class="checkout-layout"><form id="guest-form"><div class="checkout-fields"><label class="field full">Nome completo<input name="name" autocomplete="off" required minlength="3" maxlength="100" value="${esc(booking.guest.name)}"></label><label class="field full">E-mail<input name="email" type="email" autocomplete="off" required maxlength="150" value="${esc(booking.guest.email)}"></label><label class="field full">Gostaria de deixar um recado? <span class="admin-muted">Opcional · apenas para testar o formulário</span><textarea name="note" maxlength="500" placeholder="Uma data especial, por exemplo…">${esc(booking.guest.note || "")}</textarea></label></div><label class="check-field"><input name="policies" type="checkbox" required ${booking.accepted ? "checked" : ""}><span>Entendi que esta é uma simulação e li as <button type="button" data-show-policies>condições desta prévia</button>.</span></label><div class="checkout-actions"><button class="text-link" type="button" data-book-back>Voltar</button><button class="button" type="submit">Revisar pagamento</button></div></form>${summaryHTML()}</div>`;
+    html += `<h2>Como podemos chamar você?</h2><p>Experimente com os dados de teste já preenchidos.</p><div class="checkout-layout"><form id="guest-form"><div class="checkout-fields">${guestFieldsHTML()}<label class="field full">Gostaria de deixar um recado? <span class="admin-muted">Opcional · apenas para testar o formulário</span><textarea name="note" maxlength="500" placeholder="Uma data especial, por exemplo…">${esc(booking.guest.note || "")}</textarea></label></div><label class="check-field"><input name="policies" type="checkbox" required ${booking.accepted ? "checked" : ""}><span>Entendi que esta é uma simulação e li as <button type="button" data-show-policies>condições desta prévia</button>.</span></label><div class="checkout-actions"><button class="text-link" type="button" data-book-back>Voltar</button><button class="button" type="submit">Revisar pagamento</button></div></form>${summaryHTML()}</div>`;
   } else if (booking.step === 3) {
     html += `<h2>Tudo no seu tempo.<br><em>Inclusive o pagamento.</em></h2><div class="checkout-layout"><div><p>Pagamento dentro da experiência Serra do Juá.</p><div class="payment-tabs" role="tablist" aria-label="Meio de pagamento"><button role="tab" id="pay-pix" aria-controls="payment-panel" aria-selected="${booking.payment === "pix"}" data-payment="pix">${icon("grid")}Pix</button><button role="tab" id="pay-credit" aria-controls="payment-panel" aria-selected="${booking.payment === "credit"}" data-payment="credit">${icon("card")}Cartão</button></div><div class="payment-panel" id="payment-panel" role="tabpanel" aria-labelledby="pay-${booking.payment}">${booking.payment === "pix" ? `<h3>Seu Pix, aqui mesmo.</h3><p>Na versão conectada, o QR Code e o código copia e cola aparecerão aqui. Você acompanha a confirmação sem sair do site.</p><div class="admin-notice">Esta prévia não gera um Pix pagável. Nenhuma transferência deve ser feita.</div>` : `<h3>Crédito com tranquilidade.</h3><div class="sample-card">SERRA DO JUÁ<strong>•••• &nbsp; •••• &nbsp; •••• &nbsp; 0000</strong>CARTÃO ILUSTRATIVO</div><label class="field">Simular parcelamento<select id="installments">${[1, 2, 3].map((n) => `<option value="${n}">${n}x de ${money(Math.ceil(quoteDemo(booking.room, stay).totalCents / n))}${n === 1 ? " à vista" : " · exemplo"}</option>`).join("")}</select></label><p class="payment-help">O formulário protegido de cartão será habilitado após a homologação Cielo. Esta prévia não solicita número, validade ou código de segurança.</p>`}</div><p class="payment-help">${icon("lock")} Nenhuma informação de pagamento é coletada nesta demonstração.</p><div class="checkout-actions"><button class="text-link" data-book-back>Voltar</button><button class="button" id="simulate-booking">Concluir simulação</button></div></div>${summaryHTML()}</div>`;
   } else {
     const room = rooms.find((r) => r.id === booking.room),
       q = quoteDemo(room.id, stay);
-    html += `<div class="success-screen"><div class="success-icon">${icon("check")}</div><p class="eyebrow">Um primeiro gostinho da Serra</p><h2>Simulação concluída.<br><em>O descanso já dá vontade.</em></h2><p>Você percorreu o fluxo de reserva e pagamento no próprio site. Nenhuma cobrança foi realizada e nenhuma acomodação foi reservada.</p><div class="success-details"><div>Acomodação<strong>${room.name}</strong></div><div>Estadia<strong>${dateLabel(stay.arrival)} a ${dateLabel(stay.departure)}</strong></div><div>Valor ilustrativo<strong>${money(q.totalCents)}</strong></div></div><p class="payment-help">Na versão integrada, a confirmação será enviada somente após a validação do pagamento e da reserva no Artax.</p><button class="button" data-close-booking>Voltar para a pousada</button></div>`;
+    html += `<div class="success-screen"><div class="success-icon">${icon("check")}</div><p class="eyebrow">Um primeiro gostinho da Serra</p><h2>Simulação concluída.<br><em>O descanso já dá vontade.</em></h2><p>Você percorreu o fluxo de reserva e pagamento no próprio site. Nenhuma cobrança foi realizada e nenhuma acomodação foi reservada.</p><div class="success-details"><div>Acomodação<strong>${room.name}</strong></div><div>Estadia<strong>${dateLabel(stay.arrival)} a ${dateLabel(stay.departure)}</strong></div><div>Hóspedes<strong>${esc(partyLabel(stay, true))}</strong></div><div>Valor ilustrativo<strong>${money(q.totalCents)}</strong></div></div><p class="payment-help">Na versão integrada, a confirmação será enviada somente após a validação do pagamento e da reserva no Artax.</p><button class="button" data-close-booking>Voltar para a pousada</button></div>`;
   }
   html += "</div>";
   $("#booking-content").innerHTML = html;
@@ -170,7 +204,14 @@ function renderBooking() {
   const stayForm = $("#modal-stay-form");
   if (stayForm) {
     const captureStay = () => {
+      const kids = +$("#modal-kids").value;
       stay = {
+        ...stay,
+        kids,
+        ages: Array.from({ length: kids }, (_, i) => {
+          const input = $("#child-age-" + i);
+          return input && input.value !== "" ? +input.value : null;
+        }),
         arrival: $("#modal-arrival").value,
         departure: $("#modal-departure").value,
         adults: +$("#modal-adults").value,
@@ -179,6 +220,10 @@ function renderBooking() {
       $("#stay-duration").textContent = stayDurationLabel();
       $("#modal-stay-error").textContent = "";
     };
+    $("#modal-kids").addEventListener("change", () => {
+      captureStay();
+      $("#child-ages").innerHTML = childAgesHTML();
+    });
     $("#modal-arrival").addEventListener("change", () => {
       const value = $("#modal-arrival").value;
       if (!parseDate(value)) return;
@@ -207,9 +252,9 @@ function renderBooking() {
     guestForm.addEventListener("submit", (event) => {
       event.preventDefault();
       captureGuestDraft();
-      booking.guest.name = booking.guest.name.trim();
-      if (booking.guest.name.length < 3) {
-        toast("Preencha um nome com pelo menos 3 caracteres.");
+      booking.guest.first_name = booking.guest.first_name.trim();
+      if (!booking.guest.first_name) {
+        toast("Informe seu nome.");
         return;
       }
       booking.step = 3;
@@ -217,10 +262,77 @@ function renderBooking() {
     });
   }
 }
+function childAgesHTML() {
+  if (!stay.kids) return "";
+  return (
+    '<p class="child-ages-help" id="child-ages-help">Idades completas na data de chegada.</p><div class="child-age-grid">' +
+    Array.from(
+      { length: stay.kids },
+      (_, i) =>
+        '<label class="field"><span>Idade da criança ' +
+        (i + 1) +
+        '</span><select id="child-age-' +
+        i +
+        '" name="ages[]" required aria-describedby="child-ages-help"><option value="">Selecione a idade</option>' +
+        Array.from(
+          { length: 18 },
+          (_, age) =>
+            '<option value="' +
+            age +
+            '" ' +
+            (stay.ages[i] === age ? "selected" : "") +
+            ">" +
+            (age === 0 ? "0 anos" : age + " ano" + (age === 1 ? "" : "s")) +
+            "</option>",
+        ).join("") +
+        "</select></label>",
+    ).join("") +
+    "</div>"
+  );
+}
+function guestFieldsHTML() {
+  const g = booking.guest;
+  const types = {
+    cpf: "CPF",
+    rg: "RG",
+    passport: "Passaporte",
+    drive_license: "CNH",
+    nie: "NIE",
+    dni: "DNI",
+    cedula: "Cédula",
+    cnpj: "CNPJ",
+  };
+  return (
+    '<label class="field">Nome<input name="first_name" autocomplete="off" required maxlength="100" value="' +
+    esc(g.first_name) +
+    '"></label><label class="field">Sobrenome<input name="last_name" autocomplete="off" maxlength="100" value="' +
+    esc(g.last_name) +
+    '"></label><label class="field full">E-mail<input name="email" type="email" autocomplete="off" required maxlength="150" value="' +
+    esc(g.email) +
+    '"></label><label class="field full">Telefone com código do país <span class="field-optional">Opcional</span><input name="phone" type="tel" autocomplete="off" maxlength="30" placeholder="+55 (62) 99999-9999" value="' +
+    esc(g.phone) +
+    '"></label><details class="guest-document full"><summary>Informar documento <span class="field-optional">Opcional</span></summary><div class="guest-document-grid"><label class="field">Tipo de documento<select name="document_type">' +
+    Object.entries(types)
+      .map(
+        ([id, label]) =>
+          '<option value="' +
+          id +
+          '" ' +
+          (g.document_type === id ? "selected" : "") +
+          ">" +
+          label +
+          "</option>",
+      )
+      .join("") +
+    '</select></label><label class="field">Número do documento<input name="document" autocomplete="off" maxlength="40" value="' +
+    esc(g.document) +
+    '"></label></div></details>'
+  );
+}
 function stayDurationLabel() {
   const nights = nightsBetween(stay.arrival, stay.departure);
   return nights > 0
-    ? `${nights} noite${nights > 1 ? "s" : ""} para desacelerar · ${stay.adults} adulto${stay.adults > 1 ? "s" : ""}`
+    ? `${nights} noite${nights > 1 ? "s" : ""} para desacelerar · ${esc(partyLabel(stay, true))}`
     : "Escolha o seu período de descanso.";
 }
 bookingDialog.addEventListener("click", (event) => {

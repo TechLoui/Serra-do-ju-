@@ -4,11 +4,13 @@
 
 Autenticação, perfis, sessão, CSRF e CMS da abertura com revisão/auditoria. `checkout.mjs` contém base testável por portas: cotação PMS, sinal de 50%, aquisição idempotente, bloqueio, pagamento pendente, conciliação e confirmação dependente do PMS. Não exposto em rotas operacionais. Adapters falsos nos testes não homologam fornecedores.
 
-`providers.mjs` prepara consulta Cielo por PaymentId com hosts fixos sandbox/produção. Criação, captura e estorno não implementados. Artax falha explicitamente até receber contrato técnico. Variáveis não habilitam cobrança.
+`providers.mjs` prepara consulta Cielo por PaymentId com hosts fixos sandbox/produção. Criação, captura e estorno não implementados. Artax continua bloqueado até configuração e homologação. Variáveis não habilitam cobrança.
 
 ## Artax
 
-Faltam documentação/credenciais, testes, propriedade, categorias/UHs, ocupação/restrições, cotação, bloqueio, expiração, cancelamento e confirmação idempotente por referência externa. Não presumir endpoints.
+Documentação v1.1 revisada em 9 de dezembro de 2026, incluindo os módulos financeiros, governança e webhooks. O formulário coleta adultos, crianças e uma idade por criança, preservando a composição entre as etapas; titular tem nome/sobrenome, e-mail, telefone e documento opcional. `artax-contract.mjs` prepara consulta/criação e verifica a assinatura atual de webhook, com testes. Esses helpers não ativam endpoints ou criação de reservas. Veja [contrato, campos e pendências](artax-setup.md).
+
+Faltam credencial da Serra do Juá, exigências cadastrais da propriedade, mapeamento real de categorias/UHs/planos, cliente HTTP, disponibilidade/cotação operacional, idempotência/persistência, expiração e compensação. As rotas de hold, liberação e confirmação das portas antigas não aparecem nas seções revisadas da API; a estratégia precisa ser homologada com o fornecedor antes de habilitar cobrança.
 
 ## Cielo
 

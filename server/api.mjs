@@ -365,7 +365,7 @@ export function createApi({
                 name: "Artax",
                 state: "pending",
                 detail:
-                  "Aguardando documentação, credenciais e mapeamento das UHs.",
+                  "Documentação v1.1 revisada. Faltam credencial privada da pousada, regras cadastrais, mapeamento e homologação.",
               },
               {
                 id: "cielo",

@@ -380,6 +380,8 @@ export function safeRecord(record) {
     "guestPhone",
     "adults",
     "children",
+    "kids",
+    "ages",
     "pmsId",
     "paymentId",
     "syncState",

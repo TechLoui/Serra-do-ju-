@@ -1894,6 +1894,112 @@ body:has(#cookie-banner:not([hidden])) .booking-float {
     display: none;
   }
 }
+.booking-bar .booking-party {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-left: 23px;
+  border-left: 1px solid var(--line);
+}
+#search-guests {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 35px;
+  padding: 0;
+  text-align: left;
+  background: transparent;
+  font: 18px/1.4 var(--body);
+}
+#search-guests svg {
+  width: 15px;
+  height: 15px;
+}
+.stay-party {
+  border: 0;
+  padding: 0;
+  margin: 24px 0 0;
+  min-width: 0;
+}
+.stay-party legend {
+  padding: 0;
+  margin-bottom: 12px;
+  font: 14px var(--label);
+}
+.stay-party-grid,
+.child-age-grid,
+.guest-document-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.stay-step-form .stay-party .field {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 8px;
+  min-width: 0;
+}
+.child-ages-help {
+  margin: 18px 0 12px;
+  color: var(--muted);
+  font: 13px/1.5 var(--label);
+}
+.field-optional {
+  font: 12px var(--label);
+  color: var(--muted);
+}
+.checkout-fields > .full {
+  grid-column: 1 / -1;
+}
+.guest-document {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 14px;
+}
+.guest-document summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font: 14px/1.5 var(--label);
+}
+.guest-document[open] summary {
+  margin-bottom: 16px;
+}
+.guest-document .field {
+  min-width: 0;
+}
+.guest-document .field input,
+.guest-document .field select {
+  width: 100%;
+  min-width: 0;
+}
+@media (max-width: 760px) {
+  .booking-bar .booking-party {
+    flex-direction: row;
+    padding-left: 0;
+    border-left: 0;
+    gap: 18px;
+  }
+  .booking-party .label {
+    flex-shrink: 0;
+  }
+  #search-guests {
+    font-size: 16px;
+  }
+  .stay-party-grid,
+  .child-age-grid {
+    gap: 14px 12px;
+  }
+  .stay-party .field span {
+    font-size: 12px;
+  }
+  .guest-document-grid {
+    grid-template-columns: 1fr;
+  }
+}
 .stay-step-form {
   container-type: inline-size;
   min-width: 0;

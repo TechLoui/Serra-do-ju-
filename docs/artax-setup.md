@@ -1,0 +1,66 @@
+# Artax · contrato revisado
+
+Fonte: [documentação autenticada do Artax](https://artaxnet.com/developer/documentation), versão 1.1 / namespace v1, consultada em 9 de dezembro de 2026. Foram revisadas autenticação, reservas, cupons, planos, categorias, pagamentos, centros de custo, governança, webhooks e erros. Esta revisão não equivale à homologação da propriedade.
+
+## Formulário e consulta
+
+`GET https://artaxnet.com/pms-api/v1/rooms/availability` exige `arrival_date`, `departure_date`, `adults` e `kids`. Se `kids > 0`, `ages` é obrigatório, com exatamente uma idade por criança. O construtor usa parâmetros `ages[]` e preserva zero como idade válida; um campo vazio nunca é convertido em bebê.
+
+O formulário guarda `kids` e `ages` em memória, junto das datas e adultos. A composição aparece na etapa de acomodação, resumo e conclusão; voltar ou reabrir preserva o rascunho. O botão de hóspedes na busca rápida abre essa mesma etapa. A interface atual permite até quatro adultos e quatro crianças de 0 a 17 anos: são limites de interface, não limites declarados pela API. A faixa tarifária e capacidade reais devem vir da propriedade/PMS. Não converter automaticamente crianças em adultos por conta da regra comercial do briefing.
+
+As opções ilustrativas ainda têm capacidade total de dois hóspedes; crianças também contam nessa capacidade. Composição maior exige consulta à equipe até a disponibilidade real estar conectada. Não foi inventada uma tarifa familiar ou ocupação adicional para bebês. O briefing informa isenção até dois anos e tarifa de adulto a partir de três; a aplicação operacional depende do tarifário do Artax.
+
+O retorno de disponibilidade agrupa `rooms` por categoria e plano. Cada opção informa IDs, `allots`, preço, política de cancelamento, pré-pagamento, capacidade separada de adultos/crianças e taxas. Ausência de disponibilidade é HTTP 200 com `rooms: []`, não um erro de rede.
+
+## Criação e cadastro
+
+`POST /booking/create` requer datas, `rateplan_id`, `guest.first_name`, `guest.type` (`guest` ou `company`) e `room_units`, indexado pelo ID da categoria. Cada categoria precisa de `adults` e `kids`; `ages` acompanha a composição infantil. Quantidade omitida significa uma unidade.
+
+Sobrenome, telefone, e-mail e documento são campos documentados. Telefone, e-mail e documento podem ser obrigatórios conforme a configuração da propriedade. Ainda é necessário conferir essas exigências na conta da Serra do Juá. O site mantém e-mail obrigatório para contato e prepara os demais campos sem afirmar uma exigência global que a API não estabelece.
+
+Se houver documento, enviar `document_type`: `cpf`, `rg`, `passport`, `drive_license`, `nie`, `dni`, `cedula` ou `cnpj`. Sem documento, o construtor omite o tipo. Documentos continuam sujeitos aos validadores do fornecedor. A UI atual trata titular pessoa física; suporte empresarial existe no contrato, sem ativar um fluxo empresarial na interface.
+
+`artaxBookingPayload` aceita somente os campos conhecidos e IDs de categoria/plano fornecidos pelo servidor. Não envia preço informado pelo navegador: o Artax utiliza o tarifário quando `price` é omitido. O construtor atual limita-se a uma unidade; não multiplica silenciosamente a ocupação para várias unidades. `comment` é opcional. Cupom, se usado, tem até oito letras/números e desconto global; todas as categorias e planos precisam cumprir suas restrições. O retorno bem-sucedido contém `booking_id`.
+
+## Demais rotas revisadas
+
+Todas relativas a `https://artaxnet.com/pms-api/v1`:
+
+| Operação             | Rota                                      | Uso/restrição                                                                                           |
+| -------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Consultar reservas   | GET `/bookings`                           | Paginação, filtros de status/datas/hóspede/ID; `per_page`: 20, 50, 100, 200 ou 500                      |
+| Detalhar reserva     | GET `/booking/{ID}`                       | Titular, ocupação por unidade, valores, status, link e data de pré-check-in                             |
+| Categorias           | GET `/room-types`                         | `party_min`, `party_max`, `adults_max`, `kids_max`, allotment e unidades habilitadas                    |
+| Planos               | GET `/rateplans`                          | Planos habilitados/publicados da propriedade; refeição e pré-pagamento                                  |
+| Métodos financeiros  | GET `/payment-methods?type=in`            | Utilizar IDs de entrada ou ambos; saída não serve para recebimentos                                     |
+| Centros de custo     | GET `/cost-centers`                       | IDs da mesma propriedade                                                                                |
+| Registrar pagamentos | POST `/booking/{booking_id}/payments`     | 1–10 pagamentos, 1–120 parcelas, vencimento, método e valor; `confirmed` padrão false; operação atômica |
+| Pré-check-in         | POST `/booking/{booking_id}/web-check-in` | Titular, endereço, nascimento, documento e hóspedes por unidade; etapa distinta da reserva              |
+| Anexos               | POST `/booking/{booking_id}/upload-file`  | Arquivo jpg/jpeg/png/pdf de até 2 MB **ou** até quatro URLs; não misturar modalidades                   |
+| Cupons               | GET/POST `/coupons`                       | Consulta/validação por período e criação com restrições; não foram criados cupons                       |
+| Governança           | GET/POST `/housekeeping`                  | Consulta de limpeza e criação de ordens; nenhuma alteração operacional executada                        |
+| Encerrar ordem       | PUT `/housekeeping/{unitId}`              | Data/horário de encerramento; ordem já encerrada é rejeitada                                            |
+| Status de limpeza    | PATCH `/housekeeping/units/status`        | Até 100 unidades, transação única                                                                       |
+
+No pré-check-in, o titular exige sobrenome, nascimento, e-mail, telefone, CPF/passaporte e endereço completo; país usa três letras e UF duas. Os hóspedes adicionais têm nome, sobrenome e nascimento. `occupied_units` é indexado por `unit_id` personalizado, não pelo ID da categoria. Se o titular for hóspede, não contá-lo novamente nas demais unidades. Não colocar todo esse cadastro antecipadamente na consulta de disponibilidade.
+
+## Autenticação, limites e notificações
+
+API privada: `Authorization: Bearer {API Key privada}` e `Accept: application/json`. A chave identifica a propriedade; não há `property_id` exigido na consulta documentada. Chave pública é para páginas públicas do ecossistema, não para o PMS. `ARTAX_PRIVATE_API_KEY` fica somente no servidor. Ainda não foi cadastrada/validada uma chave da Serra do Juá nesta revisão.
+
+Mais de 100 chamadas em 60 segundos retorna 429; atingir 102 pode desabilitar a chave. O futuro cliente precisa de orçamento compartilhado de chamadas, cache e backoff; não repetir em loop respostas 401/429. O erro 422 pode trazer `details` por campo ou uma regra de negócio sem `details`.
+
+Eventos: `booking_created`, `booking_confirmed`, `booking_hosted`, `booking_checkout`, `booking_canceled`, `booking_no_show`. O payload tem ID do evento e `data.booking_id`; consultar o estado autoritativo após autenticar a notificação. Deduplicar pelo ID do evento, preservando mudanças posteriores da mesma reserva.
+
+Assinatura atual: `X-Signature: t={unix},v1={hmac}`. HMAC-SHA256 usa a chave privada e os bytes de `{t}.{raw body}`. Rejeitar diferença de horário acima de 300 segundos e verificar `X-Artaxnet-Event`. `verifyArtaxWebhook` implementa essa verificação; o probe `webhook-test` é autenticado e não exige `booking_id`. O helper **não cria uma rota HTTP operacional** nem substitui inbox durável, deduplicação e processamento assíncrono.
+
+A entrega precisa de 2xx em até cinco segundos; após sete tentativas com backoff o webhook pode ser desativado. A configuração testa a URL com o mesmo esquema de assinatura. O formato legado com `client_id` só é previsto até 01/01/2027; a implementação nova usa a assinatura atual, sem aceitar downgrade automático.
+
+## Pendências antes de operar
+
+1. Credencial privada da propriedade correta; categorias/UHs, planos, exigências cadastrais e métodos financeiros reais.
+2. Cliente HTTP e ligação da disponibilidade real à interface, com limites de chamadas e tratamento de 422.
+3. Homologar representação monetária, taxas, cupom e sinal/saldo. A documentação mistura `integer` em `room_units.*.price` e valores `number` em retornos; não presumir centavos nem arredondar silenciosamente.
+4. Definir criação, expiração, confirmação/cancelamento e compensação com o fornecedor. As seções revisadas não documentam endpoints de hold, liberação, confirmação por referência externa ou idempotency key na criação; as portas antigas de `checkout.mjs` não podem ser consideradas homologadas por essa documentação.
+5. Persistir intenção antes de qualquer POST. Timeout não autoriza repetir criação/pagamento; conciliar antes de tentar novamente. Integrar cobrança Cielo e pagamento validado, sem marcar `confirmed: true` por retorno do navegador.
+6. Criar inbox/worker duráveis e endpoint assinado de webhook; validar probe e eventos repetidos/fora de ordem. Nenhuma reserva, pagamento, cupom ou ordem foi criada durante a leitura da documentação.

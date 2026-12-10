@@ -1,13 +1,13 @@
-/** Artax depende do contrato técnico do fornecedor: nenhuma rota é presumida. */
+/** Contrato Artax v1.1 revisado. Fluxo operacional depende de configuração e homologação. */
 export class ArtaxPendingAdapter {
   async quote() {
-    throw new Error("ARTAX_CONTRACT_REQUIRED");
+    throw new Error("ARTAX_NOT_HOMOLOGATED");
   }
   async hold() {
-    throw new Error("ARTAX_CONTRACT_REQUIRED");
+    throw new Error("ARTAX_NOT_HOMOLOGATED");
   }
   async confirm() {
-    throw new Error("ARTAX_CONTRACT_REQUIRED");
+    throw new Error("ARTAX_NOT_HOMOLOGATED");
   }
 }
 /** Consulta Cielo no servidor. Criação/captura/estorno ficam bloqueados. */

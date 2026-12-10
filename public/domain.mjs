@@ -53,7 +53,7 @@ export function nightsBetween(arrival, departure) {
   return Math.round((b - a) / 86400000);
 }
 export function validateStay(
-  { arrival, departure, adults },
+  { arrival, departure, adults, kids = 0, ages = [] },
   today = localISO(),
 ) {
   const nights = nightsBetween(arrival, departure);
@@ -64,17 +64,51 @@ export function validateStay(
   if (nights < 1) return "A partida precisa ser depois da chegada.";
   if (nights > 30)
     return "Para estadias acima de 30 noites, consulte a equipe.";
-  if (!Number.isInteger(+adults) || +adults < 1 || +adults > 4)
+  return validateParty({ adults, kids, ages });
+}
+// Limites do formulário atual; capacidade e classificação tarifária vêm do PMS.
+export function validateParty({ adults, kids = 0, ages = [] }) {
+  if (
+    adults === "" ||
+    adults === null ||
+    !Number.isInteger(+adults) ||
+    +adults < 1 ||
+    +adults > 4
+  )
     return "Escolha entre 1 e 4 adultos.";
+  if (
+    kids === "" ||
+    kids === null ||
+    !Number.isInteger(+kids) ||
+    +kids < 0 ||
+    +kids > 4
+  )
+    return "Escolha entre 0 e 4 crianças.";
+  if (
+    !Array.isArray(ages) ||
+    ages.length !== +kids ||
+    ages.some((age) => !Number.isInteger(age) || age < 0 || age > 17)
+  )
+    return "Informe a idade de cada criança na data de chegada.";
   return "";
+}
+export function partyLabel({ adults, kids = 0, ages = [] }, withAges = false) {
+  const label = `${adults} adulto${+adults === 1 ? "" : "s"}`;
+  if (!+kids) return label;
+  const details = withAges
+    ? ` (${ages.map((age) => (age === null ? "idade a informar" : age === 0 ? "menos de 1 ano" : `${age} ano${age === 1 ? "" : "s"}`)).join(", ")})`
+    : "";
+  return `${label} · ${kids} criança${+kids === 1 ? "" : "s"}${details}`;
 }
 export function quoteDemo(roomId, stay) {
   const room = rooms.find((r) => r.id === roomId);
   if (!room) throw new Error("Acomodação inválida.");
   const nights = nightsBetween(stay.arrival, stay.departure);
   if (nights < 1 || nights > 30) throw new Error("Período inválido.");
-  if (+stay.adults > room.capacity)
-    throw new Error("Esta acomodação demonstrativa recebe até 2 adultos.");
+  const partyError = validateParty(stay);
+  if (partyError) throw new Error(partyError);
+  if (+stay.adults + +(stay.kids || 0) > room.capacity)
+    throw new Error("Esta acomodação demonstrativa recebe até 2 hóspedes.");
   return {
     nights,
     nightlyCents: room.priceCents,
