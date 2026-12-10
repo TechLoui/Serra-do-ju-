@@ -1651,11 +1651,6 @@ body:has(#cookie-banner:not([hidden])) .booking-float {
     font-size: 35px;
     line-height: 1.13;
   }
-  .demo-notice {
-    font-size: 10px;
-    line-height: 1.5;
-    padding: 10px 20px;
-  }
   .reservation-progress {
     padding: 18px 20px;
   }

@@ -975,12 +975,6 @@ dialog::backdrop {
 .checkout-header .icon-button {
   position: static;
 }
-.demo-notice {
-  background: #e8e9df;
-  color: var(--deep);
-  padding: 11px 35px;
-  font: 14px/1.4 var(--label);
-}
 .checkout-steps {
   display: flex;
   align-items: center;
@@ -2640,10 +2634,6 @@ td small {
   .checkout-header > img {
     width: 175px;
     height: 58px;
-  }
-  .demo-notice {
-    font-size: 12px;
-    padding: 11px 20px;
   }
   .checkout-steps {
     padding: 20px;
