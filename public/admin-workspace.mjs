@@ -1,4 +1,6 @@
 import { billingMarkup, updateBillingPreview } from "./admin-billing.mjs";
+import { organizeEditor, mergeUploadedMedia } from "./admin-editor-flow.mjs";
+import { createAdminFlow } from "./admin-flow.mjs";
 import {
   icon,
   tabList,
@@ -68,7 +70,10 @@ export function createWorkspace({
     galleryPage = 1,
     rangeDays = 30,
     overview,
-    historyRows = [];
+    historyRows = [],
+    editorFlow,
+    flowStep = 0,
+    activeItemId = null;
   let filters = {
     query: "",
     status: "",
@@ -126,22 +131,36 @@ export function createWorkspace({
     return (catalogue ||= await api("admin/gallery/catalog"));
   }
   async function openUpload() {
-    if (!(await mayLeave())) return;
-    if (dirty) {
-      edit(loaded);
-      renderEditor();
-    }
+    if (publishing) return notice("Aguarde a conclusão desta publicação.");
     await catalogueData();
     modal("Enviar fotos e vídeos", uploadMarkup(catalogue), (root) =>
       bindUploader(root, {
         catalogue,
         csrf: session.csrf,
         onComplete: async () => {
-          catalogue = null;
-          await render();
-          notice(
-            "Arquivos no acervo. Revise a galeria e publique o que desejar.",
-          );
+          try {
+            catalogue = null;
+            const previous = draft;
+            if (tab === "gallery" && previous) {
+              const [fresh] = await Promise.all([
+                api("admin/gallery"),
+                catalogueData(),
+              ]);
+              if (tab === "gallery" && draft === previous) {
+                mergeUploadedMedia(draft, loaded, fresh);
+                renderEditor();
+              }
+            } else await render();
+            notice(
+              "Arquivos no acervo. Revise a galeria e publique o que desejar.",
+            );
+          } catch (e) {
+            notice(
+              e.status === 401
+                ? "Sua sessão expirou. Atualize o painel para conferir os arquivos enviados."
+                : "Os arquivos enviados estão no acervo. Atualize o painel para carregar a lista; o rascunho atual foi preservado.",
+            );
+          }
         },
       }),
     );
@@ -157,12 +176,17 @@ export function createWorkspace({
     );
     $$("[data-publish]").forEach((n) => (n.disabled = !dirty));
     const discard = $("[data-discard]");
-    if (discard) discard.disabled = !dirty;
+    if (discard) {
+      discard.disabled = !dirty;
+      discard.hidden = !dirty;
+    }
   }
   function edit(value) {
     loaded = structuredClone(value);
     draft = structuredClone(value);
     dirty = false;
+    flowStep = 0;
+    activeItemId = null;
     document.body.classList.remove("has-draft");
   }
   function savebar() {
@@ -176,11 +200,28 @@ export function createWorkspace({
   }
   async function publish() {
     if (publishing) return;
+    if (editorFlow && !editorFlow.isLast()) return editorFlow.next();
+    if (editorFlow && !editorFlow.validateAll()) return;
     const form = $("#editor-form");
     if (form && !form.reportValidity()) return;
     if (tab === "rooms") {
       const units = draft.items.flatMap((r) => r.units);
       if (new Set(units).size !== units.length) {
+        const seen = new Set();
+        const index = draft.items.findIndex((room) =>
+          room.units.some((unit) => {
+            if (seen.has(unit)) return true;
+            seen.add(unit);
+            return false;
+          }),
+        );
+        const input = $(`#f-items-${index}-units`);
+        if (input) {
+          input.setCustomValidity(
+            "Uma unidade não pode aparecer em duas categorias.",
+          );
+          editorFlow?.reveal(input);
+        }
         $("#editor-error").textContent =
           "Uma unidade não pode aparecer em duas categorias. Revise os números das UHs.";
         return;
@@ -358,12 +399,61 @@ export function createWorkspace({
         )}</select></label><label class="editor-field">Posição na galeria<input name="order" type="number" min="0" max="10000" value="${p.order}" required><small>Posições menores aparecem primeiro.</small></label><label class="editor-check"><input name="visible" type="checkbox" ${p.visible ? "checked" : ""}><span>Exibir esta foto</span></label><div class="modal-actions"><button class="secondary-button" type="button" data-feature-photo>Destacar no início</button><button class="button" type="submit">Aplicar ao rascunho</button></div></div></form>`,
       (root) => {
         let featureFirst = false;
+        const form = $("#photo-edit-form", root),
+          fields = form.lastElementChild,
+          panels = Array.from({ length: 3 }, () =>
+            document.createElement("section"),
+          );
+        form.noValidate = true;
+        panels[0].append($('[name="alt"]', root).closest("label"));
+        for (const name of ["category", "order", "visible"])
+          panels[1].append($(`[name="${name}"]`, root).closest("label"));
+        const actions = $(".modal-actions", root),
+          apply = $('[type="submit"]', actions),
+          feature = $("[data-feature-photo]", actions);
+        panels[1].append(feature);
+        panels[2].innerHTML =
+          '<h3>Confira a fotografia.</h3><dl class="flow-review-grid" data-photo-review></dl><p class="muted-copy">Aplicar atualiza o rascunho. Publique a galeria ao concluir a revisão.</p>';
+        fields.prepend(...panels);
+        const photoFlow = createAdminFlow({
+          root: form,
+          panels,
+          labels: ["Descrição", "Organização", "Conferir"],
+          actionBar: actions,
+          primary: apply,
+          insertBefore: form.firstElementChild,
+          scroll: false,
+          onStep(index) {
+            if (index === 2)
+              $("[data-photo-review]", root).innerHTML = [
+                ["Descrição", form.elements.alt.value],
+                [
+                  "Ambiente",
+                  form.elements.category.selectedOptions[0].textContent,
+                ],
+                ["Posição", form.elements.order.value],
+                [
+                  "Exibição",
+                  form.elements.visible.checked
+                    ? "Visível na galeria"
+                    : "Oculta na galeria",
+                ],
+              ]
+                .map(
+                  ([label, value]) =>
+                    `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`,
+                )
+                .join("");
+          },
+        });
         $("[data-feature-photo]", root).onclick = () => {
           featureFirst = true;
           $('[name="order"]', root).value = 0;
         };
         $("#photo-edit-form", root).onsubmit = (e) => {
           e.preventDefault();
+          if (!photoFlow.isLast()) return photoFlow.next();
+          if (!photoFlow.validateAll()) return;
           const f = e.currentTarget;
           if (featureFirst && +f.elements.order.value === 0) {
             [...draft.photos]
@@ -434,6 +524,7 @@ export function createWorkspace({
         billing: billingEditor,
       }[tab]();
     bindEditor();
+    if (tab === "rooms") validateRoomFields();
     if (tab === "billing") {
       updateBillingPreview(page, draft);
       $("#billing-preview-amount").addEventListener("input", () =>
@@ -441,9 +532,24 @@ export function createWorkspace({
       );
     }
     if (tab === "gallery") paintMedia();
+    editorFlow = organizeEditor({
+      root: page,
+      tab,
+      draft,
+      loaded,
+      initial: flowStep,
+      activeItemId,
+      onStep: (index) => {
+        flowStep = index;
+      },
+      onItem: (id) => {
+        activeItemId = id;
+      },
+    });
     setDirty();
   }
   function bindEditor() {
+    if ($("#editor-form")) $("#editor-form").noValidate = true;
     $("#editor-form")?.addEventListener("submit", (e) => {
       e.preventDefault();
       publish();
@@ -465,6 +571,7 @@ export function createWorkspace({
               ? Math.round(+input.value * 100)
               : +input.value;
       setValue(input.dataset.path, value);
+      if (tab === "rooms") validateRoomFields();
       if (tab === "billing" && !draft.interestEnabled) {
         if (
           !Number.isInteger(draft.monthlyInterestBps) ||
@@ -525,6 +632,35 @@ export function createWorkspace({
         ),
       );
     }
+  }
+  function validateRoomFields() {
+    const seen = new Set();
+    draft.items.forEach((room, i) => {
+      const input = $(`#f-items-${i}-units`),
+        active = $(`[data-path="items.${i}.active"]`);
+      input.setCustomValidity("");
+      active.setCustomValidity("");
+      if (
+        room.units.some(
+          (unit) => !Number.isInteger(unit) || unit < 1 || unit > 12,
+        )
+      )
+        input.setCustomValidity(
+          "Informe unidades de 1 a 12, separadas por vírgula.",
+        );
+      else
+        for (const unit of room.units) {
+          if (seen.has(unit))
+            input.setCustomValidity(
+              "Uma unidade não pode aparecer em duas categorias ou duas vezes na mesma categoria.",
+            );
+          seen.add(unit);
+        }
+    });
+    if (!draft.items.some((room) => room.active))
+      $('[data-path="items.0.active"]').setCustomValidity(
+        "Mantenha pelo menos uma categoria publicada.",
+      );
   }
   function renderOverview() {
     page.innerHTML = dashboardMarkup(overview, session.permissions, rangeDays);
@@ -701,6 +837,10 @@ export function createWorkspace({
     }
   }
   async function render() {
+    editorFlow = null;
+    flowStep = 0;
+    activeItemId = null;
+    page.classList.remove("has-editor-flow");
     document.body.dataset.adminSection = tab;
     const token = ++request;
     page.oninput = null;
@@ -840,6 +980,8 @@ export function createWorkspace({
     if (b.hasAttribute("data-discard")) {
       if (await mayLeave()) {
         draft = structuredClone(loaded);
+        flowStep = 0;
+        activeItemId = null;
         renderEditor();
       }
       return;
@@ -860,8 +1002,8 @@ export function createWorkspace({
       if (tab === "rooms" && draft.items.length < 12)
         draft.items.push({
           id: "r-" + crypto.randomUUID(),
-          name: "Nova categoria",
-          description: "Descreva o conforto e os diferenciais desta categoria.",
+          name: "",
+          description: "",
           units: [],
           active: true,
           featured: false,
@@ -870,10 +1012,12 @@ export function createWorkspace({
       if (tab === "faq" && draft.items.length < 20)
         draft.items.push({
           id: "f-" + crypto.randomUUID(),
-          question: "Nova pergunta",
-          answer: "Escreva aqui a resposta para os hóspedes.",
+          question: "",
+          answer: "",
           visible: true,
         });
+      activeItemId = draft.items.at(-1)?.id;
+      flowStep = 1;
       renderEditor();
       return;
     }
@@ -890,6 +1034,8 @@ export function createWorkspace({
     }
     if (b.hasAttribute("data-remove")) {
       draft.items.splice(+b.dataset.remove, 1);
+      activeItemId = draft.items[0]?.id;
+      flowStep = 0;
       renderEditor();
       return;
     }

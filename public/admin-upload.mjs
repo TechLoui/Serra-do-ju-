@@ -1,4 +1,5 @@
 import { esc, icon } from "./admin-ui.mjs";
+import { createAdminFlow } from "./admin-flow.mjs";
 const messages = {
   MEDIA_STORAGE_NOT_CONFIGURED:
     "O armazenamento persistente precisa ser conectado para receber arquivos.",
@@ -46,6 +47,45 @@ export function bindUploader(root, { catalogue, csrf, onComplete }) {
     current,
     completed = 0,
     disposed = false;
+  const panels = Array.from({ length: 3 }, () =>
+    document.createElement("section"),
+  );
+  const footer = $(".upload-footer"),
+    dropArea = $("#upload-drop"),
+    settings = $(".upload-settings"),
+    queueRoot = $("#upload-queue"),
+    status = $("#upload-status");
+  const intro = $(".upload-intro");
+  panels[0].append(dropArea);
+  panels[1].append(settings, queueRoot);
+  panels[2].innerHTML =
+    '<div class="upload-final-summary"><h3>Pronto para enviar?</h3><p data-upload-review></p><p>Os arquivos entram no acervo sem publicação. Você decide o que vai para o site na revisão da galeria.</p></div><div data-upload-results></div>';
+  panels[2].append(status);
+  footer.before(...panels);
+  const flow = createAdminFlow({
+    root,
+    panels,
+    labels: ["Selecionar arquivos", "Organizar", "Enviar"],
+    actionBar: footer,
+    primary: $("#upload-start"),
+    insertBefore: intro,
+    scroll: false,
+    beforeMove(from, to) {
+      if (to <= from) return true;
+      if (!queue.length) return "Escolha pelo menos um arquivo para continuar.";
+      if (queue.some((q) => !q.title.trim()))
+        return "Escreva uma descrição para cada arquivo antes de continuar.";
+      return true;
+    },
+    onStep(index) {
+      if (index === 1) panels[1].append(queueRoot);
+      if (index === 2) {
+        $("[data-upload-review]").textContent =
+          `${queue.length} arquivo(s) · ${fileSize(queue.reduce((total, q) => total + q.file.size, 0))} · ${$("#upload-category").selectedOptions[0].textContent}`;
+        $("[data-upload-results]").append(queueRoot);
+      }
+    },
+  });
   const video = (file) =>
     /^video\//.test(file.type) || /\.(mp4|mov|webm)$/i.test(file.name);
   const paint = () => {
@@ -59,6 +99,7 @@ export function bindUploader(root, { catalogue, csrf, onComplete }) {
       busy ||
       !catalogue.uploads?.ready ||
       !queue.some((q) => ["queued", "error"].includes(q.state));
+    flow.lock(busy);
     $("#upload-start").innerHTML =
       icon("upload") +
       (busy
@@ -102,6 +143,11 @@ export function bindUploader(root, { catalogue, csrf, onComplete }) {
       : queue.length +
         " arquivo(s) no lote. Revise as descrições antes de enviar.";
     paint();
+    if (queue.length) flow.go(1, { focus: false });
+    if (rejected)
+      flow.error(
+        "Alguns arquivos excedem os limites do lote ou de tamanho. Revise os itens adicionados.",
+      );
   }
   $("#media-files").onchange = (e) => {
     add(e.target.files);
@@ -185,6 +231,7 @@ export function bindUploader(root, { catalogue, csrf, onComplete }) {
     });
   }
   $("#upload-start").onclick = async () => {
+    if (!flow.isLast()) return flow.next();
     if (busy || !queue.length) return;
     if (queue.some((q) => !q.title.trim())) {
       $("#upload-status").textContent =
