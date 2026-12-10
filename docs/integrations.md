@@ -4,7 +4,7 @@
 
 Autenticação, perfis, sessão, CSRF e CMS da abertura com revisão/auditoria. `checkout.mjs` contém base testável por portas: cotação PMS, sinal de 50%, aquisição idempotente, bloqueio, pagamento pendente, conciliação e confirmação dependente do PMS. Não exposto em rotas operacionais. Adapters falsos nos testes não homologam fornecedores.
 
-`providers.mjs` prepara consulta Cielo por PaymentId com hosts fixos sandbox/produção. Criação, captura e estorno não implementados. Artax continua bloqueado até configuração e homologação. Variáveis não habilitam cobrança.
+`cielo-client.mjs` implementa consulta estrita e sessões SOP/MPI em hosts fixos, sem redirecionar credenciais. `payment-store.mjs` prepara cotações/tentativas com transações, vínculo de PaymentId e leases em Firestore; concorrência validada também no Firestore real. Criação, captura e estorno Cielo não implementados. Artax continua bloqueado até configuração e homologação. Variáveis não habilitam cobrança.
 
 ## Artax
 
@@ -16,9 +16,9 @@ Faltam credencial da Serra do Juá, exigências cadastrais da propriedade, mapea
 
 API E-commerce, 3DS e Silent Order Post têm credenciais cadastradas no Railway a partir das imagens fornecidas pelo responsável, sem validação operacional. Consulte [a configuração Cielo](cielo-setup.md). Implementar e homologar solução tokenizada aceita pela Cielo, com PAN/CVV fora deste backend; validar parcelas, captura, Pix, expiração e sinal/saldo. Visitante permanece no site.
 
-Faltam criação de pagamento, inbox durável de webhook, autenticação de notificação conforme contrato, consulta autoritativa de status, worker com lease/retentativas, conciliação valor/referência/PMS, expiração de inventário e compensação. Webhook responde sucesso após persistência. Não deduplicar permanentemente só por PaymentId+ChangeType; notificações posteriores podem representar novo status.
+Webhook POST `/api/webhooks/cielo` persiste antes do 200. Fila com gerações, worker, lease/retentativas e consulta autoritativa para pagamentos locais implementados. Verifica identidade, referência, moeda e total; nunca confirma PMS sozinho. Faltam criação de pagamento, integração da tokenização/3DS ao navegador, confirmação operacional PMS, expiração de inventário e compensação. Teste de configuração no painel Cielo ainda pendente. [Resultados e limites dos ensaios](verification.md).
 
-Storage deve implementar createQuote/getQuote/acquire atômico vinculado à cotação/update/withLease. Sem adapter operacional ainda. acquire recebe depósito/moeda, total financiado, juros, parcelas, meio de pagamento e política congelada, e devolve registro anterior na repetição. A fábrica de checkout exige leitura da política publicada no servidor para emitir cotações. Veja [parcelamento e juros](installments.md). Resultado incerto exige conciliação, sem nova cobrança automática. Confirmação PMS precisa ser idempotente. Falha definitiva exige liberação de inventário e compensação/reembolso homologados.
+Storage implementa createQuote/getQuote/acquire atômico vinculado à cotação/update/withLease. Ainda não conectado a rotas de cobrança. acquire recebe depósito/moeda, total financiado, juros, parcelas, meio de pagamento e política congelada, e devolve registro anterior na repetição. A fábrica de checkout exige leitura da política publicada no servidor para emitir cotações. Veja [parcelamento e juros](installments.md). Resultado incerto exige conciliação, sem nova cobrança automática. Confirmação PMS precisa ser idempotente. Falha definitiva exige liberação de inventário e compensação/reembolso homologados.
 
 Referência: [Cielo webhook](https://docs.cielo.com.br/ecommerce-cielo/docs/webhook), além do guia fornecido. Validar produto/versão contratados.
 

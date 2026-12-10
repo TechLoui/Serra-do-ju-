@@ -33,4 +33,6 @@ Limitador de login agrega por IP da conexão. Proxy Railway pode agregar vários
 
 `bookings` e `payments` consultam até 100 registros recentes, sem criação na interface atual. Detalhes e CSV usam projeção de campos conhecidos, sem dados de cartão ou segredos. SDK Admin ignora regras por design; autorização fica na API. Não ativar modo de teste no Firestore. Os testes automatizados usam repositório em memória; consultas e publicação inicial também foram validadas no Firestore remoto.
 
+Preparação transacional em `checkoutQuotes`, `checkoutAttempts` e `cieloPaymentLinks`, sem endpoints de cobrança ativos. `cieloNotifications` recebe apenas identificadores, tipo e estado de processamento, com geração/lease/retentativas; `integrationChecks/cielo` guarda diagnóstico sanitizado sem tokens. Concorrência e persistência foram ensaiadas com coleções temporárias isoladas no Firestore real e os registros de teste removidos. As regras de bloqueio ao navegador já abrangem essas coleções. Definir retenção e acompanhamento operacional antes do volume de produção.
+
 Referências: [tokens](https://firebase.google.com/docs/auth/admin/verify-id-tokens), [sessões](https://firebase.google.com/docs/auth/admin/manage-cookies).

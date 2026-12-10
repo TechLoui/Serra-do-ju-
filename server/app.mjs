@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 import { createApi } from "./api.mjs";
 import { firebaseServices } from "./firebase.mjs";
 import { createMediaStore } from "./media.mjs";
+import { createCieloClient } from "./cielo-client.mjs";
+import { createCieloWorker } from "./cielo-notifications.mjs";
 
 const defaultRoot = fileURLToPath(new URL("../public/", import.meta.url));
 const mimeTypes = {
@@ -79,7 +81,7 @@ export async function createApp({
   const root = await realpath(publicRoot);
   if (env.MEDIA_STORAGE_PATH) await mediaStore.info();
   const api = createApi({ services, env, mediaStore });
-  return http.createServer(async (req, res) => {
+  const server = http.createServer(async (req, res) => {
     try {
       let pathname;
       try {
@@ -232,4 +234,23 @@ export async function createApp({
       else res.destroy();
     }
   });
+  if (services?.notifications && services?.paymentStore) {
+    const run = createCieloWorker({
+      notifications: services.notifications,
+      payments: services.paymentStore,
+      client: createCieloClient({ env }),
+    });
+    let timer;
+    const tick = () =>
+      run().catch(() =>
+        console.error("Conciliação Cielo aguarda nova tentativa."),
+      );
+    server.once("listening", () => {
+      tick();
+      timer = setInterval(tick, 15000);
+      timer.unref();
+    });
+    server.once("close", () => clearInterval(timer));
+  }
+  return server;
 }

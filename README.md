@@ -33,7 +33,7 @@ O painel edita a abertura (textos, imagem e vídeo), organiza as 184 fotos e sei
 
 O painel recebe fotos e vídeos com fila, progresso, validação e preparação para o site. Uploads começam sem publicação; a equipe revisa antes de exibir. Arquivos usam volume Railway e catálogo Firestore. Veja [mídia e uploads](docs/media.md). Dashboard com banner real, ícones próprios, recebimentos diários, distribuição de reservas, agenda de chegadas, origens, atalhos e atividade, respeitando o perfil e os registros disponíveis.
 
-Tarifas, inventário e usuários dependem das integrações e administração Firebase. Checkout de domínio tem testes por portas; adapters operacionais e webhooks não implementados. [Configuração Cielo](docs/cielo-setup.md).
+Tarifas, inventário e usuários dependem das integrações e administração Firebase. Checkout de domínio tem testes por portas, adapter Firestore, fila durável e worker de notificações Cielo. Cobranças, tokenização no navegador e confirmação operacional Artax ainda pendentes. Diagnóstico sem cobrança em Integrações; painel com textos e controles ampliados. [Configuração Cielo](docs/cielo-setup.md) e [verificações](docs/verification.md).
 
 Administradores gerenciam máximo de parcelas, ativação de juros, início por quantidade de parcelas e taxa mensal, com simulador, publicação e histórico. Checkout demonstrativo mostra parcelas, juros e total; domínio calcula no servidor com política congelada por cotação. Padrão mantido em 3x sem juros. [Parcelamento e integração](docs/installments.md).
 

@@ -4,7 +4,7 @@ Navegador → Node no Railway → Firebase Admin (Auth/Firestore). Só servidor 
 
 app.mjs serve lista explícita de páginas, MIME, Range MP4, cabeçalhos de segurança e bloqueio de caminhos privados. Sem fallback API para HTML. Health mede HTTP, não fornecedores.
 
-api.mjs separa configuração pública, conteúdo, autenticação e gestão. firebase.mjs verifica sessão/perfil atual e transação conteúdo/auditoria. Segredos só por ambiente. checkout.mjs não tem adapters reais; providers.mjs prepara consulta Cielo e bloqueia Artax. Pendências em integrations.md.
+api.mjs separa configuração pública, conteúdo, autenticação, gestão e receptor Cielo. firebase.mjs verifica sessão/perfil atual e transação conteúdo/auditoria. Segredos só por ambiente. payment-store.mjs fornece persistência transacional ao domínio, sem rotas de cobrança habilitadas. cielo-client.mjs implementa consulta e sessões; cielo-notifications.mjs implementa fila/worker com geração, lease e retentativas. Não confirma reserva sem Artax. Pendências em integrations.md.
 
 Frontend com módulos nativos, CSS/fontes locais. Páginas compartilham shell/modal. Galeria usa miniaturas em lotes de 24 e versões maiores sob demanda; seus vídeos carregam ao reproduzir. `photo-preview.mjs` compartilha a ampliação: foto sem painel, fundo desfocado, fechar, teclado e swipe; setas somente em grupos com mais de uma imagem, respeitando a dobra ou o filtro aberto. Curadoria em media-curation.json.
 

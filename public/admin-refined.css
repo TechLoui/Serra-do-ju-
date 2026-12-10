@@ -1,4 +1,97 @@
 /* Serra: tons minerais, ilustrações próprias e uma leitura calma da operação. */
+.integration-checks {
+  border-top: 1px solid #d4dacb;
+  margin-top: 22px;
+  padding-top: 18px;
+  display: grid;
+  gap: 16px;
+}
+.integration-checks > div {
+  display: grid;
+  gap: 5px;
+}
+.integration-checks strong {
+  font-size: 16px;
+  color: #3c4634;
+}
+.integration-checks span {
+  font-size: 15px;
+  line-height: 1.6;
+  color: #695027;
+}
+.integration-checks span.check-verified {
+  color: #3e5e31;
+}
+.integration-checks small {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #536047;
+}
+.integration-checks .secondary-button {
+  justify-self: start;
+  white-space: normal;
+  text-align: left;
+}
+.management {
+  --dash-muted: #56624c;
+}
+.management .admin-nav button,
+.management .secondary-button,
+.management .table-detail {
+  min-height: 44px;
+}
+.management .admin-nav button svg {
+  width: 22px;
+  height: 22px;
+  opacity: 1;
+}
+.management .workspace-table th {
+  color: #536047;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.035em;
+}
+.management .workspace-table td {
+  font-size: 16px;
+}
+.management .filter-date input {
+  font-size: 16px;
+}
+@media (min-width: 1101px) {
+  .management .record-filters {
+    grid-template-columns: minmax(180px, 1.8fr) 1fr 160px 160px;
+  }
+}
+.management .workspace-table td {
+  padding-top: 20px;
+  padding-bottom: 20px;
+}
+.management .workspace-table td strong {
+  font-weight: 600;
+}
+.management .workspace-table small,
+.management .muted-copy,
+.management .editor-field small,
+.management .filter-date,
+.management .table-footer,
+.management .billing-calculation-note,
+.management .billing-simulator > small,
+.management .billing-table-scroll small {
+  color: #536047;
+}
+.management .state-badge {
+  padding: 7px 12px;
+  font-weight: 600;
+}
+.management input::placeholder,
+.management textarea::placeholder {
+  color: #616b56;
+  opacity: 1;
+}
+.management :is(button, input, select, textarea, a):focus-visible {
+  outline: 3px solid #777c40;
+  outline-offset: 3px;
+}
 .billing-workspace-grid {
   display: grid;
   grid-template-columns: 1.05fr 0.95fr;
@@ -20,7 +113,7 @@
 }
 .billing-rule-banner p,
 .billing-simulator > p {
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.6;
   color: #727b65;
 }
@@ -39,7 +132,7 @@
 }
 .billing-calculation-note,
 .billing-simulator > small {
-  font: 12px/1.7 var(--label);
+  font: 15px/1.7 var(--label);
   color: #727b65;
 }
 .billing-policy-summary {
@@ -48,7 +141,7 @@
   border-radius: 9px;
   background: #ebefdf;
   color: #485638;
-  font: 13px/1.6 var(--label);
+  font: 16px/1.6 var(--label);
 }
 .billing-simulator {
   position: sticky;
@@ -67,12 +160,12 @@
   border-collapse: collapse;
 }
 .billing-table-scroll th {
-  font: 10px/1.5 var(--label);
+  font: 14px/1.5 var(--label);
   text-transform: uppercase;
   color: #78816c;
 }
 .billing-table-scroll td {
-  font: 13px/1.6 var(--label);
+  font: 16px/1.6 var(--label);
 }
 .billing-table-scroll th,
 .billing-table-scroll td {
@@ -88,7 +181,7 @@
 .billing-table-scroll small {
   display: block;
   color: #77806b;
-  font-size: 10px;
+  font-size: 14px;
 }
 .billing-table-scroll .with-interest {
   background: #f7f2e5;
@@ -96,7 +189,7 @@
 .billing-preview-empty {
   padding: 25px 0;
   color: #77806b;
-  font: 13px/1.6 var(--label);
+  font: 16px/1.6 var(--label);
 }
 @media (max-width: 1100px) {
   .billing-workspace-grid {
@@ -119,7 +212,7 @@
     font-size: 21px;
   }
   .billing-table-scroll td {
-    font-size: 11px;
+    font-size: 14px;
   }
   .billing-table-scroll th,
   .billing-table-scroll td {
@@ -141,7 +234,7 @@
 }
 .management .workspace-name {
   color: #c5cbb4;
-  font-size: 8px;
+  font-size: 12px;
   letter-spacing: 0.17em;
 }
 .management .admin-nav {
@@ -150,7 +243,7 @@
 .management .admin-nav button {
   border-radius: 10px;
   padding: 12px 13px;
-  font-size: 12px;
+  font-size: 15px;
   transition:
     background 0.2s,
     transform 0.2s;
@@ -169,7 +262,7 @@
   color: #e1c38a;
 }
 .admin-nav-group {
-  font-size: 8px;
+  font-size: 12px;
   letter-spacing: 0.17em;
   color: #acb69c;
   padding-top: 22px;
@@ -219,7 +312,7 @@
   font-size: 36px;
 }
 .workspace-heading .workspace-eyebrow {
-  font-size: 8px;
+  font-size: 12px;
   letter-spacing: 0.13em;
 }
 .management[data-admin-section="bookings"] .heading-art,
@@ -274,7 +367,7 @@
   background: #f0ead5;
   color: #746335;
   border-color: #e3d8b6;
-  font-size: 10px;
+  font-size: 14px;
 }
 .serra-art {
   display: inline-block;
@@ -357,7 +450,7 @@
   max-width: 590px;
 }
 .welcome-copy > p {
-  font: 9px/1.5 var(--label);
+  font: 13px/1.5 var(--label);
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: #e2dfc8;
@@ -370,7 +463,7 @@
   margin: 0 0 15px;
 }
 .welcome-copy > span {
-  font: 12px/1.7 var(--label);
+  font: 15px/1.7 var(--label);
   color: #e0e3d4;
   display: block;
   max-width: 380px;
@@ -384,7 +477,7 @@
   border-radius: 7px;
   padding: 11px 15px;
   color: #fff8e4;
-  font: 10px/1.4 var(--label);
+  font: 14px/1.4 var(--label);
   margin-top: 23px;
   transition: background 0.2s;
 }
@@ -405,7 +498,7 @@
   margin: 0 0 7px 25px;
 }
 .welcome-date > span {
-  font: 9px var(--label);
+  font: 13px var(--label);
   text-transform: uppercase;
   letter-spacing: 0.13em;
   color: #e5e5cc;
@@ -423,7 +516,7 @@
   margin-bottom: 13px;
 }
 .welcome-date small {
-  font: 9px/1.6 var(--label);
+  font: 13px/1.6 var(--label);
   color: #e5e5d4;
 }
 .dashboard-toolbar {
@@ -434,7 +527,7 @@
   margin-bottom: 21px;
 }
 .dashboard-toolbar .workspace-eyebrow {
-  font-size: 8px;
+  font-size: 12px;
   letter-spacing: 0.14em;
   margin-bottom: 7px;
 }
@@ -449,7 +542,7 @@
   gap: 18px;
 }
 .dashboard-range-note {
-  font: 9px/1.5 var(--label);
+  font: 13px/1.5 var(--label);
   color: #758066;
   max-width: 160px;
   text-align: right;
@@ -458,7 +551,7 @@
   width: auto;
   min-width: 148px;
   background: #fcfcf7;
-  font-size: 11px;
+  font-size: 14px;
   border-color: #d9ddce;
   min-height: 42px;
 }
@@ -505,7 +598,7 @@
   margin-left: -5px;
 }
 .serra-metric > div > span:last-child {
-  font: 11px/1.6 var(--label);
+  font: 14px/1.6 var(--label);
   color: #606e50;
 }
 .serra-metric > strong {
@@ -519,7 +612,7 @@
   margin-bottom: 11px;
 }
 .serra-metric > p {
-  font: 10px/1.7 var(--label);
+  font: 14px/1.7 var(--label);
   margin: 0;
   color: #748066;
 }
@@ -546,18 +639,18 @@
   margin-bottom: 22px;
 }
 .dash-section-title h2 {
-  font: 14px/1.5 var(--label);
+  font: 16px/1.5 var(--label);
   font-weight: 500;
   color: #48563a;
   margin: 0 0 7px;
 }
 .dash-section-title p {
-  font: 10px/1.7 var(--label);
+  font: 14px/1.7 var(--label);
   color: #76816a;
   margin: 0;
 }
 .dash-period-pill {
-  font: 9px var(--label);
+  font: 13px var(--label);
   white-space: nowrap;
   color: #74825e;
   padding: 6px 10px;
@@ -586,7 +679,7 @@
   margin: 0 0 12px;
 }
 .dash-empty p {
-  font: 11px/1.8 var(--label);
+  font: 14px/1.8 var(--label);
   color: #7b856f;
   max-width: 340px;
   margin: 0;
@@ -606,7 +699,7 @@
   color: #48583a;
 }
 .chart-summary > span {
-  font: 9px/1.7 var(--label);
+  font: 13px/1.7 var(--label);
   color: #7c886e;
   max-width: 145px;
   text-align: right;
@@ -624,7 +717,7 @@
   flex-direction: column;
   justify-content: space-between;
   padding: 5px 0;
-  font: 8px var(--label);
+  font: 12px var(--label);
   color: #7d896e;
 }
 .management .revenue-plot svg {
@@ -673,7 +766,7 @@
   display: flex;
   justify-content: space-between;
   margin: 13px 0 0 60px;
-  font: 9px/1.5 var(--label);
+  font: 13px/1.5 var(--label);
   color: #7e896f;
 }
 .reservation-breakdown {
@@ -710,7 +803,7 @@
   color: #4a593a;
 }
 .reservation-donut small {
-  font: 9px/1.6 var(--label);
+  font: 13px/1.6 var(--label);
   color: #77866a;
   margin-top: 8px;
 }
@@ -726,7 +819,7 @@
   display: flex;
   gap: 8px;
   align-items: center;
-  font: 10px/1.6 var(--label);
+  font: 14px/1.6 var(--label);
   color: #6c7b5a;
   margin: 13px 0;
 }
@@ -757,7 +850,7 @@
   opacity: 0.25;
 }
 .editorial-card > .workspace-eyebrow {
-  font-size: 8px;
+  font-size: 12px;
   margin: 8px 0 22px;
   color: #7e8b68;
 }
@@ -767,7 +860,7 @@
   position: relative;
 }
 .editorial-card > p:not(.workspace-eyebrow) {
-  font: 11px/1.85 var(--label);
+  font: 14px/1.85 var(--label);
   color: #72815f;
   max-width: 240px;
   position: relative;
@@ -790,7 +883,7 @@
   white-space: nowrap;
 }
 .today-pills span {
-  font: 8px/1.5 var(--label);
+  font: 12px/1.5 var(--label);
   padding: 5px 9px;
   border-radius: 4px;
   background: #edf0e4;
@@ -828,7 +921,7 @@
     sans-serif;
 }
 .arrival-date > small {
-  font: 8px/1.5 var(--label);
+  font: 12px/1.5 var(--label);
   margin-top: 5px;
   text-transform: uppercase;
 }
@@ -838,19 +931,19 @@
 }
 .arrival-list > button > span:nth-child(2) > strong {
   display: block;
-  font: 11px/1.5 var(--label);
+  font: 14px/1.5 var(--label);
   color: #566643;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .arrival-list > button > span:nth-child(2) > small {
   display: block;
-  font: 9px/1.5 var(--label);
+  font: 13px/1.5 var(--label);
   color: #8a947e;
   margin-top: 6px;
 }
 .arrival-list .state-badge {
-  font-size: 8px;
+  font-size: 12px;
   padding: 5px 8px;
 }
 .arrival-list > button > svg {
@@ -869,7 +962,7 @@
 .channel-card li > div:first-child {
   display: flex;
   justify-content: space-between;
-  font: 11px/1.5 var(--label);
+  font: 14px/1.5 var(--label);
   color: #6c7e54;
   margin-bottom: 10px;
 }
@@ -938,13 +1031,13 @@
 }
 .dashboard-quick-grid strong {
   display: block;
-  font: 12px/1.5 var(--label);
+  font: 15px/1.5 var(--label);
   font-weight: 500;
   color: #546542;
 }
 .dashboard-quick-grid small {
   display: block;
-  font: 10px/1.65 var(--label);
+  font: 14px/1.65 var(--label);
   color: #7c896c;
   margin-top: 5px;
 }
@@ -968,7 +1061,7 @@
   margin: 25px 0;
 }
 .payment-brief > div:nth-child(2) > span {
-  font: 10px/1.6 var(--label);
+  font: 14px/1.6 var(--label);
   color: #7f8b70;
 }
 .payment-brief strong {
@@ -995,12 +1088,12 @@
   gap: 12px;
 }
 .library-brief-content strong {
-  font: 13px/1.5 var(--label);
+  font: 16px/1.5 var(--label);
   font-weight: 500;
   color: #65794c;
 }
 .library-brief-content span {
-  font: 10px/1.5 var(--label);
+  font: 14px/1.5 var(--label);
   color: #81906f;
 }
 .activity-card {
@@ -1026,12 +1119,12 @@
 }
 .activity-card li strong {
   display: block;
-  font: 11px/1.5 var(--label);
+  font: 14px/1.5 var(--label);
   color: #667f4a;
 }
 .activity-card li small {
   display: block;
-  font: 9px/1.6 var(--label);
+  font: 13px/1.6 var(--label);
   color: #7f906c;
   margin-top: 5px;
 }
@@ -1047,7 +1140,7 @@
   background: #a4b48b;
 }
 .activity-placeholder {
-  font: 11px/1.9 var(--label);
+  font: 14px/1.9 var(--label);
   color: #7c8f67;
   max-width: 500px;
   margin: 22px 0;
@@ -1063,7 +1156,7 @@
 }
 .dashboard-data-note p {
   margin: 0;
-  font: 10px/1.9 var(--label);
+  font: 14px/1.9 var(--label);
   max-width: 1000px;
 }
 .dashboard-data-note svg {
@@ -1092,7 +1185,7 @@
   height: 90px;
 }
 .media-upload-banner .workspace-eyebrow {
-  font-size: 8px;
+  font-size: 12px;
   color: #8a9a73;
   margin: 0 0 8px;
 }
@@ -1102,7 +1195,7 @@
   color: #5f7547;
 }
 .media-upload-banner p:last-child {
-  font: 11px/1.8 var(--label);
+  font: 14px/1.8 var(--label);
   color: #7b8d65;
   margin: 0;
 }
@@ -1125,7 +1218,7 @@
   margin: 0 0 12px;
 }
 .upload-intro p {
-  font: 11px/1.8 var(--label);
+  font: 14px/1.8 var(--label);
   color: #7e916a;
   max-width: 490px;
   margin: 0;
@@ -1174,16 +1267,16 @@
   margin-bottom: 3px;
 }
 .upload-drop strong {
-  font: 12px var(--label);
+  font: 15px var(--label);
   font-weight: 500;
   color: #65814b;
 }
 .upload-drop > span {
-  font: 10px var(--label);
+  font: 14px var(--label);
   color: #8b9f75;
 }
 .upload-drop small {
-  font: 9px/1.9 var(--label);
+  font: 13px/1.9 var(--label);
   color: #83976e;
   max-width: 380px;
 }
@@ -1198,7 +1291,7 @@
   margin: 0;
 }
 .upload-settings p {
-  font: 10px/1.85 var(--label);
+  font: 14px/1.85 var(--label);
   color: #83976f;
   margin: 0;
 }
@@ -1247,19 +1340,19 @@
   margin-bottom: 9px;
 }
 .upload-item-content > div:first-child > span {
-  font: 10px/1.5 var(--label);
+  font: 14px/1.5 var(--label);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   color: #7d9367;
 }
 .upload-item-content small {
-  font: 9px var(--label);
+  font: 13px var(--label);
   white-space: nowrap;
   color: #97a985;
 }
 .upload-item input {
-  font: 11px/1.5 var(--label);
+  font: 14px/1.5 var(--label);
   width: 100%;
   min-height: 35px;
   border: 1px solid #dce6ca;
@@ -1282,7 +1375,7 @@
   transition: width 0.15s;
 }
 .upload-item-content > p {
-  font: 9px/1.6 var(--label);
+  font: 13px/1.6 var(--label);
   color: #94a97e;
   margin: 0;
 }
@@ -1301,7 +1394,7 @@
   height: 20px;
 }
 .upload-status {
-  font: 10px/1.9 var(--label);
+  font: 14px/1.9 var(--label);
   color: #8ba175;
   margin: 22px 0 10px;
 }
@@ -1327,7 +1420,7 @@
   color: #728d53;
 }
 .upload-history p {
-  font: 11px/1.9 var(--label);
+  font: 14px/1.9 var(--label);
   color: #8da377;
 }
 .sr-only {
@@ -1390,7 +1483,7 @@
     font-size: 26px;
   }
   .serra-metric > p {
-    font-size: 9px;
+    font-size: 13px;
   }
   .reservation-breakdown {
     gap: 30px;
@@ -1514,7 +1607,7 @@
     gap: 8px;
   }
   .serra-metric > div > span:last-child {
-    font-size: 10px;
+    font-size: 14px;
   }
   .serra-metric .serra-art {
     width: 43px;
@@ -1539,10 +1632,10 @@
     font-size: 29px;
   }
   .media-upload-banner p:last-child {
-    font-size: 10px;
+    font-size: 14px;
   }
   .media-upload-banner .workspace-eyebrow {
-    font-size: 7px;
+    font-size: 12px;
   }
 }
 @media (max-width: 580px) {
@@ -1562,11 +1655,11 @@
     margin-top: 3px;
   }
   .workspace-heading > div > p:last-child {
-    font-size: 11px;
+    font-size: 14px;
     line-height: 1.85;
   }
   .workspace-heading .workspace-eyebrow {
-    font-size: 7px;
+    font-size: 12px;
   }
   .management .admin-main {
     padding: 21px 17px 45px;
@@ -1591,7 +1684,7 @@
     object-position: 65% center;
   }
   .welcome-copy > p {
-    font-size: 7px;
+    font-size: 12px;
     letter-spacing: 0.13em;
     margin-bottom: 18px;
   }
@@ -1600,12 +1693,12 @@
     margin-bottom: 17px;
   }
   .welcome-copy > span {
-    font-size: 11px;
+    font-size: 14px;
     line-height: 1.8;
     max-width: 260px;
   }
   .welcome-button {
-    font-size: 9px;
+    font-size: 13px;
     padding: 10px 12px;
     margin-top: 21px;
     gap: 13px;
@@ -1616,7 +1709,7 @@
     margin-bottom: 17px;
   }
   .dashboard-toolbar .workspace-eyebrow {
-    font-size: 7px;
+    font-size: 12px;
     letter-spacing: 0.1em;
   }
   .dashboard-toolbar h2 {
@@ -1625,7 +1718,7 @@
   .management .dashboard-toolbar select {
     min-width: 120px;
     min-height: 39px;
-    font-size: 10px;
+    font-size: 14px;
     padding: 9px;
   }
   .serra-metrics {
@@ -1650,7 +1743,7 @@
     margin-left: -4px;
   }
   .serra-metric > div > span:last-child {
-    font-size: 11px;
+    font-size: 14px;
     line-height: 1.5;
   }
   .serra-metric > strong {
@@ -1658,7 +1751,7 @@
     white-space: nowrap;
   }
   .serra-metric > p {
-    font-size: 9px;
+    font-size: 13px;
     line-height: 1.8;
   }
   .dash-card {
@@ -1670,10 +1763,10 @@
     margin-bottom: 22px;
   }
   .dash-section-title h2 {
-    font-size: 13px;
+    font-size: 16px;
   }
   .dash-section-title p {
-    font-size: 10px;
+    font-size: 14px;
     line-height: 1.8;
   }
   .dashboard-charts,
@@ -1689,12 +1782,12 @@
     font-size: 25px;
   }
   .chart-summary > span {
-    font-size: 8px;
+    font-size: 12px;
     max-width: 120px;
   }
   .chart-scale {
     width: 38px;
-    font-size: 7px;
+    font-size: 12px;
   }
   .revenue-plot {
     gap: 5px;
@@ -1704,7 +1797,7 @@
     height: 146px;
   }
   .plot-dates {
-    font-size: 8px;
+    font-size: 12px;
     margin-left: 42px;
   }
   .reservation-breakdown {
@@ -1717,11 +1810,11 @@
     padding: 16px;
   }
   .reservation-breakdown li {
-    font-size: 10px;
+    font-size: 14px;
     margin: 13px 0;
   }
   .today-pills span {
-    font-size: 7px;
+    font-size: 12px;
   }
   .today-pills {
     gap: 6px;
@@ -1739,10 +1832,10 @@
     gap: 12px;
   }
   .arrival-list > button > span:nth-child(2) > strong {
-    font-size: 12px;
+    font-size: 15px;
   }
   .arrival-list > button > span:nth-child(2) > small {
-    font-size: 10px;
+    font-size: 14px;
   }
   .dashboard-quick-grid {
     gap: 11px;
@@ -1757,10 +1850,10 @@
     margin: 0 0 16px -4px;
   }
   .dashboard-quick-grid strong {
-    font-size: 11px;
+    font-size: 14px;
   }
   .dashboard-quick-grid small {
-    font-size: 9px;
+    font-size: 13px;
     line-height: 1.8;
     margin-top: 7px;
   }
@@ -1779,22 +1872,22 @@
     height: 80px;
   }
   .library-brief-content strong {
-    font-size: 12px;
+    font-size: 15px;
   }
   .library-brief-content span {
-    font-size: 9px;
+    font-size: 13px;
   }
   .payment-brief > div:nth-child(2) {
     gap: 12px;
   }
   .payment-brief > div:nth-child(2) > span {
-    font-size: 9px;
+    font-size: 13px;
   }
   .payment-brief strong {
     font-size: 23px;
   }
   .activity-card li small {
-    font-size: 9px;
+    font-size: 13px;
     overflow-wrap: anywhere;
   }
   .dashboard-data-note {
@@ -1803,7 +1896,7 @@
     padding-top: 22px;
   }
   .dashboard-data-note p {
-    font-size: 9px;
+    font-size: 13px;
     line-height: 1.9;
   }
   .media-upload-banner {
@@ -1812,16 +1905,16 @@
   }
   .media-upload-banner > .button {
     margin-top: 18px;
-    font-size: 10px;
+    font-size: 14px;
     min-height: 42px;
   }
   .media-upload-banner p:last-child {
-    font-size: 11px;
+    font-size: 14px;
     line-height: 1.8;
     max-width: 300px;
   }
   .media-upload-banner .workspace-eyebrow {
-    font-size: 8px;
+    font-size: 12px;
   }
   .media-upload-banner h2 {
     font-size: 31px;
@@ -1838,7 +1931,7 @@
     font-size: 27px;
   }
   .upload-intro p {
-    font-size: 10px;
+    font-size: 14px;
     line-height: 1.9;
   }
   .upload-drop {
@@ -1846,10 +1939,10 @@
     padding: 23px 18px;
   }
   .upload-drop strong {
-    font-size: 12px;
+    font-size: 15px;
   }
   .upload-drop small {
-    font-size: 9px;
+    font-size: 13px;
     line-height: 2;
   }
   .upload-settings {
@@ -1857,7 +1950,7 @@
     gap: 13px;
   }
   .upload-settings p {
-    font-size: 10px;
+    font-size: 14px;
     line-height: 1.9;
   }
   .upload-item {
@@ -1880,17 +1973,17 @@
     margin-bottom: 8px;
   }
   .upload-item-content > div:first-child > span {
-    font-size: 10px;
+    font-size: 14px;
     display: block;
     max-width: 180px;
   }
   .upload-item-content small {
-    font-size: 8px;
+    font-size: 12px;
     display: block;
     margin-top: 4px;
   }
   .upload-item-content > p {
-    font-size: 9px;
+    font-size: 13px;
     line-height: 1.9;
   }
   .upload-item > .small-icon,
@@ -1898,7 +1991,7 @@
     margin-left: auto;
   }
   .upload-status {
-    font-size: 10px;
+    font-size: 14px;
     line-height: 1.9;
   }
   .upload-footer {
@@ -1906,7 +1999,7 @@
   }
   .upload-footer .button,
   .upload-footer .secondary-button {
-    font-size: 9px;
+    font-size: 13px;
     padding: 11px 13px;
   }
   .dashboard-quick-section > .dash-section-title {

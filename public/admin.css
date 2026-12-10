@@ -61,7 +61,7 @@
   z-index: 2;
   bottom: 40px;
   left: 10%;
-  font: 12px var(--label);
+  font: 15px var(--label);
   letter-spacing: 0.15em;
   text-transform: uppercase;
 }
@@ -72,7 +72,7 @@
   min-width: 0;
 }
 .login-back {
-  font: 13px var(--label);
+  font: 16px var(--label);
   align-self: flex-end;
 }
 .login-form-wrap {
@@ -115,7 +115,7 @@
   position: absolute;
   right: 12px;
   top: 15px;
-  font: 12px var(--label);
+  font: 15px var(--label);
   color: var(--olive);
   border: 0;
   background: none;
@@ -128,7 +128,7 @@
   margin: 12px 0;
 }
 .login-help {
-  font-size: 14px !important;
+  font-size: 16px !important;
   border-top: 1px solid var(--line);
   padding-top: 22px;
 }
@@ -136,12 +136,12 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  font: 11px var(--label);
+  font: 14px var(--label);
   color: #777;
   margin-top: 45px;
 }
 .setup-state {
-  font-size: 14px !important;
+  font-size: 16px !important;
   border-left: 3px solid #ac9658;
   padding: 12px;
   background: #ececdf;
@@ -150,7 +150,7 @@
   border: 1px solid #ffffff44;
   background: none;
   color: #fff;
-  font: 14px var(--label);
+  font: 16px var(--label);
   padding: 10px 15px;
   border-radius: 4px;
   cursor: pointer;
@@ -158,7 +158,7 @@
   width: 100%;
 }
 .live-indicator {
-  font: 11px var(--label);
+  font: 14px var(--label);
   color: var(--olive);
   margin-right: 20px;
 }
@@ -233,11 +233,11 @@
   border-bottom: 1px solid var(--line);
 }
 .setup-steps span {
-  font: 11px var(--label);
+  font: 14px var(--label);
   color: var(--muted);
 }
 .integration-state {
-  font: 11px var(--label);
+  font: 14px var(--label);
   background: #eeeadd;
   padding: 7px 12px;
   border-radius: 20px;

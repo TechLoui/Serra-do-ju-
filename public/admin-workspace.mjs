@@ -625,11 +625,30 @@ export function createWorkspace({
         "Tudo se encontra aqui.",
         "Veja o estado das conexões e o que falta para colocar cada serviço em operação.",
       ) +
-      `<div class="integration-workspace-grid">${items.map((i) => `<section class="workspace-panel integration-workspace-card"><div class="integration-card-top"><span class="integration-symbol">${icon(i.id === "firebase" ? "settings" : i.id === "cielo" ? "payments" : i.id === "artax" ? "bookings" : "marketing")}</span><span class="integration-state ${esc(i.state)}">${i.state === "configured" ? "Configurado" : "Aguardando conexão"}</span></div><h2>${esc(i.name)}</h2><p>${esc(i.detail)}</p></section>`).join("")}</div><div class="section-callout">${icon("integrations")}<p>Chaves e segredos são definidos no ambiente protegido do servidor. O painel apresenta o estado da configuração, sem exibir credenciais.</p></div>`
+      `<div class="integration-workspace-grid">${items.map((i) => `<section class="workspace-panel integration-workspace-card"><div class="integration-card-top"><span class="integration-symbol">${icon(i.id === "firebase" ? "settings" : i.id === "cielo" ? "payments" : i.id === "artax" ? "bookings" : "marketing")}</span><span class="integration-state ${esc(i.state)}">${esc(i.stateLabel || (i.state === "configured" ? "Configurado" : "Aguardando conexão"))}</span></div><h2>${esc(i.name)}</h2><p>${esc(i.detail)}</p>${i.id === "cielo" ? cieloChecks(i) : ""}</section>`).join("")}</div><div class="section-callout">${icon("integrations")}<p>Chaves e segredos são definidos no ambiente protegido do servidor. O painel apresenta o estado da configuração, sem exibir credenciais.</p></div>`
     );
+  }
+  function cieloChecks(item) {
+    const labels = {
+      query: "Consulta de transação",
+      sop: "Tokenização do cartão",
+      "3ds": "Autenticação 3DS",
+    };
+    const descriptions = {
+      CIELO_3DS_REGISTRATION_MISSING:
+        "Faltam dados cadastrais do estabelecimento para o teste.",
+      CIELO_CREDENTIALS_MISSING: "Credenciais ainda não configuradas.",
+      CIELO_NETWORK_ERROR:
+        "Não foi possível conectar. Tente novamente em instantes.",
+      CIELO_INVALID_RESPONSE: "O fornecedor retornou uma resposta inesperada.",
+    };
+    const checks = item.verification?.checks || [];
+    return `<div class="integration-checks"><div><strong>Notificações</strong><span>${item.webhookReady ? "Recebimento disponível" : "Aguardando conexão"}</span></div>${checks.map((c) => `<div><strong>${esc(labels[c.id] || c.id)}</strong><span class="${c.state === "verified" ? "check-verified" : ""}">${esc(c.state === "verified" ? "Autenticação validada" : c.state === "reachable" ? "API acessível; falta validar com uma transação" : c.upstreamCode === "invalid_client" ? "Credenciais recusadas pela Cielo. Confira o par Client ID/Secret do SOP." : descriptions[c.code] || `Verificação pendente${c.httpStatus ? ` (HTTP ${c.httpStatus})` : ""}.`)}</span></div>`).join("")}${item.verification ? `<small>Última checagem: ${date(item.verification.checkedAt, true)} · nenhuma cobrança gerada</small>` : ""}${session.user.role === "admin" ? `<button class="secondary-button" data-check-cielo>${icon("integrations")} Testar conexão sem cobrar</button>` : ""}</div>`;
   }
   function snapshot(section, value) {
     if (!value) return "<p>Sem versão anterior.</p>";
+    if (section === "billing")
+      return `<h3>Até ${value.maxInstallments}x ${value.interestEnabled ? "com condições de juros" : "sem juros"}</h3><p>${value.interestEnabled ? `Juros a partir de ${value.interestFrom}x · ${new Intl.NumberFormat("pt-BR").format(value.monthlyInterestBps / 100)}% ao mês.` : "Sem acréscimo de juros no cartão."}</p>`;
     if (section === "content")
       return `<h3>${esc(value.title)}</h3><p>${esc(value.description)}</p><small>${value.heroVideoEnabled === false ? "Imagem estática" : "Vídeo na abertura"}</small>`;
     if (section === "rooms")
@@ -795,6 +814,23 @@ export function createWorkspace({
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.tab) return navigate(b.dataset.tab);
+    if (b.hasAttribute("data-check-cielo")) {
+      b.disabled = true;
+      b.textContent = "Verificando conexão…";
+      try {
+        await api("admin/integrations/cielo-check", {
+          method: "POST",
+          body: "{}",
+        });
+        await render();
+        notice("Checagem concluída. Nenhuma cobrança foi gerada.");
+      } catch (e) {
+        notice(e.message);
+        b.disabled = false;
+        b.textContent = "Testar conexão sem cobrar";
+      }
+      return;
+    }
     if (b.hasAttribute("data-open-upload")) return openUpload();
     if (b.hasAttribute("data-refresh")) {
       if (await mayLeave()) render();

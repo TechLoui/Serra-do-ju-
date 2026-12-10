@@ -1,6 +1,8 @@
 import { initializeApp, cert, getApps } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { createPaymentStore } from "./payment-store.mjs";
+import { createNotificationStore } from "./cielo-notifications.mjs";
 import {
   defaultContent,
   mergeSection,
@@ -103,6 +105,16 @@ export function firebaseServices(env = process.env) {
     };
   };
   return {
+    paymentStore: createPaymentStore(db),
+    notifications: createNotificationStore(db),
+    async integrationCheck(id) {
+      if (id !== "cielo") throw new Error("INVALID_INTEGRATION");
+      return (await db.doc("integrationChecks/" + id).get()).data() || null;
+    },
+    async saveIntegrationCheck(id, report) {
+      if (id !== "cielo") throw new Error("INVALID_INTEGRATION");
+      await db.doc("integrationChecks/" + id).set(report);
+    },
     async login(idToken) {
       const claims = await auth.verifyIdToken(idToken, true);
       if (Date.now() / 1000 - claims.auth_time > 300 || !roleFor(claims))

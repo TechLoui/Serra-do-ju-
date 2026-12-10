@@ -1,6 +1,8 @@
 # Configuração Cielo
 
-Estado em 9 de dezembro de 2026: API E-commerce, 3DS e Silent Order Post habilitados no estabelecimento. Merchant ID/Key e os dois pares Client ID/Secret foram cadastrados nas variáveis privadas do Railway a partir das imagens fornecidas pelo responsável. A presença das variáveis não comprova a validade das credenciais nem habilita cobranças. Validar a autenticação de cada produto e conferir a transcrição das imagens se houver rejeição. Implementação/homologação do checkout e receptor de notificações ainda pendentes.
+Estado em 9 de dezembro de 2026: credenciais cadastradas no Railway. Teste externo de produção: consulta de UUID inexistente respondeu 404 (API acessível; não comprova homologação), OAuth do SOP recusou o par com `invalid_client` (HTTP 400). Conferir Client ID/Secret do SOP nas variáveis privadas, copiando diretamente da origem. Não regenerar as chaves de API E-commerce ou de 3DS para resolver uma falha exclusiva do SOP.
+
+SOP completo até emissão de sessão validado no sandbox oficial, sem dados de cartão ou cobranças. 3DS ainda requer `CIELO_ESTABLISHMENT_CODE`, `CIELO_MERCHANT_NAME` (até 25 caracteres) e `CIELO_MCC` oficial de quatro dígitos. Não presumir o MCC. A integração browser atual MPI v2.1 mantém o endpoint `/v2/auth/token`; a emissão de token de produção permanece pendente desses dados. Veja [MPI v2.1](https://docs.cielo.com.br/ecommerce-cielo/docs/integracao-do-script-de-autenticacao-mpi-v21).
 
 ## Obter credenciais
 
@@ -25,22 +27,26 @@ Salvar em Railway → serviço Serra-do-ju- → Variables, nunca em código, Git
 
 ## Notificações
 
-Endereço reservado para a futura implementação:
+Endereço do receptor:
 
 `https://serra-do-ju-production.up.railway.app/api/webhooks/cielo`
 
-**A rota ainda não foi implementada. Não considerar a configuração concluída até o receptor estar publicado, persistindo as notificações e passando no teste da Cielo.** Não basta retornar 200 sem armazenar/processar o evento.
+Receptor implementado: POST JSON limitado a 4 KiB, campos conhecidos, gravação transacional em Firestore antes do 200. GET/HEAD apresentam disponibilidade, sem confirmar entrega. A validação interna não substitui o teste disparado pelo painel Cielo ao salvar a URL; esse teste ainda deve ser concluído com autenticação no app pelo responsável.
 
 No painel Cielo: **Gestão API E-commerce → Configurações → URL de notificações**. A URL deve ser HTTPS, pública, estática, porta 443 e até 255 caracteres. A Cielo testa o endereço ao salvar e exige autenticação no app.
 
-O usuário optou por manter os headers opcionais vazios. A futura implementação deve tratar a notificação como um aviso não confiável: validar o formato, procurar o pagamento local e consultar seu estado diretamente na API Cielo com credenciais do servidor. Nunca confirmar uma reserva somente pelo payload recebido. Persistência durável, limites de entrada, retentativas, conciliação de referência/valor e idempotência continuam necessários.
+O usuário optou por manter headers opcionais vazios. O receptor trata o POST como aviso não confiável. A fila agrupa por PaymentId com contador de geração; entrega repetida não impede uma mudança posterior com o mesmo ChangeType. O worker usa lease e retentativas com espera progressiva (até oito tentativas). Procura vínculo local antes de consultar a Cielo, verifica identidade, referência, moeda e total. Captura parcial ou divergência exige revisão. Não confirma nem cancela hospedagem sem Artax. Registros não vinculados aguardam a gravação local e depois seguem para revisão; não geram consultas arbitrárias ao fornecedor. Não se grava o corpo bruto ou campos de cartão.
 
-Caso se adote header secreto posteriormente, pode-se usar `X-Cielo-Webhook-Secret` com um segredo exclusivo em `CIELO_WEBHOOK_SECRET` no Railway. Não reutilizar Merchant Key ou Client Secret. Essa validação também não está implementada.
+Opcionalmente, definir o mesmo segredo em `CIELO_WEBHOOK_SECRET` e no header `X-Cielo-Webhook-Secret` da Cielo. A validação constante está implementada; não ativar a variável antes de configurar o remetente. Não reutilizar Merchant Key ou Client Secret. Há limite de 120 POSTs/minuto por instância; revisar com volume real e infraestrutura compartilhada.
 
-Para reservas, são relevantes mudanças de status da transação (ChangeType 1), cancelamento negado (5) e cancelamento/estorno parcial (25). Pix aparece no painel como transações Pix atualizadas. Os nomes disponíveis variam conforme os serviços do estabelecimento. Antifraude (3) e alerta de fraude (8) dependem do produto contratado; recorrência não faz parte do fluxo atual. O usuário mostrou todos os eventos selecionados: o receptor deverá ignorar tipos não aplicáveis sem produzir efeitos de reserva ou pagamento.
+Worker trata mudanças de status (1), cancelamento negado (5) e cancelamento/estorno parcial (25). Outros tipos são registrados e ignorados sem efeitos financeiros; não apagam uma mudança relevante ainda pendente na mesma fila. Pix usa as notificações de mudança de status conforme o produto contratado. Antifraude/recorrência não estão integrados.
 
 ## Validação antes da abertura
 
-Implementar tokenização SOP, autenticação 3DS, criação/captura/consulta, tratamento de falhas e conciliação. PAN/CVV não devem passar por este backend. Conectar armazenamento durável, webhook e integração Artax; homologar notificações repetidas, fora de ordem, timeout e falha PMS após pagamento. Manter checkout demonstrativo até concluir esse fluxo.
+Cliente de consulta estrita e emissão de sessões SOP/MPI implementados no servidor, sem rota pública de tokenização. Faltam corrigir autenticação SOP de produção, completar cadastro 3DS, integrar os scripts protegidos ao checkout e homologar criação/captura/Pix/estorno. PAN/CVV não devem passar por este backend. Armazenamento e fila estão preparados; persistência de cobranças não ativa endpoints transacionais. Manter checkout demonstrativo até finalizar Artax e homologação financeira.
+
+`Painel → Integrações` mostra o último diagnóstico e permite ao administrador testar autenticação sem criar cobrança. Resultado sanitizado em `integrationChecks/cielo`; nenhum token ou chave na resposta. Consulta 404 é apresentada como acessível, nunca como operação homologada.
+
+Ferramentas: `node scripts/verify-cielo.mjs --public-sandbox` usa somente credenciais públicas de sandbox documentadas pela Cielo. `node scripts/verify-cielo.mjs --persist` usa variáveis privadas e salva o relatório sanitizado. Executar com `railway run` para não copiar segredos para arquivos. [Integração SOP e dados públicos de sandbox](https://docs.cielo.com.br/ecommerce-cielo/docs/integrando-com-o-sop).
 
 Fontes oficiais: [credenciais](https://docs.cielo.com.br/ecommerce-cielo/docs/revogar-e-criar-credenciais-no-site-cielo), [microsserviços/SOP](https://docs.cielo.com.br/ecommerce-cielo/docs/como-habilitar-microsservi%C3%A7os), [URL de notificações](https://docs.cielo.com.br/ecommerce-cielo/docs/url-de-notificacoes), [eventos e contrato do POST](https://docs.cielo.com.br/ecommerce-cielo/docs/webhook).

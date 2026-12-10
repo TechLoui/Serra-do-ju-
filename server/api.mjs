@@ -1,5 +1,10 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { defaultContent } from "./firebase.mjs";
+import { createCieloClient, probeCielo } from "./cielo-client.mjs";
+import {
+  validateCieloNotification,
+  verifyCieloHeader,
+} from "./cielo-notifications.mjs";
 import {
   sections,
   validateSection,
@@ -78,6 +83,9 @@ export function createApi({
 } = {}) {
   const csrfKey = randomBytes(32),
     attempts = new Map();
+  let notificationWindow = 0,
+    notificationCount = 0,
+    lastCieloCheck = 0;
   const csrf = (cookie) =>
     createHmac("sha256", csrfKey).update(cookie).digest("hex");
   const secure = env.NODE_ENV === "production";
@@ -103,6 +111,34 @@ export function createApi({
   }
   return async (req, res, pathname, json) => {
     try {
+      if (pathname === "/api/webhooks/cielo") {
+        if (!["POST", "GET", "HEAD"].includes(req.method))
+          throw fail(405, "METHOD_NOT_ALLOWED");
+        if (!services?.notifications)
+          throw fail(503, "WEBHOOK_STORAGE_NOT_READY");
+        if (req.method !== "POST")
+          return json(req, res, 200, { ready: true, paymentsEnabled: false });
+        verifyCieloHeader(
+          req.headers["x-cielo-webhook-secret"],
+          env.CIELO_WEBHOOK_SECRET,
+        );
+        if (
+          (req.headers["content-type"] || "")
+            .split(";")[0]
+            .trim()
+            .toLowerCase() !== "application/json"
+        )
+          throw fail(415, "JSON_CONTENT_TYPE_REQUIRED");
+        if (Date.now() - notificationWindow > 60000) {
+          notificationWindow = Date.now();
+          notificationCount = 0;
+        }
+        if (++notificationCount > 120)
+          throw fail(429, "TOO_MANY_NOTIFICATIONS");
+        const event = validateCieloNotification(await body(req, 4096));
+        await services.notifications.receive(event);
+        return json(req, res, 200, { received: true });
+      }
       if (pathname === "/api/config" && req.method === "GET")
         return json(req, res, 200, {
           firebase: firebaseWebConfig,
@@ -207,6 +243,22 @@ export function createApi({
         }
         const parts = pathname.split("/").slice(4),
           key = parts[0];
+        if (
+          section === "integrations" &&
+          key === "cielo-check" &&
+          parts.length === 1 &&
+          req.method === "POST"
+        ) {
+          if (user.role !== "admin") throw fail(403, "FORBIDDEN");
+          if (Date.now() - lastCieloCheck < 60000)
+            throw fail(429, "TOO_MANY_ATTEMPTS");
+          lastCieloCheck = Date.now();
+          const report = await probeCielo({
+            client: createCieloClient({ env }),
+          });
+          await services.saveIntegrationCheck("cielo", report);
+          return json(req, res, 200, report);
+        }
         const allowed = permissions[user.role];
         const assets = services.mediaAssets ? await services.mediaAssets() : [];
         if (
@@ -390,7 +442,12 @@ export function createApi({
                     ? "configured"
                     : "pending",
                 detail:
-                  "Cobranças bloqueadas até homologação do checkout, Pix e tokenização.",
+                  "Credenciais cadastradas não habilitam cobrança. Notificações recebidas no servidor; checkout, Pix e autenticação do cartão aguardam homologação.",
+                stateLabel: "Em validação",
+                verification: services.integrationCheck
+                  ? await services.integrationCheck("cielo")
+                  : null,
+                webhookReady: !!services.notifications,
               },
               {
                 id: "meta",
