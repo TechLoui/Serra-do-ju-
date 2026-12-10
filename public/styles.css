@@ -3105,11 +3105,6 @@ body:has(dialog[open]) .booking-float {
   font-size: 43px;
   margin-bottom: 18px;
 }
-.stay-step-intro {
-  font-size: 19px;
-  line-height: 1.4;
-  margin-bottom: 24px;
-}
 .stay-date-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -3330,10 +3325,6 @@ body:has(dialog[open]) .booking-float {
     font-size: 11px;
     letter-spacing: 0.1em;
     margin-bottom: 15px;
-  }
-  .stay-step-intro {
-    font-size: 19px;
-    margin-bottom: 24px;
   }
   .stay-date-grid {
     gap: 14px;
