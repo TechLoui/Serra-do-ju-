@@ -29,7 +29,7 @@ Cadastro público não concede perfil. Perfis e autorização UID são administr
 
 Limitador de login agrega por IP da conexão. Proxy Railway pode agregar vários usuários; antes de volume, adotar limitador compartilhado e identificação confiável do cliente. Erros não incluem payloads/segredos.
 
-`site/content`, `site/gallery`, `site/rooms`, `site/settings` e `site/faq` guardam as áreas editáveis com revisão/autoria/data. A publicação é transacional junto com `audit`, que guarda antes/depois. A API valida os campos e IDs de mídia; o histórico é filtrado pelas permissões do usuário. Restaurar um snapshot do servidor cria uma nova revisão, preservando o histórico. Revisão desatualizada retorna 409 e mantém o rascunho na interface.
+`site/content`, `site/gallery`, `site/rooms`, `site/settings`, `site/faq` e `site/billing` guardam as áreas editáveis com revisão/autoria/data. Parcelamento (`billing`) é administrado exclusivamente pelo perfil admin. A publicação é transacional junto com `audit`, que guarda antes/depois. A API valida os campos e IDs de mídia; o histórico é filtrado pelas permissões do usuário. Restaurar um snapshot do servidor cria uma nova revisão, preservando o histórico. Revisão desatualizada retorna 409 e mantém o rascunho na interface.
 
 `bookings` e `payments` consultam até 100 registros recentes, sem criação na interface atual. Detalhes e CSV usam projeção de campos conhecidos, sem dados de cartão ou segredos. SDK Admin ignora regras por design; autorização fica na API. Não ativar modo de teste no Firestore. Os testes automatizados usam repositório em memória; consultas e publicação inicial também foram validadas no Firestore remoto.
 

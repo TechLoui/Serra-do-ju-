@@ -4,6 +4,7 @@ import {
   sections,
   validateSection,
   sectionDefault,
+  mergeSection,
   mediaCatalog,
   categories,
   publicGallery,
@@ -28,6 +29,7 @@ const permissions = {
     "gallery",
     "rooms",
     "settings",
+    "billing",
     "faq",
     "audit",
   ],
@@ -116,6 +118,19 @@ export function createApi({
           revision: c.revision,
         });
       }
+      if (pathname === "/api/installment-policy" && req.method === "GET")
+        return json(
+          req,
+          res,
+          200,
+          validateSection(
+            "billing",
+            mergeSection(
+              "billing",
+              services ? await services.readSection("billing") : null,
+            ),
+          ),
+        );
       if (pathname === "/api/site-data" && req.method === "GET")
         return json(req, res, 200, await publicSiteData(services));
       if (pathname === "/api/gallery" && req.method === "GET")

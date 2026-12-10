@@ -18,7 +18,7 @@ API E-commerce, 3DS e Silent Order Post têm credenciais cadastradas no Railway 
 
 Faltam criação de pagamento, inbox durável de webhook, autenticação de notificação conforme contrato, consulta autoritativa de status, worker com lease/retentativas, conciliação valor/referência/PMS, expiração de inventário e compensação. Webhook responde sucesso após persistência. Não deduplicar permanentemente só por PaymentId+ChangeType; notificações posteriores podem representar novo status.
 
-Storage deve implementar createQuote/getQuote/acquire atômico vinculado à cotação/update/withLease. Sem adapter operacional ainda. acquire recebe depósito/moeda e devolve registro anterior na repetição. Resultado incerto exige conciliação, sem nova cobrança automática. Confirmação PMS precisa ser idempotente. Falha definitiva exige liberação de inventário e compensação/reembolso homologados.
+Storage deve implementar createQuote/getQuote/acquire atômico vinculado à cotação/update/withLease. Sem adapter operacional ainda. acquire recebe depósito/moeda, total financiado, juros, parcelas, meio de pagamento e política congelada, e devolve registro anterior na repetição. A fábrica de checkout exige leitura da política publicada no servidor para emitir cotações. Veja [parcelamento e juros](installments.md). Resultado incerto exige conciliação, sem nova cobrança automática. Confirmação PMS precisa ser idempotente. Falha definitiva exige liberação de inventário e compensação/reembolso homologados.
 
 Referência: [Cielo webhook](https://docs.cielo.com.br/ecommerce-cielo/docs/webhook), além do guia fornecido. Validar produto/versão contratados.
 

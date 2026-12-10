@@ -35,6 +35,8 @@ O painel recebe fotos e vídeos com fila, progresso, validação e preparação 
 
 Tarifas, inventário e usuários dependem das integrações e administração Firebase. Checkout de domínio tem testes por portas; adapters operacionais e webhooks não implementados. [Configuração Cielo](docs/cielo-setup.md).
 
+Administradores gerenciam máximo de parcelas, ativação de juros, início por quantidade de parcelas e taxa mensal, com simulador, publicação e histórico. Checkout demonstrativo mostra parcelas, juros e total; domínio calcula no servidor com política congelada por cotação. Padrão mantido em 3x sem juros. [Parcelamento e integração](docs/installments.md).
+
 Reserva coleta adultos, crianças e idade de cada criança na chegada; busca rápida e modal compartilham o rascunho, preservado nos resumos e ao voltar. Nome/sobrenome, e-mail, telefone e documento são preparados para o cadastro. Contrato Artax v1.1 revisado e helpers testados; credencial, configurações da propriedade e integração operacional continuam pendentes. [Campos e contrato Artax](docs/artax-setup.md).
 
 Para revisar o painel sem credenciais, execute `node scripts/preview-admin.mjs` e abra `http://127.0.0.1:3005/admin`. A prévia é exclusiva do computador local, usa dados fictícios em memória e identifica isso na tela. As publicações afetam somente o site nessa mesma porta. O Docker não inclui esse script nem seus dados; o acesso online exige Firebase e usuário autorizado.

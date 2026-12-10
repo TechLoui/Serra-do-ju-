@@ -1,3 +1,9 @@
+import {
+  validateInstallmentPolicy,
+  installmentOptions,
+  installmentPlan,
+  installmentLabel,
+} from "./installments.mjs";
 import { openPhotoPreview } from "./photo-preview.mjs";
 import {
   rooms,
@@ -114,6 +120,8 @@ function openBooking(roomId = null, fromSearch = false) {
     step: fromSearch && !validateStay(stay) ? 1 : 0,
     room: roomId,
     payment: "pix",
+    installments: 1,
+    billingPolicy: null,
     guest: {
       first_name: "Pessoa",
       last_name: "de teste",
@@ -127,6 +135,7 @@ function openBooking(roomId = null, fromSearch = false) {
   };
   renderBooking();
   bookingDialog.showModal();
+  fetchBillingPolicy(booking);
   bookingDialog.scrollTop = 0;
   focusBookingHeading();
 }
@@ -163,7 +172,11 @@ function closeBooking() {
 function summaryHTML() {
   const room = rooms.find((r) => r.id === booking.room);
   const quote = quoteDemo(room.id, stay);
-  return `<aside class="order-summary"><img src="assets/${room.image}.webp" alt="${esc(room.name)}"><h3>${room.name}</h3><div class="order-line"><span>Chegada</span><span>${dateLabel(stay.arrival)}</span></div><div class="order-line"><span>Partida</span><span>${dateLabel(stay.departure)}</span></div><div class="order-line"><span>${quote.nights} noites · ${esc(partyLabel(stay, true))}</span></div><div class="order-line"><span>Diária ilustrativa</span><span>${money(quote.nightlyCents)}</span></div><div class="order-line order-total"><span>Total</span><span>${money(quote.totalCents)}</span></div><p class="payment-help">Cotação demonstrativa, sem validade comercial.</p></aside>`;
+  const financed =
+    booking.step >= 3 && booking.payment === "credit"
+      ? currentCreditPlan()
+      : null;
+  return `<aside class="order-summary"><img src="assets/${room.image}.webp" alt="${esc(room.name)}"><h3>${room.name}</h3><div class="order-line"><span>Chegada</span><span>${dateLabel(stay.arrival)}</span></div><div class="order-line"><span>Partida</span><span>${dateLabel(stay.departure)}</span></div><div class="order-line"><span>${quote.nights} noites · ${esc(partyLabel(stay, true))}</span></div><div class="order-line"><span>Diária ilustrativa</span><span>${money(quote.nightlyCents)}</span></div>${financed?.interestCents ? `<div class="order-line"><span>Juros do parcelamento</span><span>${money(financed.interestCents)}</span></div>` : ""}<div class="order-line order-total"><span>Total</span><span>${money(financed?.totalCents ?? quote.totalCents)}</span></div><p class="payment-help">Cotação demonstrativa, sem validade comercial.</p></aside>`;
 }
 function renderBooking() {
   const steps = [
@@ -191,11 +204,11 @@ function renderBooking() {
   } else if (booking.step === 2) {
     html += `<h2>Como podemos chamar você?</h2><p>Experimente com os dados de teste já preenchidos.</p><div class="checkout-layout"><form id="guest-form"><div class="checkout-fields">${guestFieldsHTML()}<label class="field full">Gostaria de deixar um recado? <span class="admin-muted">Opcional · apenas para testar o formulário</span><textarea name="note" maxlength="500" placeholder="Uma data especial, por exemplo…">${esc(booking.guest.note || "")}</textarea></label></div><label class="check-field"><input name="policies" type="checkbox" required ${booking.accepted ? "checked" : ""}><span>Entendi que esta é uma simulação e li as <button type="button" data-show-policies>condições desta prévia</button>.</span></label><div class="checkout-actions"><button class="text-link" type="button" data-book-back>Voltar</button><button class="button" type="submit">Revisar pagamento</button></div></form>${summaryHTML()}</div>`;
   } else if (booking.step === 3) {
-    html += `<h2>Tudo no seu tempo.<br><em>Inclusive o pagamento.</em></h2><div class="checkout-layout"><div><p>Pagamento dentro da experiência Serra do Juá.</p><div class="payment-tabs" role="tablist" aria-label="Meio de pagamento"><button role="tab" id="pay-pix" aria-controls="payment-panel" aria-selected="${booking.payment === "pix"}" data-payment="pix">${icon("grid")}Pix</button><button role="tab" id="pay-credit" aria-controls="payment-panel" aria-selected="${booking.payment === "credit"}" data-payment="credit">${icon("card")}Cartão</button></div><div class="payment-panel" id="payment-panel" role="tabpanel" aria-labelledby="pay-${booking.payment}">${booking.payment === "pix" ? `<h3>Seu Pix, aqui mesmo.</h3><p>Na versão conectada, o QR Code e o código copia e cola aparecerão aqui. Você acompanha a confirmação sem sair do site.</p><div class="admin-notice">Esta prévia não gera um Pix pagável. Nenhuma transferência deve ser feita.</div>` : `<h3>Crédito com tranquilidade.</h3><div class="sample-card">SERRA DO JUÁ<strong>•••• &nbsp; •••• &nbsp; •••• &nbsp; 0000</strong>CARTÃO ILUSTRATIVO</div><label class="field">Simular parcelamento<select id="installments">${[1, 2, 3].map((n) => `<option value="${n}">${n}x de ${money(Math.ceil(quoteDemo(booking.room, stay).totalCents / n))}${n === 1 ? " à vista" : " · exemplo"}</option>`).join("")}</select></label><p class="payment-help">O formulário protegido de cartão será habilitado após a homologação Cielo. Esta prévia não solicita número, validade ou código de segurança.</p>`}</div><p class="payment-help">${icon("lock")} Nenhuma informação de pagamento é coletada nesta demonstração.</p><div class="checkout-actions"><button class="text-link" data-book-back>Voltar</button><button class="button" id="simulate-booking">Concluir simulação</button></div></div>${summaryHTML()}</div>`;
+    html += `<h2>Tudo no seu tempo.<br><em>Inclusive o pagamento.</em></h2><div class="checkout-layout"><div><p>Pagamento dentro da experiência Serra do Juá.</p><div class="payment-tabs" role="tablist" aria-label="Meio de pagamento"><button role="tab" id="pay-pix" aria-controls="payment-panel" aria-selected="${booking.payment === "pix"}" data-payment="pix">${icon("grid")}Pix</button><button role="tab" id="pay-credit" aria-controls="payment-panel" aria-selected="${booking.payment === "credit"}" data-payment="credit">${icon("card")}Cartão</button></div><div class="payment-panel" id="payment-panel" role="tabpanel" aria-labelledby="pay-${booking.payment}">${booking.payment === "pix" ? `<h3>Seu Pix, aqui mesmo.</h3><p>Na versão conectada, o QR Code e o código copia e cola aparecerão aqui. Você acompanha a confirmação sem sair do site.</p><div class="admin-notice">Esta prévia não gera um Pix pagável. Nenhuma transferência deve ser feita.</div>` : `<h3>Crédito com tranquilidade.</h3><div class="sample-card">SERRA DO JUÁ<strong>•••• &nbsp; •••• &nbsp; •••• &nbsp; 0000</strong>CARTÃO ILUSTRATIVO</div>${creditInstallmentsHTML()}<p class="payment-help">O formulário protegido de cartão será habilitado após a homologação Cielo. Esta prévia não solicita número, validade ou código de segurança.</p>`}</div><p class="payment-help">${icon("lock")} Nenhuma informação de pagamento é coletada nesta demonstração.</p><div class="checkout-actions"><button class="text-link" data-book-back>Voltar</button><button class="button" id="simulate-booking">Concluir simulação</button></div></div>${summaryHTML()}</div>`;
   } else {
     const room = rooms.find((r) => r.id === booking.room),
       q = quoteDemo(room.id, stay);
-    html += `<div class="success-screen"><div class="success-icon">${icon("check")}</div><p class="eyebrow">Um primeiro gostinho da Serra</p><h2>Simulação concluída.<br><em>O descanso já dá vontade.</em></h2><p>Você percorreu o fluxo de reserva e pagamento no próprio site. Nenhuma cobrança foi realizada e nenhuma acomodação foi reservada.</p><div class="success-details"><div>Acomodação<strong>${room.name}</strong></div><div>Estadia<strong>${dateLabel(stay.arrival)} a ${dateLabel(stay.departure)}</strong></div><div>Hóspedes<strong>${esc(partyLabel(stay, true))}</strong></div><div>Valor ilustrativo<strong>${money(q.totalCents)}</strong></div></div><p class="payment-help">Na versão integrada, a confirmação será enviada somente após a validação do pagamento e da reserva no Artax.</p><button class="button" data-close-booking>Voltar para a pousada</button></div>`;
+    html += `<div class="success-screen"><div class="success-icon">${icon("check")}</div><p class="eyebrow">Um primeiro gostinho da Serra</p><h2>Simulação concluída.<br><em>O descanso já dá vontade.</em></h2><p>Você percorreu o fluxo de reserva e pagamento no próprio site. Nenhuma cobrança foi realizada e nenhuma acomodação foi reservada.</p><div class="success-details"><div>Acomodação<strong>${room.name}</strong></div><div>Estadia<strong>${dateLabel(stay.arrival)} a ${dateLabel(stay.departure)}</strong></div><div>Hóspedes<strong>${esc(partyLabel(stay, true))}</strong></div><div>Valor ilustrativo<strong>${money(booking.payment === "credit" ? (currentCreditPlan()?.totalCents ?? q.totalCents) : q.totalCents)}</strong></div></div><p class="payment-help">Na versão integrada, a confirmação será enviada somente após a validação do pagamento e da reserva no Artax.</p><button class="button" data-close-booking>Voltar para a pousada</button></div>`;
   }
   html += "</div>";
   $("#booking-content").innerHTML = html;
@@ -246,6 +259,11 @@ function renderBooking() {
       renderBooking();
     });
   }
+  $("#installments")?.addEventListener("change", (event) => {
+    booking.installments = +event.target.value;
+    $("#credit-plan-details").innerHTML = creditPlanDetails();
+    $(".order-summary").outerHTML = summaryHTML();
+  });
   const guestForm = $("#guest-form");
   if (guestForm) {
     guestForm.addEventListener("input", captureGuestDraft);
@@ -261,6 +279,87 @@ function renderBooking() {
       renderBooking();
     });
   }
+}
+function fetchBillingPolicy(openedBooking) {
+  fetch("/api/installment-policy")
+    .then((response) => {
+      if (!response.ok) throw new Error();
+      return response.json();
+    })
+    .then((value) => {
+      const policy = validateInstallmentPolicy(value);
+      if (booking !== openedBooking || !bookingDialog.open) return;
+      booking.billingPolicy = policy;
+      if (booking.step === 3) renderBooking();
+    })
+    .catch(() => {
+      if (booking !== openedBooking || !bookingDialog.open) return;
+      booking.billingError = true;
+      if (booking.step === 3) renderBooking();
+    });
+}
+function currentCreditPlan() {
+  if (!booking.billingPolicy || !booking.room) return null;
+  return installmentPlan(
+    quoteDemo(booking.room, stay).totalCents,
+    booking.installments || 1,
+    booking.billingPolicy,
+  );
+}
+function creditPlanDetails() {
+  const plan = currentCreditPlan();
+  if (!plan) return "";
+  return (
+    "<div><span>Valor da hospedagem</span><strong>" +
+    money(plan.principalCents) +
+    "</strong></div><div><span>Juros" +
+    (plan.hasInterest
+      ? " (" +
+        new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 }).format(
+          plan.monthlyInterestBps / 100,
+        ) +
+        "% ao mês)"
+      : "") +
+    "</span><strong>" +
+    money(plan.interestCents) +
+    '</strong></div><div class="credit-plan-total"><span>Total no cartão</span><strong>' +
+    money(plan.totalCents) +
+    "</strong></div><small>Parcelas aproximadas quando há ajuste de centavos. O total é preservado.</small>"
+  );
+}
+function creditInstallmentsHTML() {
+  if (!booking.billingPolicy)
+    return (
+      '<p role="status">' +
+      (booking.billingError
+        ? "Não foi possível carregar as condições do cartão. Atualize a página para continuar."
+        : "Carregando condições de parcelamento…") +
+      "</p>"
+    );
+  const options = installmentOptions(
+    quoteDemo(booking.room, stay).totalCents,
+    booking.billingPolicy,
+  );
+  if (!options.some((plan) => plan.installments === booking.installments))
+    booking.installments = 1;
+  return (
+    '<label class="field">Parcelamento<select id="installments">' +
+    options
+      .map(
+        (plan) =>
+          '<option value="' +
+          plan.installments +
+          '" ' +
+          (plan.installments === booking.installments ? "selected" : "") +
+          ">" +
+          esc(installmentLabel(plan)) +
+          "</option>",
+      )
+      .join("") +
+    '</select></label><div class="credit-plan-details" id="credit-plan-details">' +
+    creditPlanDetails() +
+    "</div>"
+  );
 }
 function childAgesHTML() {
   if (!stay.kids) return "";
@@ -364,6 +463,10 @@ bookingDialog.addEventListener("click", (event) => {
   }
   if (target.hasAttribute("data-show-policies")) showPolicies();
   if (target.id === "simulate-booking") {
+    if (booking.payment === "credit" && !booking.billingPolicy) {
+      toast("Aguarde o carregamento das condições do cartão.");
+      return;
+    }
     booking.step = 4;
     renderBooking();
   }

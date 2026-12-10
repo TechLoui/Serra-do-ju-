@@ -2000,6 +2000,32 @@ body:has(#cookie-banner:not([hidden])) .booking-float {
     grid-template-columns: 1fr;
   }
 }
+.credit-plan-details {
+  margin: 18px 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #eef0e6;
+}
+.credit-plan-details > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 8px 0;
+  font-size: 16px;
+}
+.credit-plan-details .credit-plan-total {
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+  padding-top: 12px;
+  font-size: 20px;
+}
+.credit-plan-details small {
+  display: block;
+  font: 11px/1.6 var(--label);
+  color: var(--muted);
+  margin-top: 12px;
+}
 .stay-step-form {
   container-type: inline-size;
   min-width: 0;

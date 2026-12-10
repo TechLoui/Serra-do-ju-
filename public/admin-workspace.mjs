@@ -1,3 +1,4 @@
+import { billingMarkup, updateBillingPreview } from "./admin-billing.mjs";
 import {
   icon,
   tabList,
@@ -19,7 +20,14 @@ import { dashboardMarkup } from "./admin-dashboard.mjs";
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 const names = Object.fromEntries(tabList.map(([id, label]) => [id, label]));
-const editorSections = ["content", "gallery", "rooms", "settings", "faq"];
+const editorSections = [
+  "content",
+  "gallery",
+  "rooms",
+  "settings",
+  "faq",
+  "billing",
+];
 const roleNames = {
   admin: "Administrador",
   operator: "Operação",
@@ -255,6 +263,9 @@ export function createWorkspace({
       p = catalogue.photos.find((p) => p.id === c.heroPhotoId);
     return `<form id="editor-form"><div class="editor-columns"><section class="workspace-panel">${sectionTitle("A primeira impressão", "Ajuste a mensagem e o convite da página inicial.")}${field("Chamada de localização", "eyebrow", c.eyebrow, { max: 80 })}${field("Título principal", "title", c.title, { type: "textarea", max: 110, rows: 2 })}${field("Texto de acolhimento", "description", c.description, { type: "textarea", max: 220 })}${field("Texto do botão de reserva", "buttonLabel", c.buttonLabel, { max: 40 })}<div class="editor-divider"></div>${sectionTitle("Imagem e movimento")}${checkbox("Reproduzir o filme da pousada na abertura", "heroVideoEnabled", c.heroVideoEnabled)}<p class="muted-copy">O vídeo respeita movimento reduzido e economia de dados. A imagem aparece enquanto ele carrega ou quando o vídeo está desativado.</p><button type="button" class="secondary-button" data-hero-photo>${icon("gallery")} Escolher imagem de abertura</button></section><aside><div class="editor-preview"><img id="preview-photo" src="${p?.src || "/assets/hero.webp"}" alt="Prévia da abertura"><div><span id="preview-eyebrow">${esc(c.eyebrow)}</span><h2 id="preview-title">${esc(c.title)}</h2><p id="preview-description">${esc(c.description)}</p><span class="preview-button" id="preview-button">${esc(c.buttonLabel)} ↗</span></div></div><p class="muted-copy">Prévia do conteúdo · a composição se adapta à tela do visitante.</p></aside></div>${savebar()}</form>`;
   }
+  function billingEditor() {
+    return billingMarkup(draft, savebar());
+  }
   function settingsEditor() {
     const s = draft;
     return `<form id="editor-form"><div class="settings-grid"><section class="workspace-panel">${sectionTitle("Identidade e contato", "Informações apresentadas no site e nos links de atendimento.")}${field("Nome de apresentação", "name", s.name, { max: 80 })}${field("Mensagem do rodapé", "tagline", s.tagline, { type: "textarea", max: 160, rows: 2 })}<div class="form-grid">${field("E-mail de reservas", "email", s.email, { type: "email", max: 150 })}${field("WhatsApp com DDI e DDD", "whatsapp", s.whatsapp, { type: "tel", max: 13, pattern: "55[0-9]{10,11}", help: "Somente números. Ex.: 5562999999999." })}</div>${field("Instagram, sem @", "instagram", s.instagram, { max: 30, required: false, pattern: "[a-zA-Z0-9._]*" })}</section><section class="workspace-panel">${sectionTitle("Onde estamos", "O endereço será usado para montar o link do mapa.")}${field("Rua, número e complemento", "address.street", s.address.street, { max: 180 })}${field("Bairro", "address.neighborhood", s.address.neighborhood, { max: 100 })}<div class="form-grid">${field("Cidade", "address.city", s.address.city, { max: 100 })}${field("UF", "address.state", s.address.state, { max: 2, pattern: "[A-Za-z]{2}" })}</div>${field("CEP", "address.postalCode", s.address.postalCode, { max: 9, pattern: "[0-9]{5}-?[0-9]{3}" })}</section><section class="workspace-panel wide-panel">${sectionTitle("Informações da estadia", "Revise as condições antes de publicá-las. Estes textos não alteram regras ou tarifas do Artax.")}<div class="form-grid">${Object.entries(
@@ -383,8 +394,11 @@ export function createWorkspace({
         rooms: "Cada ninho, no seu lugar.",
         faq: "Respostas que acolhem.",
         settings: "Tudo bem combinado.",
+        billing: "Cada escolha, bem combinada.",
       }[tab],
       {
+        billing:
+          "Defina parcelas e juros com clareza. Simule e confira antes de publicar.",
         content: "Edite a abertura e acompanhe a prévia antes de publicar.",
         gallery:
           "Escolha o que aparece, organize os ambientes e cuide dos detalhes.",
@@ -401,6 +415,7 @@ export function createWorkspace({
           rooms: "/acomodacoes",
           faq: "/#pousada",
           settings: "/#contato",
+          billing: "/#planejar",
         }[tab] +
         '" class="secondary-button" target="_blank" rel="noopener">' +
         icon("external") +
@@ -416,8 +431,15 @@ export function createWorkspace({
         rooms: roomsEditor,
         faq: faqEditor,
         settings: settingsEditor,
+        billing: billingEditor,
       }[tab]();
     bindEditor();
+    if (tab === "billing") {
+      updateBillingPreview(page, draft);
+      $("#billing-preview-amount").addEventListener("input", () =>
+        updateBillingPreview(page, draft),
+      );
+    }
     if (tab === "gallery") paintMedia();
     setDirty();
   }
@@ -435,8 +457,34 @@ export function createWorkspace({
           .split(/[,;\s]+/)
           .filter(Boolean)
           .map(Number);
+      if (tab === "billing" && input.hasAttribute("data-billing-number"))
+        value =
+          input.value === ""
+            ? null
+            : input.dataset.path === "monthlyInterestBps"
+              ? Math.round(+input.value * 100)
+              : +input.value;
       setValue(input.dataset.path, value);
+      if (tab === "billing" && !draft.interestEnabled) {
+        if (
+          !Number.isInteger(draft.monthlyInterestBps) ||
+          draft.monthlyInterestBps < 0 ||
+          draft.monthlyInterestBps > 10000
+        ) {
+          draft.monthlyInterestBps = 0;
+          $("#f-monthlyInterestBps").value = "0";
+        }
+        if (
+          !Number.isInteger(draft.interestFrom) ||
+          draft.interestFrom < 2 ||
+          draft.interestFrom > 12
+        ) {
+          draft.interestFrom = 2;
+          $("#f-interestFrom").value = "2";
+        }
+      }
       setDirty();
+      if (tab === "billing") updateBillingPreview(page, draft);
       if (tab === "content") {
         for (const key of ["title", "description", "eyebrow", "buttonLabel"]) {
           const n = $("#preview-" + (key === "buttonLabel" ? "button" : key));

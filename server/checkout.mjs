@@ -1,14 +1,22 @@
 /** Orquestração independente de fornecedor. Não é exposta até a homologação. */
+import {
+  DEFAULT_INSTALLMENT_POLICY,
+  validateInstallmentPolicy,
+  installmentPlan,
+} from "../public/installments.mjs";
 export function createCheckout({
   pms,
   payments,
   store,
   enabled = false,
   now = () => Date.now(),
+  readInstallmentPolicy,
 }) {
   return {
     async quote(stay, category) {
       if (!enabled) throw new Error("BOOKING_NOT_ENABLED");
+      if (typeof readInstallmentPolicy !== "function")
+        throw new Error("BILLING_POLICY_SOURCE_REQUIRED");
       const quote = await pms.quote(stay, category);
       if (
         !Number.isSafeInteger(quote.totalCents) ||
@@ -23,19 +31,47 @@ export function createCheckout({
         stay,
         category,
         depositCents: Math.ceil(quote.totalCents / 2),
+        billingPolicy: validateInstallmentPolicy(await readInstallmentPolicy()),
       });
     },
-    async begin({ quoteId, guest, paymentToken, idempotencyKey }) {
+    async begin({
+      quoteId,
+      guest,
+      paymentToken,
+      idempotencyKey,
+      installments = 1,
+      paymentMethod = "credit",
+    }) {
       if (!enabled) throw new Error("BOOKING_NOT_ENABLED");
       if (!/^[a-zA-Z0-9_-]{16,100}$/.test(idempotencyKey || ""))
         throw new Error("INVALID_IDEMPOTENCY_KEY");
       const quote = await store.getQuote(quoteId);
       if (!quote || quote.expiresAt <= now()) throw new Error("QUOTE_EXPIRED");
+      if (
+        !["pix", "credit"].includes(paymentMethod) ||
+        (paymentMethod === "pix" && installments !== 1)
+      )
+        throw new Error("INVALID_PAYMENT_PLAN");
+      // Termos congelados na cotação: publicação posterior não muda o valor aceito.
+      const billingPolicy =
+        paymentMethod === "credit"
+          ? quote.billingPolicy || DEFAULT_INSTALLMENT_POLICY
+          : DEFAULT_INSTALLMENT_POLICY;
+      const plan = installmentPlan(
+        quote.depositCents,
+        installments,
+        billingPolicy,
+      );
       // O adapter de storage deve fazer aquisição atômica e rejeitar outra cotação
       // para a mesma chave. Nunca reenvia uma cobrança com resultado incerto.
       const claim = await store.acquire(idempotencyKey, quoteId, {
         depositCents: quote.depositCents,
         currency: "BRL",
+        paymentAmountCents: plan.totalCents,
+        interestCents: plan.interestCents,
+        installments: plan.installments,
+        paymentMethod,
+        billingPolicy: validateInstallmentPolicy(billingPolicy),
       });
       if (!claim.acquired) return claim.existing;
       let hold;
@@ -46,11 +82,14 @@ export function createCheckout({
           holdId: hold.id,
         });
         const payment = await payments.create({
-          amountCents: quote.depositCents,
+          amountCents: plan.totalCents,
           currency: "BRL",
           paymentToken,
           reference: idempotencyKey,
           guest,
+          installments: plan.installments,
+          interestCents: plan.interestCents,
+          paymentMethod,
         });
         await store.update(idempotencyKey, {
           paymentId: payment.id,
@@ -78,7 +117,8 @@ export function createCheckout({
           return store.update(reference, { state: "reconciliation_required" });
         if (
           payment.reference !== reference ||
-          payment.amountCents !== record.depositCents ||
+          payment.amountCents !==
+            (record.paymentAmountCents ?? record.depositCents) ||
           payment.currency !== "BRL"
         )
           throw new Error("PAYMENT_MISMATCH");

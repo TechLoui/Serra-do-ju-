@@ -1,4 +1,131 @@
 /* Serra: tons minerais, ilustrações próprias e uma leitura calma da operação. */
+.billing-workspace-grid {
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 24px;
+  align-items: start;
+}
+.billing-rule-banner {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  padding: 18px;
+  margin: 18px 0 24px;
+  border: 1px solid #dce2ce;
+  border-radius: 12px;
+  background: #f0f2e7;
+}
+.billing-rule-banner strong {
+  font: 24px var(--display);
+}
+.billing-rule-banner p,
+.billing-simulator > p {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #727b65;
+}
+.billing-rule-banner p {
+  margin: 6px 0 0;
+}
+.billing-interest-fields {
+  padding: 0;
+  margin: 22px 0 0;
+  border: 0;
+  min-width: 0;
+  transition: opacity 180ms ease;
+}
+.billing-interest-fields:disabled {
+  opacity: 0.5;
+}
+.billing-calculation-note,
+.billing-simulator > small {
+  font: 12px/1.7 var(--label);
+  color: #727b65;
+}
+.billing-policy-summary {
+  margin-top: 24px;
+  padding: 15px 17px;
+  border-radius: 9px;
+  background: #ebefdf;
+  color: #485638;
+  font: 13px/1.6 var(--label);
+}
+.billing-simulator {
+  position: sticky;
+  top: 90px;
+}
+.billing-simulator > h2 {
+  font: 32px/1.2 var(--display);
+  margin: 12px 0;
+}
+.billing-table-scroll {
+  overflow-x: auto;
+  margin: 20px 0 16px;
+}
+.billing-table-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.billing-table-scroll th {
+  font: 10px/1.5 var(--label);
+  text-transform: uppercase;
+  color: #78816c;
+}
+.billing-table-scroll td {
+  font: 13px/1.6 var(--label);
+}
+.billing-table-scroll th,
+.billing-table-scroll td {
+  text-align: right;
+  padding: 13px 8px;
+  border-bottom: 1px solid #e5e8dd;
+  white-space: nowrap;
+}
+.billing-table-scroll th:first-child,
+.billing-table-scroll td:first-child {
+  text-align: left;
+}
+.billing-table-scroll small {
+  display: block;
+  color: #77806b;
+  font-size: 10px;
+}
+.billing-table-scroll .with-interest {
+  background: #f7f2e5;
+}
+.billing-preview-empty {
+  padding: 25px 0;
+  color: #77806b;
+  font: 13px/1.6 var(--label);
+}
+@media (max-width: 1100px) {
+  .billing-workspace-grid {
+    grid-template-columns: 1fr;
+  }
+  .billing-simulator {
+    position: static;
+  }
+}
+@media (max-width: 420px) {
+  .billing-rule-banner {
+    padding: 14px;
+    gap: 12px;
+  }
+  .billing-rule-banner .serra-art {
+    width: 48px;
+    height: 48px;
+  }
+  .billing-rule-banner strong {
+    font-size: 21px;
+  }
+  .billing-table-scroll td {
+    font-size: 11px;
+  }
+  .billing-table-scroll th,
+  .billing-table-scroll td {
+    padding: 12px 5px;
+  }
+}
 .management {
   background: #f3f2ec;
   color: #3c4634;

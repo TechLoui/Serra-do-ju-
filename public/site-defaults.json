@@ -129,5 +129,12 @@
         "visible": true
       }
     ]
+  },
+  "billing": {
+    "revision": 0,
+    "maxInstallments": 3,
+    "interestEnabled": false,
+    "interestFrom": 2,
+    "monthlyInterestBps": 0
   }
 }

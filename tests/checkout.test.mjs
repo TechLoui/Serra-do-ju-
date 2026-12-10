@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createCheckout } from "../server/checkout.mjs";
 import { cieloQuery } from "../server/providers.mjs";
+import { DEFAULT_INSTALLMENT_POLICY } from "../public/installments.mjs";
 function fixture() {
   let record = {
       depositCents: 5001,
@@ -64,13 +65,24 @@ function fixture() {
       return record;
     },
     checkout: () =>
-      createCheckout({ pms, payments, store, enabled: true, now: () => 1000 }),
+      createCheckout({
+        pms,
+        payments,
+        store,
+        enabled: true,
+        now: () => 1000,
+        readInstallmentPolicy: async () => DEFAULT_INSTALLMENT_POLICY,
+      }),
   };
 }
 test("Checkout desligado bloqueia qualquer operação", async () => {
   await assert.rejects(
     () => createCheckout({}).quote({}, "x"),
     /BOOKING_NOT_ENABLED/,
+  );
+  await assert.rejects(
+    () => createCheckout({ enabled: true }).quote({}, "x"),
+    /BILLING_POLICY_SOURCE_REQUIRED/,
   );
 });
 test("Cotação confiável calcula sinal de 50% em centavos e recusa valor inválido", async () => {
@@ -93,6 +105,113 @@ test("Tentativa repetida não envia uma segunda cobrança", async () => {
     .checkout()
     .begin({ quoteId: "q", idempotencyKey: "same_reference_12345" });
   assert.equal(f.calls, 0);
+});
+
+test("Pagamento usa política congelada na cotação e concilia o total financiado", async () => {
+  const f = fixture();
+  let saved, created;
+  let policy = {
+    revision: 7,
+    maxInstallments: 4,
+    interestEnabled: true,
+    interestFrom: 2,
+    monthlyInterestBps: 200,
+  };
+  f.store.createQuote = async (quote) => (saved = quote);
+  f.store.getQuote = async () => saved;
+  f.store.acquire = async (key, quoteId, metadata) => {
+    await f.store.update(key, metadata);
+    return { acquired: true };
+  };
+  f.payments.create = async (value) => {
+    created = value;
+    return { id: "p1" };
+  };
+  const checkout = createCheckout({
+    pms: f.pms,
+    payments: f.payments,
+    store: f.store,
+    enabled: true,
+    now: () => 1000,
+    readInstallmentPolicy: async () => policy,
+  });
+  await checkout.quote({}, "x");
+  policy = {
+    revision: 8,
+    maxInstallments: 1,
+    interestEnabled: false,
+    interestFrom: 2,
+    monthlyInterestBps: 0,
+  };
+  await checkout.begin({
+    quoteId: "q1",
+    idempotencyKey: "same_reference_12345",
+    installments: 2,
+    amountCents: 1,
+  });
+  assert.equal(created.amountCents, 5152);
+  assert.equal(created.installments, 2);
+  assert.equal(f.record.depositCents, 5001);
+  assert.equal(f.record.interestCents, 151);
+  assert.equal(f.record.billingPolicy.revision, 7);
+  f.payment.amountCents = 5001;
+  await assert.rejects(
+    () => checkout.reconcile("same_reference_12345"),
+    /PAYMENT_MISMATCH/,
+  );
+  f.payment.amountCents = 5152;
+  assert.equal(
+    (await checkout.reconcile("same_reference_12345")).state,
+    "confirmed",
+  );
+});
+
+test("Plano acima do limite é recusado antes da cobrança e Pix não recebe juros", async () => {
+  const f = fixture();
+  await assert.rejects(
+    () =>
+      f.checkout().begin({
+        quoteId: "q",
+        idempotencyKey: "same_reference_12345",
+        installments: 4,
+      }),
+    /INVALID_INSTALLMENT_PLAN/,
+  );
+  assert.equal(f.calls, 0);
+  await assert.rejects(
+    () =>
+      f.checkout().begin({
+        quoteId: "q",
+        idempotencyKey: "same_reference_12345",
+        installments: 2,
+        paymentMethod: "pix",
+      }),
+    /INVALID_PAYMENT_PLAN/,
+  );
+  let payment;
+  f.store.getQuote = async () => ({
+    depositCents: 5001,
+    expiresAt: 2000,
+    billingPolicy: {
+      revision: 1,
+      maxInstallments: 3,
+      interestEnabled: true,
+      interestFrom: 2,
+      monthlyInterestBps: 500,
+    },
+  });
+  f.payments.create = async (value) => {
+    payment = value;
+    return { id: "p1" };
+  };
+  await f.checkout().begin({
+    quoteId: "q",
+    idempotencyKey: "same_reference_12345",
+    paymentMethod: "pix",
+  });
+  assert.equal(payment.amountCents, 5001);
+  assert.equal(payment.interestCents, 0);
+  assert.equal(payment.installments, 1);
 });
 test("Resposta incerta do gateway requer conciliação e não confirma reserva", async () => {
   const f = fixture();

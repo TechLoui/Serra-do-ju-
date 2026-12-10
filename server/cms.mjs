@@ -1,3 +1,4 @@
+import { validateInstallmentPolicy } from "../public/installments.mjs";
 import { readFile } from "node:fs/promises";
 const [defaults, manifest, films] = await Promise.all(
   ["site-defaults.json", "gallery.json", "videos.json"].map(async (file) =>
@@ -6,12 +7,20 @@ const [defaults, manifest, films] = await Promise.all(
     ),
   ),
 );
-export const sections = ["content", "gallery", "rooms", "settings", "faq"];
+export const sections = [
+  "content",
+  "gallery",
+  "rooms",
+  "settings",
+  "faq",
+  "billing",
+];
 export const sectionLabels = {
   content: "Abertura do site",
   gallery: "Galeria e vídeos",
   rooms: "Acomodações",
   settings: "Informações da pousada",
+  billing: "Parcelamento",
   faq: "Perguntas frequentes",
 };
 export const mediaCatalog = [
@@ -163,6 +172,13 @@ export function validateSection(section, value, assets = []) {
       heroPhotoId: c.heroPhotoId,
       heroVideoEnabled: bool(c.heroVideoEnabled),
     };
+  }
+  if (section === "billing") {
+    try {
+      return validateInstallmentPolicy(value);
+    } catch {
+      invalid();
+    }
   }
   if (section === "settings") {
     const result = { revision };
@@ -321,18 +337,20 @@ export async function publicSiteData(services) {
     maps = catalogMaps(assets);
   const data = Object.fromEntries(
     await Promise.all(
-      ["content", "settings", "rooms", "faq"].map(async (section) => [
-        section,
-        validateSection(
+      ["content", "settings", "rooms", "faq", "billing"].map(
+        async (section) => [
           section,
-          mergeSection(
+          validateSection(
             section,
-            services ? await services.readSection(section) : null,
+            mergeSection(
+              section,
+              services ? await services.readSection(section) : null,
+              assets,
+            ),
             assets,
           ),
-          assets,
-        ),
-      ]),
+        ],
+      ),
     ),
   );
   data.heroPhoto = publicAsset(maps.photos.get(data.content.heroPhotoId));
