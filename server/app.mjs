@@ -77,10 +77,11 @@ export async function createApp({
   services = firebaseServices(),
   env = process.env,
   mediaStore = createMediaStore(env),
+  artaxClient,
 } = {}) {
   const root = await realpath(publicRoot);
   if (env.MEDIA_STORAGE_PATH) await mediaStore.info();
-  const api = createApi({ services, env, mediaStore });
+  const api = createApi({ services, env, mediaStore, artaxClient });
   const server = http.createServer(async (req, res) => {
     try {
       let pathname;

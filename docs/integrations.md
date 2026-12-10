@@ -10,7 +10,9 @@ Autenticação, perfis, sessão, CSRF e CMS da abertura com revisão/auditoria. 
 
 Documentação v1.1 revisada em 9 de dezembro de 2026, incluindo os módulos financeiros, governança e webhooks. O formulário coleta adultos, crianças e uma idade por criança, preservando a composição entre as etapas; titular tem nome/sobrenome, e-mail, telefone e documento opcional. `artax-contract.mjs` prepara consulta/criação e verifica a assinatura atual de webhook, com testes. Esses helpers não ativam endpoints ou criação de reservas. Veja [contrato, campos e pendências](artax-setup.md).
 
-Faltam credencial da Serra do Juá, exigências cadastrais da propriedade, mapeamento real de categorias/UHs/planos, cliente HTTP, disponibilidade/cotação operacional, idempotência/persistência, expiração e compensação. As rotas de hold, liberação e confirmação das portas antigas não aparecem nas seções revisadas da API; a estratégia precisa ser homologada com o fornecedor antes de habilitar cobrança.
+Chaves privada e pública cadastradas no Railway em 10/12/2026. Cliente de leitura com host fixo, cache, deduplicação, timeout e limites implementado. Consultas reais de categorias e planos retornaram HTTP 200 com listas vazias. O diagnóstico no painel mostra autenticação, contagens e ausência de cadastros publicados; não habilita reservas. A chave pública não autentica o PMS e permanece fora do frontend.
+
+Faltam confirmar a propriedade e publicar categorias/UHs/planos no Artax, conferir exigências cadastrais, mapear os registros reais e ligar disponibilidade/cotação à interface, além de criação com persistência/idempotência, expiração e compensação. As rotas de hold, liberação e confirmação das portas antigas não aparecem nas seções revisadas da API; a estratégia precisa ser homologada com o fornecedor antes de habilitar cobrança.
 
 ## Cielo
 

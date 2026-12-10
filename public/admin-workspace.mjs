@@ -761,7 +761,7 @@ export function createWorkspace({
         "Tudo se encontra aqui.",
         "Veja o estado das conexões e o que falta para colocar cada serviço em operação.",
       ) +
-      `<div class="integration-workspace-grid">${items.map((i) => `<section class="workspace-panel integration-workspace-card"><div class="integration-card-top"><span class="integration-symbol">${icon(i.id === "firebase" ? "settings" : i.id === "cielo" ? "payments" : i.id === "artax" ? "bookings" : "marketing")}</span><span class="integration-state ${esc(i.state)}">${esc(i.stateLabel || (i.state === "configured" ? "Configurado" : "Aguardando conexão"))}</span></div><h2>${esc(i.name)}</h2><p>${esc(i.detail)}</p>${i.id === "cielo" ? cieloChecks(i) : ""}</section>`).join("")}</div><div class="section-callout">${icon("integrations")}<p>Chaves e segredos são definidos no ambiente protegido do servidor. O painel apresenta o estado da configuração, sem exibir credenciais.</p></div>`
+      `<div class="integration-workspace-grid">${items.map((i) => `<section class="workspace-panel integration-workspace-card"><div class="integration-card-top"><span class="integration-symbol">${icon(i.id === "firebase" ? "settings" : i.id === "cielo" ? "payments" : i.id === "artax" ? "bookings" : "marketing")}</span><span class="integration-state ${esc(i.state)}">${esc(i.stateLabel || (i.state === "configured" ? "Configurado" : "Aguardando conexão"))}</span></div><h2>${esc(i.name)}</h2><p>${esc(i.detail)}</p>${i.id === "cielo" ? cieloChecks(i) : i.id === "artax" ? artaxChecks(i) : ""}</section>`).join("")}</div><div class="section-callout">${icon("integrations")}<p>Chaves e segredos são definidos no ambiente protegido do servidor. O painel apresenta o estado da configuração, sem exibir credenciais.</p></div>`
     );
   }
   function cieloChecks(item) {
@@ -780,6 +780,25 @@ export function createWorkspace({
     };
     const checks = item.verification?.checks || [];
     return `<div class="integration-checks"><div><strong>Notificações</strong><span>${item.webhookReady ? "Recebimento disponível" : "Aguardando conexão"}</span></div>${checks.map((c) => `<div><strong>${esc(labels[c.id] || c.id)}</strong><span class="${c.state === "verified" ? "check-verified" : ""}">${esc(c.state === "verified" ? "Autenticação validada" : c.state === "reachable" ? "API acessível; falta validar com uma transação" : c.upstreamCode === "invalid_client" ? "Credenciais recusadas pela Cielo. Confira o par Client ID/Secret do SOP." : descriptions[c.code] || `Verificação pendente${c.httpStatus ? ` (HTTP ${c.httpStatus})` : ""}.`)}</span></div>`).join("")}${item.verification ? `<small>Última checagem: ${date(item.verification.checkedAt, true)} · nenhuma cobrança gerada</small>` : ""}${session.user.role === "admin" ? `<button class="secondary-button" data-check-cielo>${icon("integrations")} Testar conexão sem cobrar</button>` : ""}</div>`;
+  }
+  function artaxChecks(item) {
+    const report = item.verification;
+    const descriptions = {
+      ARTAX_CREDENTIALS_MISSING: "Chave privada ainda não configurada.",
+      ARTAX_AUTH_REJECTED:
+        "O Artax recusou a chave. Confira a propriedade e a credencial privada.",
+      ARTAX_RATE_LIMIT:
+        "Limite do Artax atingido. As consultas foram pausadas temporariamente.",
+      ARTAX_LOCAL_RATE_LIMIT: "Aguarde um minuto antes de consultar novamente.",
+      ARTAX_CONNECTION_PAUSED:
+        "Consultas pausadas após falha de autenticação ou limite. Confira a configuração antes de retomar.",
+      ARTAX_NETWORK_ERROR:
+        "Não foi possível conectar ao Artax. Tente novamente em instantes.",
+      ARTAX_INVALID_RESPONSE:
+        "O Artax retornou dados em um formato inesperado.",
+    };
+    const checks = report?.checks || [];
+    return `<div class="integration-checks"><div><strong>Autenticação</strong><span class="${report?.authenticated ? "check-verified" : ""}">${report?.authenticated ? "Chave privada aceita pelo Artax" : "Aguardando teste de conexão"}</span></div>${checks.map((c) => `<div><strong>${c.id === "room-types" ? "Categorias e quartos" : "Planos tarifários"}</strong><span class="${c.state === "verified" ? "check-verified" : ""}">${esc(c.state === "verified" ? `${c.count} ${c.id === "room-types" ? "categorias disponíveis" : "planos disponíveis"}` : c.state === "empty" ? "Nenhum cadastro publicado na API" : descriptions[c.code] || `Consulta pendente${c.httpStatus ? ` (HTTP ${c.httpStatus})` : ""}.`)}</span></div>`).join("")}${checks.some((c) => c.state === "empty") ? `<p>Habilite e publique as categorias, suas unidades e os planos tarifários nas configurações da API do Artax. Depois, teste a conexão novamente.</p>` : ""}${report ? `<small>Última checagem: ${date(report.checkedAt, true)} · somente consulta, nenhuma reserva criada</small>` : ""}${session.user.role === "admin" ? `<button class="secondary-button" data-check-artax>${icon("integrations")} Testar conexão com o Artax</button>` : ""}</div>`;
   }
   function snapshot(section, value) {
     if (!value) return "<p>Sem versão anterior.</p>";
@@ -954,6 +973,23 @@ export function createWorkspace({
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.tab) return navigate(b.dataset.tab);
+    if (b.hasAttribute("data-check-artax")) {
+      b.disabled = true;
+      b.textContent = "Consultando o Artax…";
+      try {
+        await api("admin/integrations/artax-check", {
+          method: "POST",
+          body: "{}",
+        });
+        await render();
+        notice("Checagem concluída. Nenhuma reserva foi criada.");
+      } catch (e) {
+        notice(e.message);
+        b.disabled = false;
+        b.textContent = "Testar conexão com o Artax";
+      }
+      return;
+    }
     if (b.hasAttribute("data-check-cielo")) {
       b.disabled = true;
       b.textContent = "Verificando conexão…";

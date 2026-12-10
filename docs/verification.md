@@ -1,6 +1,12 @@
-# Verificações de 9 de dezembro de 2026
+# Verificações de 9 e 10 de dezembro de 2026
 
 Nenhuma cobrança, estorno ou reserva real foi criada nos ensaios.
+
+## Artax externo · 10 de dezembro
+
+Chaves recebidas salvas somente no ambiente Railway. A privada autenticou GET `/room-types` e `/rateplans`: HTTP 200, ambas listas vazias. Repetição pelo script usando as variáveis reais confirmou o resultado e gravou o diagnóstico no Firestore. Cadastros habilitados/publicados para API e vínculo da chave à propriedade precisam ser confirmados. O teste não prova disponibilidade, valores, criação de reservas ou homologação financeira. Documentação v1.1 conferida na sessão autenticada do Chrome: leitura de categorias/unidades e planos, valores por período na consulta de disponibilidade; sem rotas documentadas de edição de categorias ou tarifário.
+
+Testes automatizados do cliente cobrem chave privada/host fixo/GET, cache e concorrência, 401/429 sem repetição automática, respostas inválidas, orçamento de chamadas, composição infantil e proteção do diagnóstico administrativo. Listas vazias nunca significam catálogo pronto. O resultado não habilita o checkout.
 
 ## Código e integração
 

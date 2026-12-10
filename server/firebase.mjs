@@ -108,11 +108,13 @@ export function firebaseServices(env = process.env) {
     paymentStore: createPaymentStore(db),
     notifications: createNotificationStore(db),
     async integrationCheck(id) {
-      if (id !== "cielo") throw new Error("INVALID_INTEGRATION");
+      if (!["cielo", "artax"].includes(id))
+        throw new Error("INVALID_INTEGRATION");
       return (await db.doc("integrationChecks/" + id).get()).data() || null;
     },
     async saveIntegrationCheck(id, report) {
-      if (id !== "cielo") throw new Error("INVALID_INTEGRATION");
+      if (!["cielo", "artax"].includes(id))
+        throw new Error("INVALID_INTEGRATION");
       await db.doc("integrationChecks/" + id).set(report);
     },
     async login(idToken) {

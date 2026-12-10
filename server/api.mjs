@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { defaultContent } from "./firebase.mjs";
 import { createCieloClient, probeCielo } from "./cielo-client.mjs";
+import { createArtaxClient, probeArtax } from "./artax-client.mjs";
 import {
   validateCieloNotification,
   verifyCieloHeader,
@@ -80,12 +81,14 @@ export function createApi({
   services = null,
   env = process.env,
   mediaStore,
+  artaxClient = createArtaxClient({ env }),
 } = {}) {
   const csrfKey = randomBytes(32),
     attempts = new Map();
   let notificationWindow = 0,
     notificationCount = 0,
-    lastCieloCheck = 0;
+    lastCieloCheck = 0,
+    lastArtaxCheck = 0;
   const csrf = (cookie) =>
     createHmac("sha256", csrfKey).update(cookie).digest("hex");
   const secure = env.NODE_ENV === "production";
@@ -243,6 +246,20 @@ export function createApi({
         }
         const parts = pathname.split("/").slice(4),
           key = parts[0];
+        if (
+          section === "integrations" &&
+          key === "artax-check" &&
+          parts.length === 1 &&
+          req.method === "POST"
+        ) {
+          if (user.role !== "admin") throw fail(403, "FORBIDDEN");
+          if (Date.now() - lastArtaxCheck < 60000)
+            throw fail(429, "TOO_MANY_ATTEMPTS");
+          lastArtaxCheck = Date.now();
+          const report = await probeArtax({ client: artaxClient });
+          await services.saveIntegrationCheck("artax", report);
+          return json(req, res, 200, report);
+        }
         if (
           section === "integrations" &&
           key === "cielo-check" &&
@@ -430,9 +447,15 @@ export function createApi({
               {
                 id: "artax",
                 name: "Artax",
-                state: "pending",
+                state: env.ARTAX_PRIVATE_API_KEY ? "configured" : "pending",
+                stateLabel: env.ARTAX_PRIVATE_API_KEY
+                  ? "Em validação"
+                  : "Aguardando chave",
                 detail:
-                  "Documentação v1.1 revisada. Faltam credencial privada da pousada, regras cadastrais, mapeamento e homologação.",
+                  "Consulta de categorias, quartos, planos e disponibilidade preparada no servidor. O teste verifica os cadastros publicados na API. Reservas e cobranças aguardam homologação.",
+                verification: services.integrationCheck
+                  ? await services.integrationCheck("artax")
+                  : null,
               },
               {
                 id: "cielo",

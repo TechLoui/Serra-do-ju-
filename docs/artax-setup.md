@@ -46,9 +46,17 @@ No pré-check-in, o titular exige sobrenome, nascimento, e-mail, telefone, CPF/p
 
 ## Autenticação, limites e notificações
 
-API privada: `Authorization: Bearer {API Key privada}` e `Accept: application/json`. A chave identifica a propriedade; não há `property_id` exigido na consulta documentada. Chave pública é para páginas públicas do ecossistema, não para o PMS. `ARTAX_PRIVATE_API_KEY` fica somente no servidor. Ainda não foi cadastrada/validada uma chave da Serra do Juá nesta revisão.
+API privada: `Authorization: Bearer {API Key privada}` e `Accept: application/json`. A chave identifica a propriedade; não há `property_id` exigido na consulta documentada. Chave pública é para páginas públicas do ecossistema, não para o PMS. `ARTAX_PRIVATE_API_KEY` e `ARTAX_PUBLIC_API_KEY` foram cadastradas nas variáveis privadas do Railway em 10/12/2026. A pública não é exposta automaticamente nem usada para autenticar o PMS.
 
-Mais de 100 chamadas em 60 segundos retorna 429; atingir 102 pode desabilitar a chave. O futuro cliente precisa de orçamento compartilhado de chamadas, cache e backoff; não repetir em loop respostas 401/429. O erro 422 pode trazer `details` por campo ou uma regra de negócio sem `details`.
+Mais de 100 chamadas em 60 segundos retorna 429; atingir 102 pode desabilitar a chave. `artax-client.mjs` usa GET em host fixo, timeout, cache, deduplicação de consultas concorrentes e orçamento de 40 chamadas/minuto por instância. A implantação atual usa uma réplica; antes de ampliar, compartilhar o orçamento entre réplicas. HTTP 429 pausa consultas por pelo menos 60 s; 401/403 pausa o cliente até corrigir a configuração e reiniciar o serviço. Não há retentativa automática. O erro 422 pode trazer `details` por campo ou uma regra de negócio sem `details`.
+
+## Consulta validada em 10/12/2026
+
+A chave fornecida foi aceita: `GET /room-types` e `GET /rateplans` retornaram HTTP 200, respectivamente com `room_types: []` e `rateplans: []`. Isso confirma autenticação, mas não identifica por si só o nome da propriedade nem comprova categorias/unidades e planos liberados. Habilitar e publicar os cadastros para a API no Artax e confirmar que a chave pertence à Serra do Juá.
+
+O painel, em Integrações, oferece teste administrativo autenticado, com origem/CSRF e intervalo mínimo de 60 s. O relatório guarda somente estado/contagens/data em `integrationChecks/artax`; não guarda chaves, dados de hóspedes ou resposta bruta. `node scripts/verify-artax.mjs --save`, executado com ambiente privado, faz a mesma checagem. Nenhuma reserva ou cobrança é criada.
+
+A API documenta leitura de categorias e suas unidades, planos e preços por período/ocupação em disponibilidade. Não há nas seções revisadas rotas para cadastrar categorias/quartos ou editar uma matriz diária de tarifas. O tarifário permanece no Artax; o site consulta os valores. O cliente de disponibilidade está preparado, mas ainda não é exposto ao visitante nem substitui a cotação de demonstração.
 
 Eventos: `booking_created`, `booking_confirmed`, `booking_hosted`, `booking_checkout`, `booking_canceled`, `booking_no_show`. O payload tem ID do evento e `data.booking_id`; consultar o estado autoritativo após autenticar a notificação. Deduplicar pelo ID do evento, preservando mudanças posteriores da mesma reserva.
 
@@ -58,8 +66,8 @@ A entrega precisa de 2xx em até cinco segundos; após sete tentativas com backo
 
 ## Pendências antes de operar
 
-1. Credencial privada da propriedade correta; categorias/UHs, planos, exigências cadastrais e métodos financeiros reais.
-2. Cliente HTTP e ligação da disponibilidade real à interface, com limites de chamadas e tratamento de 422.
+1. Confirmar o vínculo da chave à propriedade correta e publicar categorias/UHs e planos; conferir exigências cadastrais e métodos financeiros reais.
+2. Ligar o cliente de leitura à interface após receber os cadastros reais, mapear categorias e tratar respostas de disponibilidade/422.
 3. Homologar representação monetária, taxas, cupom e sinal/saldo. A documentação mistura `integer` em `room_units.*.price` e valores `number` em retornos; não presumir centavos nem arredondar silenciosamente.
 4. Definir criação, expiração, confirmação/cancelamento e compensação com o fornecedor. As seções revisadas não documentam endpoints de hold, liberação, confirmação por referência externa ou idempotency key na criação; as portas antigas de `checkout.mjs` não podem ser consideradas homologadas por essa documentação.
 5. Persistir intenção antes de qualquer POST. Timeout não autoriza repetir criação/pagamento; conciliar antes de tentar novamente. Integrar cobrança Cielo e pagamento validado, sem marcar `confirmed: true` por retorno do navegador.
