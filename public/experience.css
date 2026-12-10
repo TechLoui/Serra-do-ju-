@@ -162,7 +162,7 @@ body:has(dialog[open]) {
   object-fit: cover;
   object-position: center;
   opacity: 0;
-  transition: opacity 1s;
+  transition: opacity 0.32s;
 }
 .hero.video-ready .hero-video.is-active {
   opacity: 1;

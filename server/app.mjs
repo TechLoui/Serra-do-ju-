@@ -207,7 +207,9 @@ export async function createApp({
           ...headers,
           "Content-Type": type,
           "Content-Length": end - start + 1,
-          "Cache-Control": "no-cache",
+          "Cache-Control": /^\/assets\/hero\/[a-z]+-v\d+\.mp4$/.test(pathname)
+            ? "public, max-age=31536000, immutable"
+            : "no-cache",
           "Accept-Ranges": "bytes",
           ...(req.headers.range
             ? { "Content-Range": `bytes ${start}-${end}/${size}` }
@@ -222,7 +224,30 @@ export async function createApp({
         }
         return;
       }
-      const content = await readFile(resolved);
+      let content = await readFile(resolved);
+      if (path.basename(resolved) === "index.html") {
+        const isHome = pathname === "/" || pathname === "/index.html";
+        let videoEnabled = isHome && req.headers["save-data"] !== "on";
+        if (videoEnabled && services?.readSection) {
+          try {
+            videoEnabled =
+              (await services.readSection("content")).heroVideoEnabled !==
+              false;
+          } catch {
+            videoEnabled = false;
+          }
+        }
+        content = Buffer.from(
+          content
+            .toString("utf8")
+            .replace(
+              'data-initial-hero="/assets/hero/natureza-v1.mp4"',
+              videoEnabled
+                ? 'src="/assets/hero/natureza-v1.mp4" autoplay data-hero-enabled="true"'
+                : 'data-hero-enabled="false"',
+            ),
+        );
+      }
       send(req, res, 200, content, type, {
         "Cache-Control": "no-cache",
         ...(type === "video/mp4" ? { "Accept-Ranges": "bytes" } : {}),

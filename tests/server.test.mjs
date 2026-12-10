@@ -47,6 +47,28 @@ test("HEAD tem metadados e não envia o conteúdo da página", async () => {
   assert.ok(Number(response.headers.get("content-length")) > 0);
   assert.equal(await response.text(), "");
 });
+test("Hero recebe o primeiro trecho no HTML; páginas internas não iniciam vídeo de fundo", async () => {
+  const home = await (await fetch(origin + "/")).text();
+  assert.match(
+    home,
+    /src="\/assets\/hero\/natureza-v1\.mp4" autoplay data-hero-enabled="true"/,
+  );
+  const internal = await (await fetch(origin + "/galeria")).text();
+  assert.doesNotMatch(
+    internal,
+    /src="\/assets\/hero\/natureza-v1\.mp4" autoplay/,
+  );
+  const saver = await (
+    await fetch(origin + "/", { headers: { "Save-Data": "on" } })
+  ).text();
+  assert.doesNotMatch(saver, /src="\/assets\/hero\/natureza-v1\.mp4" autoplay/);
+  const response = await fetch(origin + "/assets/hero/natureza-v1.mp4", {
+    headers: { Range: "bytes=0-31" },
+  });
+  assert.equal(response.status, 206);
+  assert.match(response.headers.get("cache-control"), /immutable/);
+  assert.equal((await response.arrayBuffer()).byteLength, 32);
+});
 
 test("Filme original aceita HEAD e faixas exatas sem carregar o filme todo na resposta", async () => {
   const route = "/assets/gallery/filme-1-original.mp4";
@@ -72,6 +94,24 @@ test("Filme original aceita HEAD e faixas exatas sem carregar o filme todo na re
     headers: { Range: "bytes=999999999999-" },
   });
   assert.equal(invalid.status, 416);
+});
+test("Desativação do vídeo no CMS também vale para o autoplay inicial do HTML", async () => {
+  const disabled = await createApp({
+    services: { readSection: async () => ({ heroVideoEnabled: false }) },
+    env: {},
+  });
+  disabled.listen(0, "127.0.0.1");
+  await once(disabled, "listening");
+  try {
+    const html = await (
+      await fetch("http://127.0.0.1:" + disabled.address().port + "/")
+    ).text();
+    assert.match(html, /data-hero-enabled="false"/);
+    assert.doesNotMatch(html, /src="\/assets\/hero\/natureza-v1.mp4" autoplay/);
+  } finally {
+    disabled.closeAllConnections();
+    await new Promise((resolve) => disabled.close(resolve));
+  }
 });
 
 test("Caminhos privados, travessia e arquivos inexistentes não expõem o projeto", async () => {

@@ -128,7 +128,7 @@ test("Galeria salva metadados e remove imagens e vídeos ocultos da resposta pú
     data.photos.find((p) => p.id === value.photos[1].id).alt,
     "Detalhes do nosso bistrô",
   );
-  assert.equal(data.videos.length, 5);
+  assert.equal(data.videos.length, value.videos.length - 1);
 });
 test("Metadados não permitem importar URLs ou IDs fora do acervo", async () => {
   const value = sectionDefault("gallery");

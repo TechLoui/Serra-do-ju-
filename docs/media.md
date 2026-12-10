@@ -15,7 +15,11 @@ Ocultar uma mídia altera sua publicação, sem apagar o arquivo ou outros desta
 
 Até 500 novos arquivos além do acervo original. Cota da aplicação: 2 GiB por padrão, ajustável por MEDIA_QUOTA_BYTES e inferior à capacidade real do volume. O envio reserva margem de 80 MiB. Uma conversão roda por vez. O servidor inspeciona conteúdo, sem confiar no nome ou MIME. SVG, HTML e executáveis são recusados. Solicitações exigem sessão autorizada, origem e CSRF. Arquivos preparados aceitam HEAD/Range.
 
-A qualidade do vídeo é preservada por stream copy; metadados de arquivo são removidos. Codecs fora dos aceitos exigem exportação pelo responsável, sem compressão automática no servidor. A reprodução de HEVC/HDR depende do navegador, sistema e tela; não há troca silenciosa por cópia de menor qualidade. Somente a capa é redimensionada e, quando necessário, convertida para SDR. As seis filmagens do Drive usam versões `filme-N-original.mp4`, verificadas por hash dos fluxos de vídeo e áudio contra os MOV originais.
+A qualidade do vídeo é preservada por stream copy; metadados de arquivo são removidos. Codecs fora dos aceitos exigem exportação pelo responsável, sem compressão automática no servidor. A reprodução de HEVC/HDR depende do navegador, sistema e tela; não há troca silenciosa por cópia de menor qualidade. Somente a capa é redimensionada e, quando necessário, convertida para SDR. As nove filmagens do Drive usam versões `filme-N-original.mp4`, verificadas por hash dos fluxos de vídeo e áudio contra os MOV originais.
+
+Conferência dos três arquivos ZIP em 10/12/2026: nove MOV, sendo seis no lote `151135Z-1-002` e três no lote `151135Z-1-001`. Os IDs video-1 a video-6 foram preservados; leitura na acomodação, varanda e caminho na natureza são video-7 a video-9. `scripts/video-sources.mjs` fixa a correspondência para uma reordenação de nomes no disco não trocar os filmes já publicados. Overrides existentes no Firebase continuam valendo; os novos IDs entram no catálogo.
+
+A hero usa seis recortes de 4–6 segundos dos mesmos fluxos, sem áudio, em `/assets/hero/*-v1.mp4`. `prepare-hero-clips.mjs` confere o hash dos pacotes do trecho contra a origem. Cortar a duração reduz transferência sem recomprimir os quadros; os filmes completos continuam na galeria. O primeiro trecho usa HEVC de 8 bits, e a camada oculta fica pausada até a troca, reduzindo decodificações simultâneas. [Detalhes da reprodução](architecture.md).
 
 ## Persistência
 

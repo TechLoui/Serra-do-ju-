@@ -40,5 +40,26 @@
     "poster": "/assets/gallery/filme-6.webp",
     "mimeType": "video/mp4",
     "codec": "hevc"
+  },
+  {
+    "title": "Leitura na acomodação",
+    "src": "/assets/gallery/filme-7-original.mp4",
+    "poster": "/assets/gallery/filme-7.webp",
+    "mimeType": "video/mp4",
+    "codec": "hevc"
+  },
+  {
+    "title": "A varanda e a paisagem",
+    "src": "/assets/gallery/filme-8-original.mp4",
+    "poster": "/assets/gallery/filme-8.webp",
+    "mimeType": "video/mp4",
+    "codec": "hevc"
+  },
+  {
+    "title": "Caminhos na natureza",
+    "src": "/assets/gallery/filme-9-original.mp4",
+    "poster": "/assets/gallery/filme-9.webp",
+    "mimeType": "video/mp4",
+    "codec": "hevc"
   }
 ]
