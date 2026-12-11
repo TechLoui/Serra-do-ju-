@@ -6,17 +6,18 @@ import {createApp} from '../server/app.mjs';
 import {availabilityMarkup} from '../public/booking-availability.mjs';
 import {addDays} from '../public/domain.mjs';
 import {businessToday} from '../server/assistant-domain.mjs';
+import {roomPhotos,roomPhotosMarkup} from '../public/room-photos.mjs';
 const stay={arrival:addDays(businessToday(),3),departure:addDays(businessToday(),4),adults:2,kids:0,ages:[]};
 const room={id:8055,name:'Quarto confortável ',adults_max:3,kids_max:1,party_max:3,units:[{id:'40615',name:'Confortável(4)'}]};
 const site={rooms:{items:[{active:true,units:[4],description:'Acolhimento',photo:{src:'/media/categoria.webp',alt:'Quarto 4'}}]}};
 const client=(plans=[{id:5088,name:'Teste '}],data={})=>({roomTypes:async()=>[room],rateplans:async()=>plans,availability:async()=>data});
 const service=(artax=client(),readSite=async()=>site)=>createBookingCatalogue({artax,readSite});
 
-test('Catálogo conserva capacidade do PMS e associa foto somente à mesma lista de UHs',async()=>{
+test('Catálogo conserva capacidade do PMS e não substitui fotos Artax por imagens do CMS',async()=>{
  const data=await service().catalogue();
  assert.equal(data.categories[0].capacity.adults,3);
  assert.equal(data.categories[0].units[0].number,4);
- assert.equal(data.categories[0].photo.src,'/media/categoria.webp');
+ assert.equal(data.categories[0].photo,null);assert.deepEqual(data.categories[0].photos,[]);
  const other=await service(client(),async()=>({rooms:{items:[{...site.rooms.items[0],units:[1,2,3]}]}})).catalogue();
  assert.equal(other.categories[0].photo,null);
  assert.equal(data.bookingEnabled,false);
@@ -49,3 +50,5 @@ test('API pública consulta sem credenciais no cliente; escrita ou origem extern
 });
 
 test('Plano chamado Teste permanece elegível quando o Artax retorna oferta real para uma categoria cadastrada',async()=>{const data={8055:{5088:{room_type_id:8055,rateplan_id:5088,rateplan_name:'Teste',price:'5.00',allots:1,taxes:[]}}};const result=await service(client([{id:5088,name:'Teste'}],data)).availability(stay);assert.equal(result.offers[0].amountCents,500);assert.equal(result.available,true);});
+
+test('Fotos vêm somente da categoria Artax, sem imagens genéricas e com preview de todas',async()=>{const row={room_type_id:8055,rateplan_id:5088,rateplan_name:'Básico',price:540,allots:1,taxes:[],main_image:'https://images.example/room4.jpg',images:['https://images.example/room4.jpg','https://images.example/room4-b.jpg','javascript:alert(1)','https://images.example/room4-c.jpg','https://images.example/room4-d.jpg']};const data=await service(client([{id:5088,name:'Básico'}],{8055:{5088:row}})).availability(stay),c=data.categories[0];assert.equal(c.photos.length,4);assert.equal(c.photo.src,row.main_image);assert.equal(roomPhotos(c).length,4);assert.match(roomPhotosMarkup(c),/Ver todas as 4 fotos/);assert.equal(roomPhotosMarkup({id:'empty',photos:[],photo:null}),'');assert.doesNotMatch(roomPhotosMarkup(c),/javascript:/);});

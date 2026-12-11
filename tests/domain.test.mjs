@@ -17,6 +17,7 @@ test("Datas reais e virada de mês/ano são tratadas em UTC", () => {
   assert.equal(nightsBetween("2026-12-31", "2027-01-02"), 2);
   assert.equal(nightsBetween("2028-02-28", "2028-03-01"), 2);
 });
+test('Consulta aceita grupos acima de três adultos sem alterar capacidade de um quarto',()=>{const stay={arrival:'2026-12-12',departure:'2026-12-13',adults:12,kids:0,ages:[]};assert.equal(validateStay(stay,'2026-12-11'),'');assert.throws(()=>quoteDemo('garden',stay));});
 test("Reserva rejeita passado, saída inválida, prazo longo e ocupação inválida", () => {
   const today = "2026-12-09";
   const base = { arrival: "2026-12-10", departure: "2026-12-12", adults: 2 };
@@ -27,7 +28,7 @@ test("Reserva rejeita passado, saída inválida, prazo longo e ocupação invál
     { departure: "2026-12-09" },
     { departure: "2027-02-10" },
     { adults: 0 },
-    { adults: 5 },
+    { adults: 13 },
     { adults: 1.5 },
     { arrival: "invalid" },
   ])

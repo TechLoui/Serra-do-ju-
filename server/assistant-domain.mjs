@@ -1,4 +1,4 @@
-import { parseDate, validateStay } from "../public/domain.mjs";
+import { parseDate, validateStay, MAX_ADULTS } from "../public/domain.mjs";
 export const assistantFailure = (code, status = 400) =>
   Object.assign(new Error(code), { code, status });
 export const businessToday = () =>
@@ -96,7 +96,7 @@ export function patchDraft(draft, patch, { today = businessToday() } = {}) {
         value !== null &&
         (!Number.isInteger(value) ||
           value < (key === "adults" ? 1 : 0) ||
-          value > 4)
+          value > (key === "adults" ? MAX_ADULTS : 4))
       )
         throw assistantFailure("ASSISTANT_INVALID_DRAFT");
       next[key] = value;

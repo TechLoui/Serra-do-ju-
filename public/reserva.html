@@ -1,2 +1,41 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Sua reserva | Serra do Juá</title><link rel="icon" href="/assets/logo.png"><link rel="stylesheet" href="/reserva.css"><script type="module" src="/reserva.mjs"></script></head><body><header class="reservation-header"><a href="/" aria-label="Serra do Juá, início"><img src="/assets/logo.png" alt="Serra do Juá · hospedagem e natureza"></a><span>Seu tempo na Serra.</span><a href="/">Voltar ao site ↗</a></header><main id="reservation"><p role="status">Preparando seu planejamento…</p></main><footer>Serra do Juá · Pirenópolis, Goiás <span>Seus dados de cartão não passam pela conversa.</span></footer></body></html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Sua reserva | Serra do Juá</title><link rel="icon" href="/assets/logo.png"><link rel="stylesheet" href="/reserva.css"><script type="module" src="/reserva.mjs"></script><link rel="stylesheet" href="/room-photos.css"><link rel="stylesheet" href="/photo-preview.css"></head><body><header class="reservation-header"><a href="/" aria-label="Serra do Juá, início"><img src="/assets/logo.png" alt="Serra do Juá · hospedagem e natureza"></a><span>Seu tempo na Serra.</span><a href="/">Voltar ao site ↗</a></header><main id="reservation"><p role="status">Preparando seu planejamento…</p></main><footer>Serra do Juá · Pirenópolis, Goiás <span>Seus dados de cartão não passam pela conversa.</span></footer>    <dialog
+      id="gallery-dialog"
+      class="photo-preview"
+      aria-label="Fotografia ampliada"
+    >
+      <button
+        class="photo-preview-close"
+        aria-label="Fechar fotografia"
+        data-photo-close
+      >
+        <span aria-hidden="true">×</span>
+      </button>
+      <figure>
+        <img id="gallery-image" alt="" />
+      </figure>
+      <button
+        class="photo-preview-previous"
+        data-photo-previous
+        aria-label="Fotografia anterior"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m15 5-7 7 7 7" />
+        </svg>
+      </button>
+      <button
+        class="photo-preview-next"
+        data-photo-next
+        aria-label="Próxima fotografia"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m9 5 7 7-7 7" />
+        </svg>
+      </button>
+      <span
+        class="photo-preview-status"
+        role="status"
+        aria-live="polite"
+      ></span>
+    </dialog>
+</body></html>

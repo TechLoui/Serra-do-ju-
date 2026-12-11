@@ -1,3 +1,4 @@
+export const MAX_ADULTS = 12;
 export const DEMO_TODAY = "2026-12-09";
 export const rooms = [
   {
@@ -73,9 +74,9 @@ export function validateParty({ adults, kids = 0, ages = [] }) {
     adults === null ||
     !Number.isInteger(+adults) ||
     +adults < 1 ||
-    +adults > 4
+    +adults > MAX_ADULTS
   )
-    return "Escolha entre 1 e 4 adultos.";
+    return `Escolha entre 1 e ${MAX_ADULTS} adultos.`;
   if (
     kids === "" ||
     kids === null ||
