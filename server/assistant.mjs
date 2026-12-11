@@ -93,6 +93,7 @@ const summary = (d) => {
   const { email, phone, ...rest } = d;
   return { ...rest, emailInformado: !!email, telefoneInformado: !!phone };
 };
+export function explicitPaymentMethod(text){if(!/quero|prefiro|pagar|pagamento|continu|seguir|link|fechar|concluir|confirmar/iu.test(text))return null;let method=null;for(const match of text.matchAll(/\bpix\b|cart[aã]o|cr[eé]dito/giu)){const before=text.slice(Math.max(0,match.index-22),match.index);if(/(?:n[aã]o|sem|nunca|nem)\s+(?:(?:quero|prefiro|vou|pagar|usar|por|com|o)\s+){0,3}$/iu.test(before))continue;method=/pix/iu.test(match[0])?'pix':'credit';}return method;}
 export function createAssistant({
   store,
   model,
@@ -144,6 +145,7 @@ export function createAssistant({
     if(draft.kids===null&&!childMention)draft=patchDraft(draft,{kids:0,ages:[]});
     const suppliedName=explicitGuestName(text);
     if(suppliedName)draft=patchDraft(draft,suppliedName);
+    const suppliedPayment=explicitPaymentMethod(text);if(suppliedPayment)draft=patchDraft(draft,{paymentMethod:suppliedPayment});
     try {
       if (started.paused) {
         const session = await store.finish(sessionId, started.lease, {
@@ -293,6 +295,7 @@ FALTA PARA CONSULTAR: ${JSON.stringify(missingDraft(draft))}`,
                 };
               }
             } else if (call.function.name === "chamar_equipe") {
+              if(!/(?:atendente|humano|falar.{0,20}(?:equipe|pessoa)|cham[ae].{0,20}equipe)/iu.test(text)&&!(/^\s*(?:sim|pode|quero|por favor)[.!]?\s*$/iu.test(text)&&/(?:quer|deseja|posso).{0,30}(?:cham|falar).{0,30}(?:equipe|atendente|humano)[^?]*\?\s*$/iu.test(started.session.messages.findLast(m=>m.role==='assistant')?.text||''))){result={handoffRequested:false,message:'O cliente não solicitou atendimento humano. Continue o preenchimento; cartão pode receber o link de continuidade mesmo sem cobrança habilitada.'};messages.push({role:'tool',tool_call_id:call.id,content:JSON.stringify(result)});continue;}
               handoff = true;
               result = {
                 handoffRequested: true,
@@ -321,6 +324,8 @@ FALTA PARA CONSULTAR: ${JSON.stringify(missingDraft(draft))}`,
         }
       }
       if(suppliedName)draft=patchDraft(draft,suppliedName);
+      if(suppliedPayment)draft=patchDraft(draft,{paymentMethod:suppliedPayment});
+      if(suppliedPayment==='credit'&&continuation&&!handoff)continuationRequested=true;
       if(draft.kids===null&&!childMention)draft=patchDraft(draft,{kids:0,ages:[]});
       if(catalogue&&!handoff&&!missingDraft(draft).length&&/(valor|pre[çc]o|tarifa|disponib|reserv|pix|pagar|pagamento)/iu.test(text)){
         if(!verifiedAvailability){try{verifiedAvailability=await catalogue.availability(stayFromDraft(draft));}catch{}}

@@ -6,7 +6,7 @@ import { fakeFirestore } from "./helpers/firestore.mjs";
 import { memoryServices } from "./helpers/memory.mjs";
 import { createAssistantStore } from "../server/assistant-store.mjs";
 import { createDeepSeekClient } from "../server/deepseek-client.mjs";
-import { createAssistant } from "../server/assistant.mjs";
+import { createAssistant,explicitPaymentMethod } from "../server/assistant.mjs";
 import { createApp } from "../server/app.mjs";
 import {
   emptyDraft,
@@ -16,6 +16,7 @@ import {
   explicitGuestName,
 } from "../server/assistant-domain.mjs";
 const origin = "https://serra.example";
+test('Preferência explícita de cartão preserva o link mesmo com cobrança ainda desabilitada',async()=>{const f=setup([call('chamar_equipe',{}),final('O cartão está em preparação; não consigo gerar link.')]);let sent;const assistant=createAssistant({store:f.store,model:f.model,artax:{},readSection:f.services.readSection,origin,waitImpl:async()=>{},chatBooking:{sanitize:async(_,t)=>t,advance:async()=>null},continuation:{create:async value=>{sent=value;return{url:origin+'/reserva#continuar='+'a'.repeat(43)};}}});const {session}=await f.store.webSession();const r=await assistant.turn(session.id,{text:'Prefiro cartão de crédito. Envie o link com meus dados preenchidos.',requestId:requestId()});assert.equal(sent.draft.paymentMethod,'credit');assert.match(r.reply,/reserva#continuar=/);assert.equal(r.session.mode,'auto');assert.equal(explicitPaymentMethod('Não quero Pix. Prefiro cartão de crédito.'),'credit');assert.equal(explicitPaymentMethod('Não quero cartão, prefiro Pix.'),'pix');assert.equal(explicitPaymentMethod('Não quero Pix nem cartão.'),null);});
 test('IA Juá apresenta tarifa verificada, preserva o Pix integral e não pergunta espontaneamente por crianças ou pets',async()=>{const f=setup([final('Os valores ainda estão em preparação. Há crianças ou pets?')]);let consulted,saved;const assistant=createAssistant({store:f.store,model:f.model,artax:{},readSection:f.services.readSection,origin,waitImpl:async()=>{},catalogue:{availability:async stay=>{consulted=stay;return{offers:[{name:'Confortável Varanda',amountCents:54000}]};}},continuation:{create:async v=>{saved=v;return{url:origin+'/reserva#continuar='+'a'.repeat(43)};}}});const {session}=await f.store.webSession();await f.store.patch(session.id,{arrival:'2099-01-10',departure:'2099-01-11',adults:2},session.revision);const r=await assistant.turn(session.id,{text:'Qual o preço real do quarto? Quero continuar por Pix.',requestId:requestId()});assert.equal(consulted.kids,0);assert.deepEqual(consulted.ages,[]);assert.equal(saved.draft.paymentMethod,'pix');assert.match(r.reply,/540,00/);assert.match(r.reply,/reserva#continuar=/);assert.doesNotMatch(r.reply,/crian|pets|prepara|pendente/iu);assert.match(f.calls[0].messages[0].content,/Você é a IA Juá/);});
 test('Nome explicitamente apresentado é preservado sem inferir identidade a partir de função ou pedido',()=>{
  assert.deepEqual(explicitGuestName('Sou Pessoa de Teste. Quero continuar.'),{first_name:'Pessoa',last_name:'de Teste'});
