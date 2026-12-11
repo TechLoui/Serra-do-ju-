@@ -1,5 +1,6 @@
 import { esc, heading, icon, date } from "./admin-ui.mjs";
 import {assistantSettingsMarkup,captureAssistantSettings,assistantSettingsPatch,rhythmExample} from './assistant-settings.mjs';
+import {chatPaymentMarkup} from './chat-payment.mjs';
 const names = {
   connection: "Integração Piria",
   whatsapp: "WhatsApp",
@@ -55,7 +56,7 @@ const logMarkup = (messages) =>
   messages
     .map(
       (m) =>
-        `<article class="assistant-message is-${m.role === "user" ? "guest" : "serra"}"><small>${m.role === "user" ? "Cliente" : m.role === "operator" ? "Equipe" : "Assistente virtual"}${m.channel === "whatsapp" ? " · WhatsApp" : ""}</small><p>${esc(m.text)}</p></article>`,
+        `<article class="assistant-message is-${m.role === "user" ? "guest" : "serra"}"><small>${m.role === "user" ? "Cliente" : m.role === "operator" ? "Equipe" : "Assistente virtual"}${m.channel === "whatsapp" ? " · WhatsApp" : ""}</small><p>${esc(m.attachment?.kind==='pix'?m.text.replace(m.attachment.pix,''):m.text)}</p>${chatPaymentMarkup(m.attachment)}</article>`,
     )
     .join("");
 export function mountAdminAssistant({ root, api, notice, onDirty = () => {} }) {
@@ -117,7 +118,7 @@ export function mountAdminAssistant({ root, api, notice, onDirty = () => {} }) {
     $('#piria-context-time').textContent=value.context?.updatedAt?'Atualizado em '+new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short'}).format(new Date(value.context.updatedAt))+'. Publicações são verificadas automaticamente a cada minuto.':'Informações ainda não sincronizadas. Clique abaixo para atualizar.';
   }
   function simulationView() {
-    return `<div class="assistant-admin-grid"><section class="workspace-panel assistant-admin-chat"><p class="workspace-eyebrow">Ambiente de teste</p><h2>Converse antes de receber.</h2><p>Teste dúvidas e preenchimento. Esta conversa não envia mensagens pelo WhatsApp nem cria reservas ou pagamentos.</p><div class="assistant-messages" role="log" aria-label="Conversa de teste">${simulation ? logMarkup(simulation.messages) : ""}</div><form id="assistant-simulation-form" class="assistant-compose"><label class="sr-only" for="assistant-simulation-message">Mensagem de teste</label><textarea id="assistant-simulation-message" rows="2" maxlength="1800" placeholder="Ex.: somos 2 adultos e uma criança de 7 anos…" required></textarea><button type="submit" aria-label="Enviar mensagem de teste">${icon("arrow")}</button></form><p id="assistant-simulation-status" class="assistant-status">${simulation?.mode === "human" ? "O teste foi encaminhado ao modo humano. Inicie uma nova conversa para testar o agente novamente." : "As respostas são fornecidas pela IA Juá com as informações publicadas da pousada."}</p><button class="secondary-button" data-assistant-action="new-simulation">Nova conversa</button></section><section class="workspace-panel"><p class="workspace-eyebrow">Briefing do atendimento</p><h2>Cada detalhe, no lugar.</h2><div id="assistant-simulation-briefing">${simulation ? briefingMarkup(simulation.draft) : "<p>O resumo aparecerá conforme o cliente informar os detalhes.</p>"}</div></section></div>`;
+    return `<div class="assistant-admin-grid"><section class="workspace-panel assistant-admin-chat"><p class="workspace-eyebrow">Ambiente de teste</p><h2>Converse antes de receber.</h2><p>Este teste usa as integrações reais. Confirmar o Pix registra uma reserva e emite uma cobrança real. A conversa de teste não envia mensagens para telefones.</p><div class="assistant-messages" role="log" aria-label="Conversa de teste">${simulation ? logMarkup(simulation.messages) : ""}</div><form id="assistant-simulation-form" class="assistant-compose"><label class="sr-only" for="assistant-simulation-message">Mensagem de teste</label><textarea id="assistant-simulation-message" rows="2" maxlength="1800" placeholder="Ex.: somos 2 adultos e uma criança de 7 anos…" required></textarea><button type="submit" aria-label="Enviar mensagem de teste">${icon("arrow")}</button></form><p id="assistant-simulation-status" class="assistant-status">${simulation?.mode === "human" ? "O teste foi encaminhado ao modo humano. Inicie uma nova conversa para testar o agente novamente." : "As respostas são fornecidas pela IA Juá com as informações publicadas da pousada."}</p><button class="secondary-button" data-assistant-action="new-simulation">Nova conversa</button></section><section class="workspace-panel"><p class="workspace-eyebrow">Briefing do atendimento</p><h2>Cada detalhe, no lugar.</h2><div id="assistant-simulation-briefing">${simulation ? briefingMarkup(simulation.draft) : "<p>O resumo aparecerá conforme o cliente informar os detalhes.</p>"}</div></section></div>`;
   }
   function conversationsView() {
     return `<section class="workspace-panel"><div class="section-head"><div><p class="workspace-eyebrow">Continuidade do atendimento</p><h2>Quem está planejando chegar.</h2></div><button class="secondary-button" data-assistant-action="refresh">Atualizar ${icon("arrow")}</button></div><p>Até 50 atendimentos recentes. A equipe pode assumir a conversa, retomar o assistente ou bloquear respostas automáticas.</p><div class="assistant-conversations">${data.sessions.length ? data.sessions.map((s) => `<button type="button" data-assistant-session="${esc(s.id)}"><strong>${esc(s.name)}</strong><span>${esc(modeNames[s.mode] || s.mode)}</span><small>${s.channel === "whatsapp" ? "WhatsApp" : s.channel === "simulation" ? "Simulação" : "Site"} · ${date(s.updatedAt, true)}</small><small>${s.arrival ? date(s.arrival) : "Datas a informar"}${s.handoffRequested ? " · Solicitou equipe" : ""}</small></button>`).join("") : "<p>Os atendimentos aparecerão aqui quando alguém iniciar a conversa no site ou no WhatsApp.</p>"}</div></section>`;
@@ -156,8 +157,10 @@ export function mountAdminAssistant({ root, api, notice, onDirty = () => {} }) {
         updateWhatsApp({connection:data.whatsapp,agent:{enabled:data.whatsapp.enabled,dailyLimit:data.whatsapp.dailyLimit},context:data.piria.context});
         poll=setInterval(async()=>{if(busy||document.hidden)return;try{const value=await api('admin/assistant/whatsapp/status');if(!destroyed&&active==='whatsapp')updateWhatsApp(value);}catch{const note=$('#piria-wa-note');if(note)note.textContent='Não conseguimos atualizar agora. Tente Atualizar status.';}},6000);
       }
-      if (active === "simulation")
+      if (active === "simulation"){
         $("#assistant-simulation-form").addEventListener("submit", simulate);
+        poll=setInterval(async()=>{if(busy||!simulation||document.hidden)return;try{const value=await api("admin/assistant/sessions/"+simulation.id);if(!destroyed&&active==="simulation"&&value.session.revision!==simulation.revision){simulation=value.session;$(".assistant-messages").innerHTML=logMarkup(simulation.messages);$("#assistant-simulation-briefing").innerHTML=briefingMarkup(simulation.draft);}}catch{}},5000);
+      }
       if (active === "settings") {
         const form = $("#assistant-settings-form");
         form.addEventListener("input", () => {
@@ -206,7 +209,7 @@ export function mountAdminAssistant({ root, api, notice, onDirty = () => {} }) {
       $("#assistant-simulation-status").textContent =
         simulation.mode === "human"
           ? "Modo humano solicitado no teste. Nenhuma mensagem externa foi enviada."
-          : "Resumo atualizado. Nenhuma reserva ou cobrança foi criada.";
+          : value.session.messages.some(m=>m.attachment?.kind==='pix')?"Pix emitido. O recebimento será acompanhado automaticamente.":"Resumo atualizado. Confira as informações antes de confirmar.";
     } catch (e) {
       if (!destroyed && active === "simulation")
         $("#assistant-simulation-status").textContent = e.message;
@@ -272,6 +275,8 @@ export function mountAdminAssistant({ root, api, notice, onDirty = () => {} }) {
   async function click(event) {
     const b = event.target.closest("button");
     if (!b || busy) return;
+    if(b.hasAttribute("data-chat-confirm-pix")){$("#assistant-simulation-message").value="CONFIRMAR PIX";$("#assistant-simulation-form").requestSubmit();return;}
+    if(b.hasAttribute("data-chat-copy-pix")){void navigator.clipboard.writeText(b.closest(".chat-payment").querySelector("textarea").value).then(()=>b.textContent="Código copiado ✓");return;}
     if (b.dataset.assistantView) {
       active = b.dataset.assistantView;
       detailId = null;

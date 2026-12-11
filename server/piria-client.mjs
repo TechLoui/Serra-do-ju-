@@ -26,6 +26,7 @@ export function createPiriaClient({env=process.env,fetchImpl=fetch}={}){
   }
   return{
     configured,model:'piria-serra',provider:'piria',
+    async sendBookingNotice(value){return request(value,'/notifications');},
     async getWhatsApp(){return request(undefined,'/whatsapp');},
     async connectWhatsApp(){return request({confirm:true},'/whatsapp/connect');},
     async disconnectWhatsApp(){return request({confirm:true},'/whatsapp/disconnect');},

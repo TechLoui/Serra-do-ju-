@@ -193,7 +193,7 @@ export function createAssistantStore({ db, now = Date.now }) {
         return { session: s, lease: owner, paused: s.mode !== "auto" };
       });
     },
-    async finish(id, lease, { draft, text, handoffRequested = false }) {
+    async finish(id, lease, { draft, text, attachment, handoffRequested = false }) {
       return db.runTransaction(async (tx) => {
         const r = ref("assistantSessions", id),
           s = alive((await tx.get(r)).data());
@@ -208,6 +208,7 @@ export function createAssistantStore({ db, now = Date.now }) {
               id: randomUUID(),
               role: "assistant",
               text,
+              ...(attachment?{attachment}:{}),
               replyTo: pending.id,
               channel: pending.channel,
               at: new Date(now()).toISOString(),

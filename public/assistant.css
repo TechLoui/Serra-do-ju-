@@ -687,3 +687,5 @@
 @keyframes serra-chat-send {from{opacity:0;transform:translate(10px,8px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes serra-typing {0%,65%,100%{opacity:.4;transform:translateY(0)}32%{opacity:1;transform:translateY(-4px)}}
 @media(prefers-reduced-motion:reduce){.assistant-typing-bubble,.assistant-typing-bubble i,.stay-assistant .assistant-message.chat-arriving{animation:none;}}
+
+.chat-payment,.chat-payment-review,.chat-payment-status{margin-top:14px;max-width:100%;padding:14px;border:1px solid #cbd3bf;border-radius:14px;background:#f8faf3;color:#34442d}.chat-payment img{display:block;width:min(240px,100%);height:auto;margin:12px auto}.chat-payment label{display:block;font-size:14px}.chat-payment textarea{display:block;width:100%;max-width:100%;padding:10px;resize:vertical;font:13px/1.5 monospace;background:white;border:1px solid #cbd3bf;border-radius:8px}.chat-payment button,.chat-payment-review button{min-height:44px;padding:11px 16px;white-space:normal;border:0;border-radius:8px;background:#3e4e34;color:white;margin-top:10px;cursor:pointer}.chat-payment-status{font-weight:600}.assistant-message .chat-payment img{object-fit:contain}

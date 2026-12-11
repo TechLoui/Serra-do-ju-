@@ -167,6 +167,7 @@ export function publicAssistantSession(session) {
       text: m.text,
       at: m.at,
       channel: m.channel,
+      ...(m.attachment?{attachment:m.attachment}:{}),
     })),
     mode: session.mode,
     handoffRequested: session.handoffRequested,

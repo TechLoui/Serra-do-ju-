@@ -1,4 +1,5 @@
 
+import {chatPaymentMarkup} from './chat-payment.mjs';
 const errors = {
   PIRIA_NOT_CONFIGURED: "A IA Juá está em preparação. Você pode continuar pelo formulário.",
   PIRIA_UNAVAILABLE: "A IA Juá não conseguiu responder agora. Seu preenchimento continua salvo nesta página.",
@@ -120,7 +121,7 @@ export function mountAssistantPanel({
           ? "Equipe da Serra"
           : "IA Juá · Serra do Juá";
     const text = document.createElement("p");
-    const parts = message.text.split(/(https?:\/\/[^\s<>]+)/g);
+    const parts = (message.attachment?.kind==='pix'?message.text.replace(message.attachment.pix,''):message.text).split(/(https?:\/\/[^\s<>]+)/g);
     for (const part of parts) {
       try {
         const url = new URL(part.replace(/[).,]+$/g, ""));
@@ -135,6 +136,7 @@ export function mountAssistantPanel({
       text.append(document.createTextNode(part));
     }
     item.append(label, text);
+    item.insertAdjacentHTML('beforeend',chatPaymentMarkup(message.attachment));
     return item;
   }
   function drawMessages(messages){
@@ -300,6 +302,7 @@ export function mountAssistantPanel({
       input.focus({ preventScroll: true });
     }
   }
+  panel.addEventListener("click",event=>{const b=event.target.closest("button");if(!b)return;if(b.hasAttribute("data-chat-confirm-pix")){input.value="CONFIRMAR PIX";form.requestSubmit();}if(b.hasAttribute("data-chat-copy-pix")){const value=b.closest(".chat-payment").querySelector("textarea").value;void navigator.clipboard.writeText(value).then(()=>b.textContent="Código copiado ✓");}});
   form.addEventListener("submit", sendMessage);
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.shiftKey) {

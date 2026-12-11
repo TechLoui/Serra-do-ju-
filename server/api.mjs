@@ -98,6 +98,7 @@ export function createApi({
   piria,
   checkoutTest,
   continuation,
+  chatBooking,
 } = {}) {
   const piriaEnv={...env,CHECKOUT_TEST_ENABLED:env.PIRIA_CHECKOUT_ENABLED,CHECKOUT_TEST_ROOM_TYPE_ID:env.PIRIA_CHECKOUT_ROOM_TYPE_ID,CHECKOUT_TEST_RATEPLAN_ID:env.PIRIA_CHECKOUT_RATEPLAN_ID};
   const piriaControlled=services?.piriaCheckoutStore?createControlledCheckout({store:services.piriaCheckoutStore,payments:services.paymentStore,artax:artaxClient,bookings:createArtaxBookingClient({env}),pix:createPixClient({env}),env:piriaEnv,readSection:section=>services.readSection(section)}):null;
@@ -155,10 +156,11 @@ export function createApi({
         rateLimit(req);
         if(!services?.assistantStore||!assistant)throw fail(503,'ASSISTANT_NOT_CONFIGURED');
         const data=await body(req,6000);
-        if(Object.keys(data).some(k=>!['conversation','requestId','message','source'].includes(k))||!['whatsapp','simulation'].includes(data.source)||!/^[a-f0-9]{64}$/.test(data.conversation||''))throw fail(400,'ASSISTANT_INVALID_REQUEST');
+        if(Object.keys(data).some(k=>!['conversation','requestId','message','source','deliveryConversationId','contactPhone'].includes(k))||!['whatsapp','simulation'].includes(data.source)||!/^[a-f0-9]{64}$/.test(data.conversation||''))throw fail(400,'ASSISTANT_INVALID_REQUEST');
         const session=await services.assistantStore.forPiriaConversation(data.conversation,data.source);
+        if(chatBooking)await chatBooking.bind(session.id,{source:data.source,...(data.source==='whatsapp'?{deliveryConversationId:data.deliveryConversationId,contactPhone:data.contactPhone}:{})});
         const result=await assistant.turn(session.id,{text:data.message,requestId:data.requestId,channel:'whatsapp',externalTiming:true});
-        return json(req,res,200,{reply:result.reply,provider:'piria',exclusive:true,reservationCreated:false});
+        return json(req,res,200,{reply:result.reply,provider:'piria',exclusive:true,reservationCreated:!!result.attachment?.pmsBookingId,...(result.attachment?{attachment:result.attachment}:{})});
       }
       if(await continuationRoutes(req,res,pathname,json))return;
       if(['/api/booking/catalogue','/api/booking/availability','/api/booking/calendar'].includes(pathname)){

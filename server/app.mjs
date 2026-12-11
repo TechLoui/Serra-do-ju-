@@ -20,6 +20,7 @@ import {createControlledCheckout} from "./checkout-test.mjs";
 import {createArtaxBookingClient} from "./artax-booking.mjs";
 import {createPixClient} from "./pix-client.mjs";
 import {createBookingCatalogue} from './booking-catalogue.mjs';
+import {createChatBooking} from './chat-booking.mjs';
 import {createBookingContinuation} from './booking-continuation.mjs';
 import {publicSiteData,sectionDefault} from './cms.mjs';
 import {createRealBooking} from './real-booking.mjs';
@@ -104,6 +105,7 @@ export async function createApp({
   const catalogue=createBookingCatalogue({artax,readSite:()=>publicSiteData(services)}),readBilling=()=>services?services.readSection('billing'):sectionDefault('billing');
   const realBooking=realBookingService||createRealBooking({store:services?.realBookingStore,payments:services?.paymentStore,catalogue,readBilling,bookings:createArtaxBookingClient({env}),pix:createPixClient({env}),cielo:createCieloClient({env}),env});
   const continuation=createBookingContinuation({store:services?.continuationStore,catalogue,readBilling,realBooking,origin:env.APP_ORIGIN||'http://localhost:3000'});
+  const chatBooking=createChatBooking({store:services?.chatBookingStore,realBooking,catalogue,sendNotice:piria.sendBookingNotice?value=>piria.sendBookingNotice(value):null});
   const assistant = services?.assistantStore
     ? createAssistant({
         store: services.assistantStore,
@@ -111,6 +113,7 @@ export async function createApp({
         artax,
         catalogue,
         continuation,
+        chatBooking:services?.chatBookingStore?chatBooking:null,
         readSection: (section) => services.readSection(section),
         origin: env.APP_ORIGIN || "http://localhost:3000",
         dailyLimit: Math.min(
@@ -129,6 +132,7 @@ export async function createApp({
     piria,
     checkoutTest,
     continuation,
+    chatBooking,
   });
   const server = http.createServer(async (req, res) => {
     try {
@@ -329,6 +333,7 @@ export async function createApp({
     });
     server.once("close", () => clearInterval(timer));
   }
+  if(services?.chatBookingStore){let timer;const tick=()=>chatBooking.tick().catch(()=>console.error('Acompanhamento de Pix aguarda nova consulta.'));server.once('listening',()=>{void tick();timer=setInterval(()=>void tick(),10000);timer.unref();});server.once('close',()=>clearInterval(timer));}
   if(piria.configured&&piria.syncContext&&services?.assistantStore&&services.readSection){
     let syncTimer;
     const sync=async()=>{try{await piria.syncContext(await readPiriaContext({readSection:services.readSection,store:services.assistantStore}));}catch{/* A aba Piria permite revisar e repetir a sincronização. */}};

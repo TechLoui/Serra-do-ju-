@@ -8,6 +8,7 @@ import {createCheckoutTestStore} from "./checkout-test.mjs";
 import {createPiriaTicketStore} from './piria-checkout.mjs';
 import {createContinuationStore} from './booking-continuation.mjs';
 import {createRealBookingStore} from './real-booking.mjs';
+import {createChatBookingStore} from './chat-booking.mjs';
 import {
   defaultContent,
   mergeSection,
@@ -113,6 +114,7 @@ export function firebaseServices(env = process.env) {
     assistantStore: createAssistantStore({ db }),
     continuationStore: createContinuationStore(db),
     realBookingStore: createRealBookingStore(db),
+    chatBookingStore:createChatBookingStore(db),
     checkoutTestStore:createCheckoutTestStore({db}),
     piriaCheckoutStore:createCheckoutTestStore({db}),
     piriaTicketStore:createPiriaTicketStore(db),
