@@ -10,6 +10,7 @@ import { createAssistantRoutes } from "./assistant-api.mjs";
 import {readPiriaContext} from './piria-context.mjs';
 import {streamCheckout} from './checkout-stream.mjs';
 import {createBookingCatalogue} from './booking-catalogue.mjs';
+import {createPriceCalendar} from './price-calendar.mjs';
 import {createBookingContinuation,createContinuationRoutes} from './booking-continuation.mjs';
 import {
   validateCieloNotification,
@@ -105,6 +106,7 @@ export function createApi({
     attempts = new Map();
   const checkoutConnections=new Map();
   const bookingCatalogue=createBookingCatalogue({artax:artaxClient,readSite:()=>publicSiteData(services)});
+  const priceCalendar=createPriceCalendar({catalogue:bookingCatalogue});
   const bookingContinuation=continuation||createBookingContinuation({store:services?.continuationStore,catalogue:bookingCatalogue,readBilling:()=>services?services.readSection('billing'):sectionDefault('billing'),origin:env.APP_ORIGIN||'http://localhost:3000'});
   const continuationRoutes=createContinuationRoutes({continuation:bookingContinuation,env,readBody:body,checkOrigin});
   const bookingWindows=new Map();
@@ -159,13 +161,14 @@ export function createApi({
         return json(req,res,200,{reply:result.reply,provider:'piria',exclusive:true,reservationCreated:false});
       }
       if(await continuationRoutes(req,res,pathname,json))return;
-      if(pathname==='/api/booking/catalogue'||pathname==='/api/booking/availability'){
+      if(['/api/booking/catalogue','/api/booking/availability','/api/booking/calendar'].includes(pathname)){
         const now=Date.now(),address=req.socket.remoteAddress;
         for(const[k,v]of bookingWindows)if(v.until<now)bookingWindows.delete(k);
         const window=bookingWindows.get(address)||{count:0,until:now+60000};
         if(++window.count>30)throw fail(429,'TOO_MANY_ATTEMPTS');bookingWindows.set(address,window);
         try{
           if(pathname.endsWith('/catalogue')&&req.method==='GET')return json(req,res,200,await bookingCatalogue.catalogue());
+          if(pathname.endsWith('/calendar')&&req.method==='POST'){checkOrigin(req);return json(req,res,200,await priceCalendar.prices(await body(req,2000)));}
           if(pathname.endsWith('/availability')&&req.method==='POST'){
             checkOrigin(req);const data=await body(req,2000);
             if(Object.keys(data).length!==1||!Object.hasOwn(data,'stay'))throw fail(400,'BOOKING_INVALID_REQUEST');

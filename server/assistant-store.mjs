@@ -25,7 +25,7 @@ export const defaultAssistantConfig = () => ({
   whatsappEnabled: false,
   whatsappDailyLimit: 20,
   ...timingDefaults,
-  greeting:'Oi! Sou a Piria, assistente virtual da Serra do Juá. Podemos planejar sua estadia juntos. Conte os dias e quem vem com você.',
+  greeting:'Oi! Sou a IA Juá, assistente virtual da Serra do Juá. Podemos planejar sua estadia juntos. Conte os dias e quem vem com você.',
   useEmojis:true,
   responseLength:'concise',
   tone: "Receba com acolhimento e clareza. Faça uma pergunta por vez, sem insistência.",

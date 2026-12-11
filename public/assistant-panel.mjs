@@ -1,7 +1,7 @@
 
 const errors = {
-  PIRIA_NOT_CONFIGURED: "A Piria está em preparação. Você pode continuar pelo formulário.",
-  PIRIA_UNAVAILABLE: "A Piria não conseguiu responder agora. Seu preenchimento continua salvo nesta página.",
+  PIRIA_NOT_CONFIGURED: "A IA Juá está em preparação. Você pode continuar pelo formulário.",
+  PIRIA_UNAVAILABLE: "A IA Juá não conseguiu responder agora. Seu preenchimento continua salvo nesta página.",
   PIRIA_RATE_LIMIT: "Aguarde um instante antes de continuar a conversa.",
   PIRIA_SCOPE_INVALID: "Não foi possível validar o atendimento da pousada. Continue pelo formulário.",
   ASSISTANT_PAYMENT_DETAILS:
@@ -24,7 +24,7 @@ const errors = {
     "Este atendimento chegou ao limite de mensagens. A equipe pode ajudar você a continuar.",
 };
 let greeting =
-  "Oi! Sou a Piria, assistente virtual da Serra do Juá. Podemos planejar sua estadia juntos. Preencha ao lado ou me conte os dias e quem vem com você.";
+  "Oi! Sou a IA Juá, assistente virtual da Serra do Juá. Podemos planejar sua estadia juntos. Preencha ao lado ou me conte os dias e quem vem com você.";
 export function mountAssistantPanel({
   dialog,
   getDraft,
@@ -33,7 +33,7 @@ export function mountAssistantPanel({
 }) {
   const panel = document.querySelector("#booking-assistant");
   if (!panel) return;
-  panel.innerHTML = `<header class="stay-assistant-header"><span class="assistant-avatar" aria-hidden="true">✳</span><div><strong>Com você, em cada detalhe.</strong><span>Piria · Serra do Juá</span></div><span class="assistant-online">IA</span></header><p class="assistant-stage-note">Você preenche. A gente acompanha.</p><div class="assistant-messages" role="log" aria-label="Conversa com o assistente" aria-live="polite"></div><div class="assistant-status" role="status"></div><form class="assistant-compose"><label class="sr-only" for="stay-assistant-message">Sua mensagem para o assistente</label><textarea id="stay-assistant-message" maxlength="1800" rows="2" placeholder="Conte como imagina sua estadia…"></textarea><button type="submit" aria-label="Enviar mensagem ao assistente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 4 17 8-17 8 3-8-3-8Zm3 8h14"/></svg></button></form><div class="assistant-continuation" hidden><button type="button">Continuar no WhatsApp ↗</button><a hidden target="_blank" rel="noopener">Abrir WhatsApp com meu resumo ↗</a></div><p class="assistant-privacy">Ao iniciar o atendimento, sua conversa e seu resumo serão salvos por até 7 dias para acompanhar o planejamento da sua reserva com a Piria. Não envie dados de cartão.</p>`;
+  panel.innerHTML = `<header class="stay-assistant-header"><span class="assistant-avatar" aria-hidden="true">✳</span><div><strong>Com você, em cada detalhe.</strong><span>IA Juá · Serra do Juá</span></div><span class="assistant-online">IA</span></header><p class="assistant-stage-note">Você preenche. A gente acompanha.</p><div class="assistant-messages" role="log" aria-label="Conversa com o assistente" aria-live="polite"></div><div class="assistant-status" role="status"></div><form class="assistant-compose"><label class="sr-only" for="stay-assistant-message">Sua mensagem para o assistente</label><textarea id="stay-assistant-message" maxlength="1800" rows="2" placeholder="Conte como imagina sua estadia…"></textarea><button type="submit" aria-label="Enviar mensagem ao assistente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 4 17 8-17 8 3-8-3-8Zm3 8h14"/></svg></button></form><div class="assistant-continuation" hidden><button type="button">Continuar no WhatsApp ↗</button><a hidden target="_blank" rel="noopener">Abrir WhatsApp com meu resumo ↗</a></div><p class="assistant-privacy">Ao iniciar o atendimento, sua conversa e seu resumo serão salvos por até 7 dias para acompanhar o planejamento da sua reserva com a IA Juá. Não envie dados de cartão.</p>`;
   const $ = (s) => panel.querySelector(s),
     log = $(".assistant-messages"),
     status = $(".assistant-status"),
@@ -43,7 +43,7 @@ export function mountAssistantPanel({
   const tabs = document.createElement("nav");
   tabs.className = "assistant-mobile-tabs";
   tabs.setAttribute("aria-label", "Planejamento e conversa");
-  tabs.innerHTML = `<button type="button" data-stay-view="form" aria-selected="true">Seu planejamento</button><button type="button" data-stay-view="chat" aria-selected="false">Conversar com a Piria</button><button type="button" data-close-booking aria-label="Fechar reserva">×</button>`;
+  tabs.innerHTML = `<button type="button" data-stay-view="form" aria-selected="true">Seu planejamento</button><button type="button" data-stay-view="chat" aria-selected="false">Conversar com a IA Juá</button><button type="button" data-close-booking aria-label="Fechar reserva">×</button>`;
   dialog.prepend(tabs);
   let session,
     csrf,
@@ -61,7 +61,7 @@ export function mountAssistantPanel({
   let typingEnabled=true;
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   const typing=document.createElement('div');
-  typing.className='assistant-typing-bubble';typing.setAttribute('role','status');typing.setAttribute('aria-label','A Piria está digitando');
+  typing.className='assistant-typing-bubble';typing.setAttribute('role','status');typing.setAttribute('aria-label','A IA Juá está digitando');
   typing.innerHTML='<span aria-hidden="true"><i></i><i></i><i></i></span><small>Preparando sua resposta</small>';
   let linkToken = /^#assist=([\w-]{32})$/.exec(location.hash)?.[1] || null;
   if (linkToken)
@@ -118,7 +118,7 @@ export function mountAssistantPanel({
         ? "Você"
         : message.role === "operator"
           ? "Equipe da Serra"
-          : "Piria · Serra do Juá";
+          : "IA Juá · Serra do Juá";
     const text = document.createElement("p");
     const parts = message.text.split(/(https?:\/\/[^\s<>]+)/g);
     for (const part of parts) {
@@ -175,7 +175,7 @@ export function mountAssistantPanel({
     input.disabled = session?.mode === "blocked";
     panel.setAttribute("aria-busy", String(busy));
     status.classList.toggle('is-typing',busy&&typingEnabled);
-    if (busy) note(typingEnabled?"A Piria está digitando…":"A Piria está preparando sua resposta…");
+    if (busy) note(typingEnabled?"A IA Juá está digitando…":"A IA Juá está preparando sua resposta…");
     else if (errorMessage) note(errorMessage);
     else if (session?.mode === "human")
       note(

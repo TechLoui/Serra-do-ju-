@@ -16,9 +16,9 @@ export function createBookingCatalogue({artax,readSite,now=Date.now}){
   });
   return{provider:'artax',mode:'read_only',bookingEnabled:false,categories,commercialRateplanCount:plans.length,checkedAt:new Date(now()).toISOString()};
  }
- async function availability(stay){
+ async function availability(stay,{catalogueView}={}){
   if(!stay||Object.keys(stay).some(k=>!['arrival','departure','adults','kids','ages'].includes(k))||typeof stay.adults!=='number'||typeof stay.kids!=='number'||validateStay(stay,businessToday()))throw fail('BOOKING_INVALID_STAY',400);
-  const [view,data,plans]=await Promise.all([catalogue(),artax.availability(stay),artax.rateplans()]);
+  const [view,data,plans]=await Promise.all([catalogueView?structuredClone(catalogueView):catalogue(),artax.availability(stay),artax.rateplans()]);
   const validPlans=new Set(plans.map(p=>p.id));
   const byId=new Map(view.categories.map(c=>[c.id,c]));
   const rows=Object.values(data||{}).flatMap(row=>Object.values(row||{}));

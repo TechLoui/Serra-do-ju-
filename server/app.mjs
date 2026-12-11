@@ -99,7 +99,7 @@ export async function createApp({
 } = {}) {
   const root = await realpath(publicRoot);
   if (env.MEDIA_STORAGE_PATH) await mediaStore.info();
-  const artax = artaxClient || createArtaxClient({ env }),
+  const artax = artaxClient || createArtaxClient({ env,maxRequestsPerMinute:90 }),
     piria = piriaClient || createPiriaClient({ env });
   const catalogue=createBookingCatalogue({artax,readSite:()=>publicSiteData(services)}),readBilling=()=>services?services.readSection('billing'):sectionDefault('billing');
   const realBooking=realBookingService||createRealBooking({store:services?.realBookingStore,payments:services?.paymentStore,catalogue,readBilling,bookings:createArtaxBookingClient({env}),pix:createPixClient({env}),cielo:createCieloClient({env}),env});

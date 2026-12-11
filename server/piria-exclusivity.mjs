@@ -1,5 +1,5 @@
 const fold=value=>String(value||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
-export const exclusiveReply='Neste canal, a Piria atende exclusivamente a Serra do Juá e os serviços da pousada. Posso ajudar com a sua estadia, consultar outras datas ou registrar atendimento com a equipe.';
+export const exclusiveReply='Neste canal, a IA Juá atende exclusivamente a Serra do Juá e os serviços da pousada. Posso ajudar com a sua estadia, consultar outras datas ou registrar atendimento com a equipe.';
 export function asksForCompetitor(value){
   const s=fold(value);
   const service=/pousad|hote[il]|hotel|hospedag|chale|resort|hostel|airbnb|restauran|bistro|massag|spa\b|alimentacao|bem.estar|lazer|accommodation|lodging|restaurant/;

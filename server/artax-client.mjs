@@ -7,6 +7,7 @@ export function createArtaxClient({
   env = process.env,
   fetchImpl = fetch,
   now = Date.now,
+  maxRequestsPerMinute = 40,
 } = {}) {
   const key = env.ARTAX_PRIVATE_API_KEY?.trim();
   const cache = new Map(),
@@ -28,7 +29,7 @@ export function createArtaxClient({
         count = 0;
       }
       // Margem sob o limite de 100/min do fornecedor; uma instância por serviço.
-      if (count >= 40) throw fail("ARTAX_LOCAL_RATE_LIMIT");
+      if (count >= Math.min(90,Math.max(1,maxRequestsPerMinute))) throw fail("ARTAX_LOCAL_RATE_LIMIT");
       count++;
       let response;
       try {
