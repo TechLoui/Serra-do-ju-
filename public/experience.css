@@ -2314,3 +2314,6 @@ body:has(#cookie-banner:not([hidden])) .booking-float {
  .hero h1 br {display:none;}
  .hero-discover {bottom:12px;}
 }
+
+/* Filmes com mais presença na composição ampla. */
+@media(min-width:761px){.home-films-grid,.home-films-footer{max-width:1080px}.home-films-grid{gap:24px}.home-films-heading{max-width:1180px}}
