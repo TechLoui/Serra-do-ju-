@@ -47,3 +47,13 @@ Validar tarifas, capacidade, horários, cancelamento e desconto Pix. Finalizar a
 O checkout técnico permanece restrito à categoria 8053, plano 5088, um adulto, sem crianças e total exato de R$ 5. A categoria técnica 8053 não consta mais no catálogo consultado. Nenhuma restrição foi relaxada para usar categorias comerciais como teste. Nenhuma reserva, Pix, cobrança ou baixa no Artax foi criada neste ensaio.
 
 Validação automatizada local: 153 testes do Serra do Juá passaram, sem falhas ou testes ignorados, e sintaxe verificada. Na Piria, 15 testes relevantes passaram, incluindo o bloqueio do checkout técnico e a exclusividade dos cards. As mudanças deste ensaio permanecem locais, sem deploy.
+
+## Publicação e verificação da continuidade — 11/12/2026
+
+O ensaio acima foi sucedido pela publicação do site e do painel (`956726e`) e pela correção final de preservação do nome (`26324eb`). Deploy da correção: `fffdb40a-9cfd-41b3-bda1-1e6d345ad1bc`, SUCCESS. A integração da Piria foi conciliada com a frente atual, publicada na branch `codex/serra-continuation-publish` (`28b161d`) e no deploy `1ffcc4b0-d57e-4879-ab67-b7cc44ef7322`, SUCCESS.
+
+Em produção, motor, Piria pública e preview do agente de WhatsApp geraram a continuação para `/reserva`, com nome, datas, hóspedes e cartão preservados. A preferência `credit` abre a etapa de pagamento; a página permite revisar os dados. Sessões recuperadas e reuso de token recusado (410); painel anônimo e ponte privada sem credencial recusados (401). A conversa do site também retornou o link e manteve o preenchimento. No preview WhatsApp não houve transporte de mensagem para telefone real. Pareamento físico e ativação do agente permanecem necessários.
+
+Suíte final do site: 158 testes passaram, sem falhas ou testes ignorados; sintaxe conferida. Piria conciliada: 1.162 testes passaram. Os testes conectados não criaram reserva, Pix, cobrança ou baixa financeira.
+
+A verificação Cielo em produção retornou SOP OAuth `invalid_client` (HTTP 400) e `CIELO_3DS_REGISTRATION_MISSING`. A continuidade publicada não implementa autorização/captura comercial nem libera coleta de PAN/CVV. Além das tarifas e ofertas Artax, faltam corrigir a autenticação SOP, completar o cadastro 3DS e implementar/homologar o pagamento comercial. Não apresentar a etapa de cartão como cobrança operacional. Veja o [roteiro de apresentação e conexão do WhatsApp](railway.md).
