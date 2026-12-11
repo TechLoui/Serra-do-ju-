@@ -1,3 +1,4 @@
+import {guestCounter,mountGuestCounters} from './guest-counter.mjs';
 import {
   validateInstallmentPolicy,
   installmentOptions,
@@ -50,8 +51,8 @@ const controlledCheckout = new URLSearchParams(location.search).get('checkout') 
 let stay = {
   arrival: "",
   departure: "",
-  adults: null,
-  kids: null,
+  adults: 1,
+  kids: 0,
   ages: [],
 };
 let booking = {
@@ -123,7 +124,7 @@ function readSearch() {
 syncSearch();
 $("#search-guests")?.addEventListener("click", () => {
   openBooking();
-  $("#modal-adults").focus();
+  $('[data-guest-counter] [data-guest-delta="1"]').focus();
 });
 $("#arrival")?.addEventListener("change", () => {
   const value = $("#arrival").value;
@@ -216,7 +217,7 @@ function renderBooking() {
   ];
   let html = `<div class="checkout-header"><img src="assets/logo.png" alt="Serra do Juá"><span>Seu descanso começa aqui</span><button class="icon-button" aria-label="Fechar reserva" data-close-booking>${icon("close")}</button></div><nav class="reservation-progress" aria-label="Etapas da reserva"><ol>${steps.map(([title, name], index) => `<li class="${booking.step === index ? "active" : booking.step > index ? "complete" : ""}">${index < booking.step && booking.step < 4 ? `<button type="button" data-book-step="${index}" aria-label="Voltar para ${title.toLowerCase()}">${icon("check")}<span>${title}</span></button>` : `<span ${booking.step === index ? 'aria-current="step"' : ""}>${icon(booking.step > index ? "check" : name)}<span>${title}</span></span>`}</li>`).join("")}</ol></nav><div class="checkout-body">`;
   if (booking.step === 0) {
-    html += `<div class="stay-step-layout"><div class="stay-step-form"><h2>Quando a gente <em>recebe você?</em></h2><form id="modal-stay-form" novalidate><div class="stay-date-grid"><label class="field">${icon("calendar")}<span>Chegada</span><input name="arrival" id="modal-arrival" type="date" min="${localISO()}" value="${esc(stay.arrival)}" required></label><label class="field">${icon("calendar")}<span>Partida</span><input name="departure" id="modal-departure" type="date" min="${addDays(parseDate(stay.arrival) ? stay.arrival : localISO(), 1)}" value="${esc(stay.departure)}" required></label></div><fieldset class="stay-party"><legend>Quem vem?</legend><div class="stay-party-grid"><label class="field"><span>Adultos</span><select name="adults" id="modal-adults" required><option value="" disabled ${stay.adults === null ? "selected" : ""}>Selecione</option>${Array.from({length:MAX_ADULTS},(_,i)=>i+1).map((n) => `<option value="${n}" ${stay.adults === n ? "selected" : ""}>${n} adulto${n === 1 ? "" : "s"}</option>`).join("")}</select></label><label class="field"><span>Crianças</span><select name="kids" id="modal-kids" required><option value="" disabled ${stay.kids === null ? "selected" : ""}>Selecione</option>${[0, 1, 2, 3, 4].map((n) => `<option value="${n}" ${stay.kids === n ? "selected" : ""}>${n === 0 ? "Nenhuma" : n + " criança" + (n === 1 ? "" : "s")}</option>`).join("")}</select></label></div><div id="child-ages">${childAgesHTML()}</div></fieldset>${priceCalendarMarkup()}<div class="stay-duration" id="stay-duration" aria-live="polite">${stayDurationLabel()}</div><p class="form-error" id="modal-stay-error" role="alert"></p><button class="button stay-continue" type="submit">Escolher acomodação</button><p class="stay-reassurance">${icon("lock")} Sem cobrança nesta etapa.</p></form></div><aside class="stay-step-photo"><img src="assets/balcony.webp" alt="Uma rede na varanda da Serra do Juá"><div><svg aria-hidden="true"><use href="#i-sun"/></svg><p>Um horizonte.<br>Dois respiros leves.<br><em>Tempo para vocês.</em></p><span>Pirenópolis · Goiás</span></div></aside></div>`;
+    html += `<div class="stay-step-layout"><div class="stay-step-form"><h2>Quando a gente <em>recebe você?</em></h2><form id="modal-stay-form" novalidate><div class="stay-date-grid"><label class="field">${icon("calendar")}<span>Chegada</span><input name="arrival" id="modal-arrival" type="date" min="${localISO()}" value="${esc(stay.arrival)}" required></label><label class="field">${icon("calendar")}<span>Partida</span><input name="departure" id="modal-departure" type="date" min="${addDays(parseDate(stay.arrival) ? stay.arrival : localISO(), 1)}" value="${esc(stay.departure)}" required></label></div><fieldset class="stay-party"><legend>Quem vem?</legend><div class="stay-party-grid">${guestCounter({name:"adults",id:"modal-adults",label:"Adultos",min:1,max:MAX_ADULTS,value:stay.adults})}${guestCounter({name:"kids",id:"modal-kids",label:"Crianças",min:0,max:4,value:stay.kids})}</div><div id="child-ages">${childAgesHTML()}</div></fieldset>${priceCalendarMarkup()}<div class="stay-duration" id="stay-duration" aria-live="polite">${stayDurationLabel()}</div><p class="form-error" id="modal-stay-error" role="alert"></p><div class="stay-step-actions"><button class="button stay-continue" type="submit">Ver acomodações <span aria-hidden="true">↗</span></button><p class="stay-reassurance">${icon("lock")} Sem cobrança nesta etapa.</p></div></form></div><aside class="stay-step-photo"><img src="assets/balcony.webp" alt="Uma rede na varanda da Serra do Juá"><div><svg aria-hidden="true"><use href="#i-sun"/></svg><p>Um horizonte.<br>Dois respiros leves.<br><em>Tempo para vocês.</em></p><span>Pirenópolis · Goiás</span></div></aside></div>`;
   } else if (booking.step === 1) {
     html += `<h2>Escolha o seu ninho.</h2><div class="stay-summary"><span>${icon("calendar")}${dateLabel(stay.arrival)} a ${dateLabel(stay.departure)}</span><span>${icon("people")}${esc(partyLabel(stay, true))}</span><button class="text-link" data-change-dates>Alterar hóspedes e datas</button></div>`;
     void loadAvailability();
@@ -232,6 +233,7 @@ function renderBooking() {
   }
   html += "</div>";
   $("#booking-content").innerHTML = html;
+  mountGuestCounters($("#booking-content"));
   mountPriceCalendar($("#booking-content"),{readStay:()=>assistantDraft(),onSelect:dates=>{stay={...stay,...dates};syncSearch();renderBooking();}});
   bookingDialog.dispatchEvent(new Event("booking:render"));
   bookingDialog.scrollTop = 0;

@@ -1,0 +1,15 @@
+.guest-counter{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding:14px 0;color:#384331;font-family:var(--label,Arial,sans-serif);border-bottom:1px solid #dce0d2}
+.guest-counter-label{font-size:16px;font-weight:500;line-height:1.4}
+.guest-counter-controls{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.guest-counter-controls button{display:grid;place-items:center;width:44px;height:44px;min-height:44px;padding:0;border:1px solid #b8c1aa;border-radius:50%;background:#fffef8;color:#3c4935;font:26px/1 Arial,sans-serif;cursor:pointer;touch-action:manipulation;transition:background .18s,transform .18s}
+.guest-counter-controls button:hover:not(:disabled){background:#e8edde}
+.guest-counter-controls button:active:not(:disabled){transform:scale(.93)}
+.guest-counter-controls button:disabled{opacity:.35;cursor:default}
+.guest-counter-controls button:focus-visible{outline:3px solid #ab9358;outline-offset:3px}
+.guest-counter-controls output{display:block;width:30px;text-align:center;font:500 20px/1.3 var(--label,Arial,sans-serif);font-variant-numeric:tabular-nums}
+#modal-stay-form .stay-party-grid{grid-template-columns:1fr;gap:0}
+#modal-stay-form .stay-party{margin-top:20px}
+#modal-stay-form .stay-party legend{font-size:16px;margin-bottom:0}
+#modal-stay-form .child-age-grid{margin-top:12px}
+.reservation-panel .form-grid>.guest-counter{grid-column:1/-1}
+@media(prefers-reduced-motion:reduce){.guest-counter-controls button{transition:none}}

@@ -44,7 +44,7 @@ export function mountAssistantPanel({
   const tabs = document.createElement("nav");
   tabs.className = "assistant-mobile-tabs";
   tabs.setAttribute("aria-label", "Planejamento e conversa");
-  tabs.innerHTML = `<button type="button" data-stay-view="form" aria-selected="true">Seu planejamento</button><button type="button" data-stay-view="chat" aria-selected="false">Conversar com a IA Juá</button><button type="button" data-close-booking aria-label="Fechar reserva">×</button>`;
+  tabs.innerHTML = `<button type="button" data-stay-view="form" aria-selected="true">Planejamento</button><button type="button" data-stay-view="chat" aria-selected="false">Conversar com IA Juá</button><button type="button" data-close-booking aria-label="Fechar reserva">×</button>`;
   dialog.prepend(tabs);
   let session,
     csrf,

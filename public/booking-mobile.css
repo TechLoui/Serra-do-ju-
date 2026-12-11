@@ -1,0 +1,54 @@
+/* Card de reserva: moldura visível, navegação fixa e conteúdo com rolagem própria. */
+@media(max-width:900px){
+  body:has(#booking-dialog[open]){overflow:hidden}
+  #booking-dialog[open]{display:flex;flex-direction:column;width:calc(100% - 24px);max-width:540px;height:min(760px,calc(100dvh - 28px));max-height:calc(100dvh - 28px);margin:auto;padding:0;overflow:hidden;border:1px solid #e1e4d5;border-radius:24px;box-shadow:0 24px 90px #14201566}
+  #booking-dialog::backdrop{background:#18241bb8;backdrop-filter:blur(9px)}
+  #booking-dialog .assistant-mobile-tabs:not([hidden]){position:static;flex-shrink:0;gap:5px;padding:12px 10px;background:#f5f5ee;border-bottom:1px solid #dde1d2}
+  #booking-dialog .assistant-mobile-tabs button{font-size:13px;padding:9px 7px;min-height:44px;line-height:1.3}
+  #booking-dialog .assistant-mobile-tabs button[data-close-booking]{flex-basis:36px;min-width:36px;font-size:26px}
+  #booking-dialog .reservation-workspace{flex:1;min-height:0;height:auto;overflow:hidden;display:block}
+  #booking-dialog #booking-content{display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden}
+  #booking-dialog.assisted-booking .checkout-header{display:none}
+  #booking-dialog .checkout-header{flex-shrink:0;position:static;padding:8px 18px}
+  #booking-dialog .reservation-progress{position:static;flex-shrink:0;padding:0 16px;background:#f5f5ee}
+  #booking-dialog .reservation-progress ol{gap:8px}
+  #booking-dialog .reservation-progress li{padding:12px 0 10px}
+  #booking-dialog .reservation-progress li>span,#booking-dialog .reservation-progress li>button{font:11px/1.3 var(--label);gap:5px;min-width:0}
+  #booking-dialog .reservation-progress svg{width:18px;height:18px}
+  #booking-dialog .checkout-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:20px 18px;scroll-padding-block:20px 110px}
+  #booking-dialog .stay-step-form h2,#booking-dialog .checkout-body h2{font-size:clamp(25px,6.5vw,32px);line-height:1.15;white-space:normal;text-wrap:balance;margin:0 0 20px}
+  #booking-dialog .stay-date-grid{gap:10px}
+  #booking-dialog .stay-step-form .field{font-size:15px;line-height:1.4;row-gap:8px;margin-bottom:0}
+  #booking-dialog .stay-date-grid input[type=date]{font-size:16px;min-height:50px;padding:12px 8px;border-radius:10px;background:#fffef9}
+  #booking-dialog .stay-party{margin-top:20px}
+  #booking-dialog .stay-party legend{font:500 15px/1.4 var(--label)}
+  #booking-dialog .guest-counter{padding:12px 0}
+  #booking-dialog .child-ages-help{font-size:14px;line-height:1.5;margin:16px 0 10px}
+  #booking-dialog .child-age-grid{gap:12px 10px}
+  #booking-dialog .child-age-grid .field select{font-size:16px;min-height:48px;padding:10px 8px;border-radius:10px}
+  #booking-dialog .stay-duration{font-size:16px;line-height:1.5;margin:16px 0 8px}
+  #booking-dialog .form-error:empty{display:none}
+  #booking-dialog .stay-step-actions{position:sticky;bottom:-20px;z-index:2;margin:14px -18px -20px;padding:12px 18px 14px;background:#f5f5eef5;border-top:1px solid #dce0d2;backdrop-filter:blur(12px)}
+  #booking-dialog .stay-continue{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:50px;padding:14px 18px;border-radius:12px;font:500 13px/1.4 var(--label);letter-spacing:.055em}
+  #booking-dialog .stay-continue>span{font-size:20px}
+  #booking-dialog .stay-reassurance{font-size:12px;line-height:1.4;margin:9px 0 0;display:flex;justify-content:center;gap:6px;align-items:center}
+  #booking-dialog .stay-reassurance svg{width:13px;height:13px}
+  #booking-dialog.show-assistant-chat #booking-content{display:none}
+  #booking-dialog .stay-assistant{height:100%;min-height:0;max-height:100%;padding:18px 16px 14px;overflow:hidden}
+  #booking-dialog .assistant-messages{min-height:0}
+  #booking-dialog .assistant-stage-note{margin:12px 0 10px;padding-bottom:10px}
+  #booking-dialog .assistant-privacy{font-size:11px;line-height:1.4;margin-top:8px}
+  #booking-dialog .assistant-status{min-height:0;padding-block:6px}
+  #booking-dialog .assistant-compose textarea{font-size:16px}
+  #booking-dialog .price-calendar-trigger{margin-block:18px;font-size:14px}
+}
+@media(max-width:360px){
+  #booking-dialog[open]{width:calc(100% - 16px);max-height:calc(100dvh - 20px);height:min(760px,calc(100dvh - 20px));border-radius:20px}
+  #booking-dialog .assistant-mobile-tabs button{font-size:12px;padding-inline:5px}
+  #booking-dialog .checkout-body{padding-inline:14px}
+  #booking-dialog .stay-step-actions{margin-inline:-14px;padding-inline:14px}
+  #booking-dialog .stay-step-form h2{font-size:25px}
+  #booking-dialog .stay-date-grid{grid-template-columns:1fr}
+  #booking-dialog .reservation-progress{padding-inline:10px}
+  #booking-dialog .reservation-progress li>span,#booking-dialog .reservation-progress li>button{font-size:10px}
+}
