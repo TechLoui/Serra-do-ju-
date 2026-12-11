@@ -1,13 +1,14 @@
 import { siteData } from "./site-data.mjs";
 import { heroScenes } from "./hero-scenes.mjs";
 import { createHeroPlayer } from "./hero-player.mjs";
+import {compactVideoPreferred} from './video-delivery.mjs';
 import "./moments.mjs";
+import './home-films.mjs';
 const home = location.pathname === "/" || location.pathname === "/index.html";
 const hero = document.querySelector(".hero");
 if (home && hero) {
   const first = document.querySelector("#hero-video"),
-    second = first.cloneNode(false),
-    control = document.querySelector("#hero-playback");
+    second = first.cloneNode(false);
   second.removeAttribute("id");
   second.removeAttribute("src");
   second.removeAttribute("autoplay");
@@ -26,6 +27,7 @@ if (home && hero) {
     revealed = true;
     clearTimeout(fallback);
     clearTimeout(revealTimer);
+    revealTimer=null;
     hero.classList.remove("hero-intro-pending");
     hero.classList.add("hero-intro-started");
   }
@@ -39,20 +41,13 @@ if (home && hero) {
     !document.hidden &&
     !document.querySelector("dialog[open]") &&
     !document.body.classList.contains("menu-open");
-  function button(active) {
-    const playing = !active.paused && canRun();
-    control.setAttribute(
-      "aria-label",
-      playing ? "Pausar vídeo de fundo" : "Reproduzir vídeo de fundo",
-    );
-    control.setAttribute("aria-pressed", String(playing));
-    control.querySelector("span").textContent = playing ? "Ⅱ" : "▶";
-  }
+  const scenes=heroScenes.map(scene=>({...scene,src:compactVideoPreferred()?scene.compactSrc:scene.src}));
+  // Evita baixar outra versão da abertura durante a hidratação.
+  if(first.getAttribute('src'))scenes[0].src=first.getAttribute('src');
   const player = createHeroPlayer({
     layers: [first, second],
-    scenes: heroScenes,
+    scenes,
     canRun,
-    onState: button,
     onFrame() {
       hero.classList.add("video-ready");
       if (!revealed && !revealTimer) revealTimer = setTimeout(reveal, 180);
@@ -61,11 +56,6 @@ if (home && hero) {
   });
   if (!canRun()) first.pause();
   player.sync();
-  control.hidden = !enabled;
-  control.addEventListener("click", () => {
-    requested = player.active.paused;
-    player.sync();
-  });
   reduce.addEventListener("change", () => {
     requested = !reduce.matches && !navigator.connection?.saveData;
     if (reduce.matches) reveal();
@@ -74,8 +64,9 @@ if (home && hero) {
   new IntersectionObserver(
     ([entry]) => {
       visible = entry.isIntersecting;
-      document.body.classList.toggle("hero-in-view", visible);
+      if(!visible&&revealed&&!reduce.matches){revealed=false;clearTimeout(revealTimer);revealTimer=null;hero.classList.remove('hero-intro-started');hero.classList.add('hero-intro-pending');}
       player.sync();
+      if(visible&&!canRun())reveal();
     },
     { threshold: 0.12 },
   ).observe(hero);
@@ -90,7 +81,6 @@ if (home && hero) {
   siteData.then((data) => {
     configured = true;
     enabled = data.content.heroVideoEnabled !== false;
-    control.hidden = !enabled;
     if (!enabled || !requested) reveal();
     player.sync();
   });

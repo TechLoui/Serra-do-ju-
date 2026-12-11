@@ -9,6 +9,7 @@ const paths = {
   gallery: "M3 4h18v16H3zM3 17l5-6 5 5 3-3 5 5M15 8h.01",
   rooms: "M3 18V8M21 18V8M3 13h18v5M6 13V7h5v6M13 13V7h5v6M3 20v-2M21 20v-2",
   faq: "M4 4h16v13h-9l-6 4v-4H4zM10 8a2 2 0 1 1 3 2c-1 1-1 1-1 2M12 14h.01",
+  assistant: "M4 4h16v13h-9l-6 4v-4H4zM8 9h8M8 13h5",
   settings:
     "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2",
   marketing: "M4 20V4M4 20h17M8 15l4-5 4 2 5-7",
@@ -32,6 +33,7 @@ export const icon = (name) =>
 export const tabList = [
   ["overview", "Visão geral", "Operação"],
   ["bookings", "Reservas", "Operação"],
+  ["assistant", "Piria", "Operação"],
   ["payments", "Pagamentos", "Financeiro"],
   ["billing", "Parcelamento", "Financeiro"],
   ["content", "Abertura do site", "Conteúdo do site"],

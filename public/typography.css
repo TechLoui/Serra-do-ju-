@@ -1,0 +1,89 @@
+/* Escala de leitura do site público. A identidade permanece nas fontes da pousada. */
+#public-site {font-size:22px;line-height:1.65;}
+#public-site :is(.eyebrow,.label,.category-index,.category-units,.page-breadcrumb,.hero-side,.page-hero-caption) {font-size:14px;line-height:1.6;letter-spacing:.08em;}
+#public-site :is(.text-link,.hero-gallery-link,.hero-discover) {font-size:15px;line-height:1.6;letter-spacing:.045em;}
+#public-site .button {font-size:14px;letter-spacing:.06em;line-height:1.45;}
+#public-site .header nav a {font-size:16px;}
+#public-site .header-book {font-size:14px;}
+#public-site :is(.intro-copy,.bistro-copy,.page-story,.page-intro,.experience-editorial,.page-three,.category-card,.home-films-heading,.head-aside,.experience-item,.room-card,.page-packages) p:not(.eyebrow) {font-size:22px;line-height:1.65;text-wrap:pretty;}
+#public-site :is(.intro-copy,.bistro-copy,.page-story,.experience-editorial) p:not(.eyebrow) {max-width:55ch;margin-bottom:1em;}
+#public-site :is(.intro-copy,.bistro-copy,.page-story) h2 {margin-bottom:24px;}
+#public-site :is(.head-aside,.home-films-heading)>p {max-width:34ch;}
+#public-site :is(.section-head,.home-films-heading) {gap:32px;align-items:flex-end;}
+#public-site :is(.section-head,.home-films-heading)>div {min-width:0;}
+#public-site :is(.fine-print,.page-note,.home-film figcaption,.footer-bottom,.moments-controls p,#photo-count,.moment-count,.chapter-footnote) {font-size:16px;line-height:1.6;}
+#public-site :is(.fine-print,.page-note) {max-width:80ch;margin-top:24px;text-wrap:pretty;}
+#public-site .home-films-heading h2 {font-size:clamp(42px,4.8vw,64px);line-height:1.15;text-wrap:balance;}
+#public-site .home-films-footer {gap:22px;flex-wrap:wrap;}
+#public-site .home-films-footer .film-toggle {font-size:14px;}
+#public-site :is(.category-card h3,.page-three h3,.experience-item h3,.room-card h3) {line-height:1.2;text-wrap:balance;}
+#public-site .category-card .category-units {display:block;font-size:16px;letter-spacing:.02em;line-height:1.6;}
+#public-site .faq summary {font-size:23px;line-height:1.45;padding-top:22px;padding-bottom:22px;}
+#public-site .faq details p {font-size:21px;line-height:1.65;max-width:65ch;}
+#public-site .stay-info summary {font-size:23px;line-height:1.4;}
+#public-site .stay-info details p {font-size:22px;line-height:1.65;max-width:65ch;}
+#public-site .location address {font-size:22px;line-height:1.65;}
+#public-site .footer-main nav a {font-size:18px;line-height:1.5;}
+#public-site .footer-bottom {font-size:15px;}
+#public-site .booking-bar .label {font-size:13px;letter-spacing:.07em;}
+#public-site .booking-bar :is(input,select,.booking-party) {font-size:20px;}
+#public-site .booking-bar .button {font-size:14px;}
+#public-site .hero-description {font-size:23px;line-height:1.55;max-width:40ch;text-wrap:pretty;}
+#public-site .page-hero p:not(.eyebrow) {font-size:23px;line-height:1.55;max-width:43ch;}
+#public-site .page-hero .eyebrow {font-size:14px;}
+#public-site .hero .eyebrow {font-size:14px;}
+#public-site .hero-discover {font-size:13px;}
+
+.cookie-copy {font-size:17px;line-height:1.6;}
+
+@media(min-width:901px) and (max-width:1180px){
+ #public-site .header nav {gap:12px;}
+ #public-site .header nav a {font-size:14px;}
+ #public-site .header .brand img {width:165px;}
+}
+@media(max-width:900px){
+ #public-site {font-size:20px;line-height:1.65;}
+ #public-site :is(.eyebrow,.label,.category-index,.page-breadcrumb,.hero-side,.page-hero-caption) {font-size:13px;line-height:1.65;letter-spacing:.075em;}
+ #public-site :is(.text-link,.hero-gallery-link) {font-size:14px;letter-spacing:.035em;}
+ #public-site .button {font-size:13px;line-height:1.45;letter-spacing:.045em;}
+ #public-site .header-book {font-size:12px;min-height:44px;}
+ #public-site .header nav a {font-size:26px;line-height:1.35;}
+ #public-site :is(.intro-copy,.bistro-copy,.page-story,.page-intro,.experience-editorial,.page-three,.category-card,.home-films-heading,.head-aside,.experience-item,.room-card,.page-packages) p:not(.eyebrow) {font-size:20px;line-height:1.65;}
+ #public-site :is(.section-head,.home-films-heading) {align-items:flex-start;gap:22px;}
+ #public-site :is(.fine-print,.page-note,.home-film figcaption,.footer-bottom,.moments-controls p,#photo-count,.chapter-footnote) {font-size:15px;line-height:1.65;}
+ #public-site .home-films-heading h2 {font-size:clamp(36px,10vw,44px);line-height:1.15;}
+ #public-site .home-films-heading>p {margin-top:20px;}
+ #public-site .home-films-footer {row-gap:16px;}
+ #public-site :is(.category-card h3,.page-three h3,.experience-item h3,.room-card h3) {font-size:30px;}
+ #public-site :is(.faq,.stay-info) summary {font-size:21px;line-height:1.45;}
+ #public-site :is(.faq,.stay-info) details p {font-size:20px;line-height:1.65;}
+ #public-site .location address {font-size:20px;line-height:1.65;}
+ #public-site .footer-main nav a {font-size:17px;}
+ #public-site .footer-bottom {font-size:14px;}
+ #public-site .booking-bar .label {font-size:12px;}
+ #public-site .booking-bar :is(input,select,.booking-party) {font-size:19px;}
+ #public-site .booking-bar .button {font-size:13px;}
+ #public-site .hero-description {font-size:20px;line-height:1.55;max-width:30ch;}
+ #public-site .page-hero p:not(.eyebrow) {font-size:20px;line-height:1.55;max-width:32ch;}
+ #public-site .page-hero .eyebrow,#public-site .hero .eyebrow {font-size:13px;}
+ #public-site .page-hero h1 {font-size:clamp(44px,12vw,58px);line-height:1.1;}
+ #public-site .hero-discover {font-size:12px;letter-spacing:.04em;}
+}
+@media(min-width:901px) and (max-height:760px){
+ #public-site .hero-description,#public-site .page-hero p:not(.eyebrow) {font-size:20px;line-height:1.45;}
+ #public-site .page-hero .eyebrow,#public-site .hero .eyebrow {font-size:13px;}
+}
+@media(max-height:500px){
+ #public-site .page-hero p:not(.eyebrow) {font-size:17px;line-height:1.4;margin-bottom:12px;}
+ #public-site .page-hero .eyebrow {font-size:12px;}
+ #public-site .page-hero h1 {font-size:clamp(32px,8.5svh,44px);line-height:1.08;}
+ #public-site .page-hero .page-hero-reserve {font-size:12px;padding:11px 16px;min-height:42px;}
+}
+/* Apoio à leitura no formulário e na conversa de reserva. */
+#booking-dialog .field {font-size:16px;line-height:1.5;}
+#booking-dialog :is(.payment-help,.stay-reassurance,.fine-print) {font-size:14px;line-height:1.6;}
+#booking-dialog .assistant-message {font-size:16px;line-height:1.65;}
+#booking-dialog .assistant-status {font-size:14px;line-height:1.5;}
+#booking-dialog .assistant-privacy {font-size:12px;line-height:1.6;}
+#booking-dialog .assistant-message small {font-size:12px;}
+@media(max-width:900px){#booking-dialog .field input,#booking-dialog .field select {font-size:18px;}}

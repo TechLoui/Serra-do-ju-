@@ -908,7 +908,7 @@ details[open] summary:after {
 }
 .motion-ready .reveal {
   opacity: 0;
-  transform: translateY(28px);
+  transform: translateY(var(--reveal-offset,28px));
   transition:
     opacity 0.85s,
     transform 0.85s;

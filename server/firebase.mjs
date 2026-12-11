@@ -3,6 +3,10 @@ import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { createPaymentStore } from "./payment-store.mjs";
 import { createNotificationStore } from "./cielo-notifications.mjs";
+import { createAssistantStore } from "./assistant-store.mjs";
+import {createCheckoutTestStore} from "./checkout-test.mjs";
+import {createPiriaTicketStore} from './piria-checkout.mjs';
+import {createContinuationStore} from './booking-continuation.mjs';
 import {
   defaultContent,
   mergeSection,
@@ -105,6 +109,11 @@ export function firebaseServices(env = process.env) {
     };
   };
   return {
+    assistantStore: createAssistantStore({ db }),
+    continuationStore: createContinuationStore(db),
+    checkoutTestStore:createCheckoutTestStore({db}),
+    piriaCheckoutStore:createCheckoutTestStore({db}),
+    piriaTicketStore:createPiriaTicketStore(db),
     paymentStore: createPaymentStore(db),
     notifications: createNotificationStore(db),
     async integrationCheck(id) {

@@ -71,7 +71,7 @@ siteData
     if (footer) footer.innerHTML = lines(s.tagline);
     if (s.name !== "Serra do Juá") {
       document.title = document.title.replace("Serra do Juá", s.name);
-      document.querySelectorAll(".brand img,.footer-main img").forEach((n) => {
+      document.querySelectorAll(".brand img,.hero-brand,.footer-main img").forEach((n) => {
         if (n.alt) n.alt = s.name;
       });
     }

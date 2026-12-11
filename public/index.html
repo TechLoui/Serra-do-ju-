@@ -40,11 +40,15 @@
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="visual.css" />
     <link rel="stylesheet" href="pages.css" />
-    <link rel="stylesheet" href="experience.css" />
+    <link rel="stylesheet" href="experience.css?v=20261210-hero-original" />
+    <link rel="stylesheet" href="assistant.css" />
+    <link rel="stylesheet" href="typography.css" />
+    <link rel="stylesheet" href="mobile.css" />
+    <link rel="stylesheet" href="hero-layout.css" />
     <script type="module" src="app.mjs"></script>
     <script type="module" src="motion.mjs"></script>
     <script type="module" src="pages.mjs"></script>
-    <script type="module" src="experience.mjs"></script>
+    <script type="module" src="experience.mjs?v=20261210-hero-original"></script>
     <script type="module" src="site-content.mjs"></script>
   </head>
   <body class="hero-in-view">
@@ -199,15 +203,16 @@
             id="hero-video"
             muted
             playsinline
-            loop
             preload="auto"
-            data-initial-hero="/assets/hero/natureza-v1.mp4"
+            data-initial-hero="hero-pool"
             aria-hidden="true"
             tabindex="-1"
             disablepictureinpicture
           ></video>
           <div class="hero-shade"></div>
           <div class="hero-copy">
+            <img class="hero-brand" src="assets/logo-white.png"
+              alt="Serra do Juá · Hospedagem & natureza" width="232" height="74" />
             <p class="eyebrow">
               <span class="small-line"></span> Pirenópolis · Goiás
             </p>
@@ -222,8 +227,9 @@
             <div class="hero-actions">
               <button class="button hero-reserve" data-book>
                 Planejar minha estadia <span aria-hidden="true">↗</span></button
-              ><a class="hero-gallery-link" href="/galeria"
-                >Conheça a pousada <span aria-hidden="true">↗</span></a
+              ><a class="button hero-contact" href="https://wa.me/5562991716468"
+                target="_blank" rel="noopener"
+                >Falar com a pousada <span aria-hidden="true">↗</span></a
               >
             </div>
           </div>
@@ -234,14 +240,6 @@
           <a class="hero-discover" href="#planejar"
             ><span aria-hidden="true">↓</span> O seu descanso começa aqui</a
           >
-          <button
-            class="hero-playback"
-            id="hero-playback"
-            aria-label="Reproduzir vídeo de fundo"
-            aria-pressed="false"
-          >
-            <span aria-hidden="true">▶</span>
-          </button>
         </section>
 
         <div class="booking-wrap" id="planejar">
@@ -277,13 +275,13 @@
                 type="hidden"
                 id="adults"
                 name="adults"
-                value="2"
+                value=""
               /><button
                 type="button"
                 id="search-guests"
                 aria-labelledby="search-guests-title search-guests-label"
               >
-                <span id="search-guests-label">2 adultos</span
+                <span id="search-guests-label">Informe os hóspedes</span
                 ><svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="m6 9 6 6 6-6" />
                 </svg>
@@ -294,10 +292,6 @@
             </button>
             <p class="form-error" id="search-error" role="alert"></p>
           </form>
-          <p class="preview-caption">
-            Prévia do motor de reservas · valores e disponibilidade
-            demonstrativos
-          </p>
         </div>
 
         <section
@@ -331,10 +325,7 @@
                   height="1000"
                 /><span aria-hidden="true">↗</span>
               </button>
-              <figcaption>
-                <span>01 / Para contemplar</span>
-                <h3>Um fim de tarde só seu.</h3>
-              </figcaption>
+
             </figure>
             <figure class="moment-slide">
               <button data-gallery="0" aria-label="Ampliar a piscina">
@@ -346,10 +337,7 @@
                   height="1000"
                 /><span aria-hidden="true">↗</span>
               </button>
-              <figcaption>
-                <span>02 / Para desacelerar</span>
-                <h3>Mergulhe no seu ritmo.</h3>
-              </figcaption>
+
             </figure>
             <figure class="moment-slide">
               <button data-gallery="2" aria-label="Ampliar a acomodação">
@@ -361,10 +349,7 @@
                   height="1000"
                 /><span aria-hidden="true">↗</span>
               </button>
-              <figcaption>
-                <span>03 / Para ficar</span>
-                <h3>O conforto de estar bem.</h3>
-              </figcaption>
+
             </figure>
             <figure class="moment-slide">
               <button data-gallery="3" aria-label="Ampliar o café da manhã">
@@ -376,10 +361,7 @@
                   height="1000"
                 /><span aria-hidden="true">↗</span>
               </button>
-              <figcaption>
-                <span>04 / Para saborear</span>
-                <h3>Manhãs com gosto de casa.</h3>
-              </figcaption>
+
             </figure>
             <figure class="moment-slide">
               <button data-gallery="6" aria-label="Ampliar o bistrô">
@@ -391,10 +373,7 @@
                   height="1000"
                 /><span aria-hidden="true">↗</span>
               </button>
-              <figcaption>
-                <span>05 / Para compartilhar</span>
-                <h3>Bons encontros à mesa.</h3>
-              </figcaption>
+
             </figure>
             <figure class="moment-slide">
               <button data-gallery="1" aria-label="Ampliar a varanda">
@@ -406,10 +385,7 @@
                   height="1000"
                 /><span aria-hidden="true">↗</span>
               </button>
-              <figcaption>
-                <span>06 / Para respirar</span>
-                <h3>A pressa pode esperar.</h3>
-              </figcaption>
+
             </figure>
           </div>
           <div class="moments-controls">
@@ -460,7 +436,7 @@
               src="assets/tree.png"
               alt=""
               loading="lazy"
-            /><span class="image-note">A calma tem endereço.</span>
+            />
           </div>
           <div class="intro-copy reveal">
             <p class="eyebrow">Fica à vontade. Aqui é sua casa.</p>
@@ -526,7 +502,7 @@
                   loading="lazy"
                   width="1000"
                   height="800"
-                /><span>Conheça por dentro</span>
+                />
               </button>
               <div class="room-card-title">
                 <h3>Aconchego e verde</h3>
@@ -548,7 +524,7 @@
                   loading="lazy"
                   width="1000"
                   height="800"
-                /><span>Conheça por dentro</span>
+                />
               </button>
               <div class="room-card-title">
                 <h3>Um horizonte só de vocês</h3>
@@ -570,7 +546,7 @@
                   loading="lazy"
                   width="1000"
                   height="800"
-                /><span>Conheça por dentro</span>
+                />
               </button>
               <div class="room-card-title">
                 <h3>Uma pausa para se cuidar</h3>
@@ -678,8 +654,6 @@
             >
           </blockquote>
           <span class="label">O nosso fim de tarde, em Pirenópolis.</span
-          ><span class="sunset-caption" aria-hidden="true"
-            >um fim de tarde que fica.</span
           >
         </section>
 
@@ -715,7 +689,7 @@
               loading="lazy"
               width="1000"
               height="1200"
-            /><span class="image-note">Feito para compartilhar.</span>
+            />
           </div>
         </section>
 
@@ -831,10 +805,10 @@
             <details>
               <summary>Como funciona a reserva pelo site?</summary>
               <p>
-                Escolha suas datas e a acomodação, confira as condições da
-                estadia e siga para o pagamento no próprio site. Nesta prévia,
-                você pode experimentar esse caminho com dados demonstrativos e
-                sem cobrança.
+                Informe as datas e quem vem com você para consultar as
+                acomodações. Se não houver uma oferta online para o período,
+                fale com a equipe para conferir as condições da sua estadia.
+                A consulta não gera reserva nem cobrança.
               </p>
             </details>
             <details>
@@ -945,7 +919,15 @@
       class="booking-dialog"
       aria-labelledby="booking-title"
     >
-      <div id="booking-content"></div>
+      <div class="reservation-workspace">
+        <div id="booking-content"></div>
+        <aside
+          id="booking-assistant"
+          class="stay-assistant"
+          aria-label="Assistência para planejar a estadia"
+          hidden
+        ></aside>
+      </div>
     </dialog>
     <dialog
       id="gallery-dialog"

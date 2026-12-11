@@ -1,5 +1,6 @@
 // Efeitos acompanham a rolagem nativa: sem alterar o controle do visitante.
 const header = document.querySelector("#header");
+const homeHero = document.querySelector(".hero");
 const site = document.querySelector("#public-site");
 const chapter = document.querySelector(".scroll-chapter");
 const sunset = document.querySelector(".sunset-section");
@@ -12,7 +13,11 @@ function paintScroll() {
   if (site.hidden) return;
   const y = window.scrollY,
     vh = window.innerHeight;
-  header.classList.toggle("is-scrolled", y > 32);
+  // A marca e o gancho flutuante voltam juntos quando a segunda dobra
+  // alcança a base do header; subir refaz a apresentação da abertura.
+  const opening=!!homeHero&&homeHero.getBoundingClientRect().bottom>(innerWidth<=760?82:78);
+  document.body.classList.toggle("hero-in-view",opening);
+  header.classList.toggle("is-scrolled",homeHero?!opening:y>32);
   if (y < 200 && !document.body.classList.contains("inner-page"))
     for (const link of document.querySelectorAll("#main-nav a.active")) {
       link.classList.remove("active");
@@ -26,14 +31,14 @@ function paintScroll() {
   if (reduceMotion.matches) return;
   site.style.setProperty("--hero-shift", `${Math.min(90, y * 0.12)}px`);
   site.style.setProperty("--hero-copy-shift", `${Math.min(50, y * 0.065)}px`);
-  const rect = chapter.getBoundingClientRect();
-  if (rect.bottom > 0 && rect.top < vh)
+  const rect = chapter?.getBoundingClientRect();
+  if (rect && rect.bottom > 0 && rect.top < vh)
     chapter.style.setProperty(
       "--chapter-progress",
       clamp((vh - rect.top) / (rect.height + vh)),
     );
-  const sun = sunset.getBoundingClientRect();
-  if (sun.bottom > 0 && sun.top < vh) {
+  const sun = sunset?.getBoundingClientRect();
+  if (sun && sun.bottom > 0 && sun.top < vh) {
     const inset = clamp((sun.top - vh * 0.08) / (vh * 0.8)) * 11;
     sunset.style.setProperty("--sunset-inset", `${inset.toFixed(2)}%`);
     sunset.style.setProperty("--sunset-round", `${(inset * 7).toFixed(1)}px`);
@@ -42,8 +47,8 @@ function paintScroll() {
       `${clamp((vh / 2 - sun.top) / vh, -1, 1) * 55}px`,
     );
   }
-  const ribbon = ribbons.getBoundingClientRect();
-  if (ribbon.bottom > 0 && ribbon.top < vh)
+  const ribbon = ribbons?.getBoundingClientRect();
+  if (ribbon && ribbon.bottom > 0 && ribbon.top < vh)
     ribbons.style.setProperty(
       "--ribbon-progress",
       clamp((vh - ribbon.top) / (vh + ribbon.height)),

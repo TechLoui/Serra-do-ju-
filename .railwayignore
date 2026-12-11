@@ -1,0 +1,11 @@
+node_modules/
+.git
+.github/
+.env*
+design/
+docs/
+tests/
+licenses/
+tmp/
+*.log
+public/assets/**/*.mp4

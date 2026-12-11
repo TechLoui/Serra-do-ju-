@@ -2,6 +2,35 @@ import { createWorkspace } from "./admin-workspace.mjs";
 const $ = (selector) => document.querySelector(selector);
 let session, config, workspace, toastTimer;
 const errors = {
+  PIRIA_NOT_CONFIGURED: "Configure a ponte privada da Piria no Railway.",
+  PIRIA_WHATSAPP_NOT_CONNECTED: "Conecte o aparelho na área WhatsApp antes de ativar as respostas.",
+  PIRIA_CONTEXT_CONFLICT: "Não foi possível aplicar esta configuração na Piria. Confira a conexão e atualize as informações novamente.",
+  PIRIA_UNAVAILABLE: "A Piria está indisponível no momento. O preenchimento foi preservado.",
+  PIRIA_RATE_LIMIT: "A Piria atingiu o limite de solicitações. Aguarde antes de continuar.",
+  PIRIA_SCOPE_INVALID: "A identidade da pousada não corresponde à conexão da Piria. Revise o vínculo privado.",
+  PIRIA_WHATSAPP_MANAGED_EXTERNALLY: "O WhatsApp é gerenciado diretamente na Piria.",
+  ASSISTANT_REPLACED_BY_PIRIA: "Este recurso do bot anterior foi substituído pela integração Piria.",
+  WHATSAPP_NOT_CONNECTED:
+    "Conecte o WhatsApp pelo QR Code antes de ativar as respostas.",
+  WHATSAPP_CONNECTION_FAILED:
+    "Não foi possível preparar a conexão. Tente novamente em instantes.",
+  DEEPSEEK_BALANCE_REQUIRED:
+    "A conta DeepSeek precisa de saldo para responder. A chave permanece protegida no servidor.",
+  DEEPSEEK_AUTH_REJECTED:
+    "A DeepSeek recusou a chave configurada. Confira as variáveis privadas do servidor.",
+  DEEPSEEK_NETWORK_ERROR:
+    "A DeepSeek não respondeu no prazo. Aguarde um instante e tente novamente.",
+  ASSISTANT_PAYMENT_DETAILS:
+    "Não envie dados de cartão, CVV, senhas ou chaves na conversa.",
+  ASSISTANT_RATE_LIMIT: "Aguarde um minuto antes de continuar os testes.",
+  ASSISTANT_BUSY:
+    "Este atendimento está sendo atualizado. Aguarde um instante.",
+  ASSISTANT_DAILY_LIMIT:
+    "O limite diário do assistente foi atingido. O formulário e o atendimento humano continuam disponíveis.",
+  ASSISTANT_SESSION_EXPIRED:
+    "Este atendimento expirou. Inicie uma nova conversa para testar.",
+  ASSISTANT_NOT_CONFIGURED:
+    "O atendimento aguarda a configuração privada do servidor.",
   AUTH_REQUIRED: "Entre para continuar.",
   SESSION_EXPIRED: "Sua sessão expirou. Entre novamente.",
   ACCESS_DENIED:
@@ -13,6 +42,7 @@ const errors = {
   INVALID_CSRF:
     "Sua sessão foi atualizada. Recarregue o painel antes de publicar.",
   TOO_MANY_ATTEMPTS: "Muitas tentativas. Aguarde um minuto e tente novamente.",
+  ASSISTANT_INVALID_CONFIG:'Revise as orientações e os tempos de resposta. A duração mínima de digitação deve ser menor ou igual à máxima.',
   REVISION_CONFLICT:
     "Outra pessoa publicou uma alteração nesta área. Seu rascunho foi preservado; copie o que deseja manter e atualize a página antes de publicar.",
   FORBIDDEN: "Seu perfil não tem permissão para esta ação.",

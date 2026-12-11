@@ -97,3 +97,9 @@ test("Crianças não desaparecem da ocupação nem autorizam exceder capacidade 
   );
   assert.throws(() => quoteDemo("garden", { ...stay, ages: [] }), /idade/);
 });
+
+test('Composição em branco não assume adultos nem ausência de crianças',()=>{
+ assert.equal(partyLabel({adults:null,kids:null}),'Informe os hóspedes');
+ assert.equal(partyLabel({adults:2,kids:null}),'2 adultos · crianças a informar');
+ assert.notEqual(validateStay({arrival:'2026-12-12',departure:'2026-12-14',adults:2,kids:null},'2026-12-10'),'');
+});

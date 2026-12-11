@@ -1,0 +1,131 @@
+/* Abertura da home: marca e título no alto, duas ações na base. */
+body.hero-in-view:not(.inner-page) #header:not(.is-menu-open) :is(.brand,.header-book) {
+ opacity:0;
+ visibility:hidden;
+ pointer-events:none;
+}
+#header :is(.brand,.header-book) {transition:opacity .35s ease,visibility .35s;}
+body.hero-in-view:not(.inner-page) #header:not(.is-menu-open) {
+ background:transparent;
+ box-shadow:none;
+ backdrop-filter:none;
+ -webkit-backdrop-filter:none;
+}
+#public-site .hero .hero-copy {
+ position:relative;
+ inset:auto;
+ width:100%;
+ height:100%;
+ max-width:none;
+ box-sizing:border-box;
+ padding:120px max(6%,calc((100vw - 1300px)/2)) 60px;
+ display:flex;
+ flex-direction:column;
+ align-items:flex-start;
+ translate:none;
+}
+#public-site .hero-brand {
+ display:block;
+ width:320px;
+ height:auto;
+ flex-shrink:0;
+ object-fit:contain;
+ filter:drop-shadow(0 2px 12px #10201426);
+}
+#public-site .hero h1 {
+ font-size:clamp(56px,5.8vw,88px);
+ line-height:1.06;
+ max-width:15ch;
+ margin:26px 0 0;
+ letter-spacing:-.025em;
+ text-wrap:balance;
+}
+#public-site .hero :is(.eyebrow,.hero-description,.hero-side,.hero-discover) {display:none;}
+#public-site .hero .hero-actions {
+ position:absolute;
+ left:max(6%,calc((100vw - 1300px)/2));
+ right:auto;
+ bottom:56px;
+ display:flex;
+ flex-direction:row;
+ align-items:stretch;
+ gap:16px;
+ max-width:none;
+ margin:0;
+}
+#public-site .hero .hero-actions .button {
+ min-height:56px;
+ min-width:260px;
+ padding:17px 24px;
+ justify-content:space-between;
+ gap:30px;
+ font-size:13px;
+ line-height:1.4;
+ letter-spacing:.055em;
+ text-align:left;
+ border-radius:4px 4px 22px 4px;
+}
+#public-site .hero .hero-contact {
+ color:#fff;
+ background:#17241545;
+ border:1px solid #ffffffa6;
+ backdrop-filter:blur(10px);
+ -webkit-backdrop-filter:blur(10px);
+}
+#public-site .hero .hero-contact:hover {background:#17241580;border-color:#fff;}
+.hero.hero-intro-started .hero-brand {animation-delay:0ms;}
+.hero.hero-intro-started .hero-copy>h1 {animation-delay:180ms;}
+.hero.hero-intro-started .hero-actions {animation-delay:480ms;}
+@media(max-width:900px){
+ #public-site .hero .hero-copy {
+  align-items:center;
+  padding:calc(82px + env(safe-area-inset-top)) var(--mobile-gutter,24px) 32px;
+ }
+ #public-site .hero-brand {width:clamp(210px,64vw,290px);}
+ #public-site .hero h1 {
+  font-size:clamp(34px,10.8vw,62px);
+  line-height:1.07;
+  max-width:100%;
+  width:100%;
+  margin:24px 0 0;
+  text-align:center;
+ }
+ #public-site .hero h1 br {display:block;}
+ #public-site .hero .hero-actions {
+  left:var(--mobile-gutter,24px);
+  right:var(--mobile-gutter,24px);
+  bottom:calc(28px + env(safe-area-inset-bottom));
+  width:auto;
+  max-width:440px;
+  margin-inline:auto;
+  flex-direction:column;
+  gap:12px;
+ }
+ #public-site .hero .hero-actions .button {width:100%;min-width:0;min-height:54px;padding:16px 20px;font-size:13px;}
+ #public-site .hero-shade {
+  background:linear-gradient(180deg,#10201466,transparent 45%),linear-gradient(0deg,#102014b3,transparent 44%);
+ }
+}
+@media(max-width:360px){
+ #public-site .hero .hero-copy {padding-top:76px;}
+ #public-site .hero-brand {width:210px;}
+ #public-site .hero h1 {font-size:clamp(31px,10.8vw,38px);margin-top:20px;}
+ #public-site .hero .hero-actions .button {font-size:12px;}
+}
+@media(max-height:600px) and (min-width:901px){
+ #public-site .hero .hero-copy {padding-top:92px;}
+ #public-site .hero-brand {width:240px;}
+ #public-site .hero h1 {font-size:clamp(38px,9svh,54px);margin-top:18px;}
+ #public-site .hero .hero-actions {bottom:26px;}
+ #public-site .hero .hero-actions .button {min-height:48px;padding-block:13px;}
+}
+@media(max-height:520px) and (max-width:900px){
+ #public-site .hero .hero-copy {padding-top:72px;}
+ #public-site .hero-brand {width:180px;}
+ #public-site .hero h1 {font-size:clamp(28px,8.8svh,40px);margin-top:14px;}
+ #public-site .hero .hero-actions {flex-direction:row;max-width:640px;bottom:20px;gap:12px;}
+ #public-site .hero .hero-actions .button {width:0;flex:1;min-height:46px;font-size:12px;padding:12px 16px;gap:12px;}
+}
+@media(prefers-reduced-motion:reduce){
+ #header :is(.brand,.header-book) {transition:none;}
+}

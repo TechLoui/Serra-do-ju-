@@ -13,5 +13,6 @@ Thumbs.db
 *service-account*.json
 *firebase-adminsdk*.json
 .openai/
+/public/assets/delivery/
 *.tar.gz
 *.zip

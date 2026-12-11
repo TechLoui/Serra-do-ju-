@@ -5,6 +5,10 @@ import {
   installmentLabel,
 } from "./installments.mjs";
 import { openPhotoPreview } from "./photo-preview.mjs";
+import { mountAssistantPanel } from "./assistant-panel.mjs";
+import './scroll-reveals.mjs';
+import { createTestCheckoutUI } from "./checkout-test.mjs";
+import {availabilityMarkup} from './booking-availability.mjs';
 import {
   rooms,
   addDays,
@@ -38,11 +42,13 @@ const safeWrite = (key, value) => {
 };
 const bookingDialog = $("#booking-dialog"),
   infoDialog = $("#info-dialog");
+const controlledCheckout = new URLSearchParams(location.search).get('checkout') === 'teste'
+  ? createTestCheckoutUI({dialog:bookingDialog,content:$('#booking-content')}) : null;
 let stay = {
-  arrival: addDays(localISO(), 1),
-  departure: addDays(localISO(), 3),
-  adults: 2,
-  kids: 0,
+  arrival: "",
+  departure: "",
+  adults: null,
+  kids: null,
   ages: [],
 };
 let booking = {
@@ -50,9 +56,9 @@ let booking = {
   room: null,
   payment: "pix",
   guest: {
-    first_name: "Pessoa",
-    last_name: "de teste",
-    email: "teste@example.com",
+    first_name: "",
+    last_name: "",
+    email: "",
     phone: "",
     document: "",
     document_type: "cpf",
@@ -61,6 +67,20 @@ let booking = {
   accepted: false,
 };
 let toastTimer;
+let liveAvailability={key:'',loading:false,data:null,error:null,at:0},availabilityRequest;
+async function loadAvailability({force=false}={}){
+  const key=JSON.stringify(stay);
+  if(!force&&liveAvailability.key===key&&(liveAvailability.loading||Date.now()-liveAvailability.at<30000))return;
+  availabilityRequest?.abort();const request=new AbortController();availabilityRequest=request;
+  liveAvailability={key,loading:true,data:null,error:null,at:Date.now()};
+  try{
+    const response=await fetch('/api/booking/availability',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stay}),signal:request.signal});
+    const value=await response.json();if(!response.ok||value.provider!=='artax'||value.mode!=='read_only'||!Array.isArray(value.categories)||!Array.isArray(value.offers))throw Error(value.error||'BOOKING_UNAVAILABLE');
+    if(availabilityRequest!==request)return;
+    liveAvailability={key,loading:false,data:value,error:null,at:Date.now()};
+  }catch(e){if(request.signal.aborted||availabilityRequest!==request)return;liveAvailability={key,loading:false,data:null,error:e.message,at:Date.now()};}
+  if(bookingDialog.open&&booking.step===1&&JSON.stringify(stay)===key)renderBooking();
+}
 function toast(message) {
   const node = $("#toast");
   node.textContent = message;
@@ -76,9 +96,10 @@ function modalTitle(eyebrow, title, copy) {
   return `<p class="eyebrow">${eyebrow}</p><h2>${title}</h2>${copy}`;
 }
 function syncSearch() {
+  if(!$("#search-form"))return;
   $("#arrival").value = stay.arrival;
   $("#departure").value = stay.departure;
-  $("#adults").value = stay.adults;
+  $("#adults").value = stay.adults ?? "";
   $("#search-guests-label").textContent = partyLabel(stay);
   $("#arrival").min = localISO();
   $("#departure").min = addDays(
@@ -87,26 +108,27 @@ function syncSearch() {
   );
 }
 function readSearch() {
+  if(!$("#search-form"))return {...stay,ages:[...stay.ages]};
   return {
     ...stay,
     ages: [...stay.ages],
     arrival: $("#arrival").value,
     departure: $("#departure").value,
-    adults: +$("#adults").value,
+    adults: $("#adults").value === "" ? null : +$("#adults").value,
   };
 }
 syncSearch();
-$("#search-guests").addEventListener("click", () => {
+$("#search-guests")?.addEventListener("click", () => {
   openBooking();
   $("#modal-adults").focus();
 });
-$("#arrival").addEventListener("change", () => {
+$("#arrival")?.addEventListener("change", () => {
   const value = $("#arrival").value;
   if (!value) return;
   $("#departure").min = addDays(value, 1);
-  if ($("#departure").value <= value) $("#departure").value = addDays(value, 2);
+  if ($("#departure").value && $("#departure").value <= value) $("#departure").value = "";
 });
-$("#search-form").addEventListener("submit", (event) => {
+$("#search-form")?.addEventListener("submit", (event) => {
   event.preventDefault();
   stay = readSearch();
   const error = validateStay(stay);
@@ -115,17 +137,18 @@ $("#search-form").addEventListener("submit", (event) => {
   if (error) $("#modal-stay-error").textContent = error;
 });
 function openBooking(roomId = null, fromSearch = false) {
+  if(controlledCheckout){void controlledCheckout.open();return;}
   stay = readSearch();
   booking = {
     step: fromSearch && !validateStay(stay) ? 1 : 0,
-    room: roomId,
+    room: null,
     payment: "pix",
     installments: 1,
     billingPolicy: null,
     guest: {
-      first_name: "Pessoa",
-      last_name: "de teste",
-      email: "teste@example.com",
+      first_name: "",
+      last_name: "",
+      email: "",
       phone: "",
       document: "",
       document_type: "cpf",
@@ -135,6 +158,9 @@ function openBooking(roomId = null, fromSearch = false) {
   };
   renderBooking();
   bookingDialog.showModal();
+  bookingDialog.dispatchEvent(
+    new CustomEvent("booking:open", { detail: { fromSearch } }),
+  );
   fetchBillingPolicy(booking);
   bookingDialog.scrollTop = 0;
   focusBookingHeading();
@@ -187,22 +213,13 @@ function renderBooking() {
   ];
   let html = `<div class="checkout-header"><img src="assets/logo.png" alt="Serra do Juá"><span>Seu descanso começa aqui</span><button class="icon-button" aria-label="Fechar reserva" data-close-booking>${icon("close")}</button></div><nav class="reservation-progress" aria-label="Etapas da reserva"><ol>${steps.map(([title, name], index) => `<li class="${booking.step === index ? "active" : booking.step > index ? "complete" : ""}">${index < booking.step && booking.step < 4 ? `<button type="button" data-book-step="${index}" aria-label="Voltar para ${title.toLowerCase()}">${icon("check")}<span>${title}</span></button>` : `<span ${booking.step === index ? 'aria-current="step"' : ""}>${icon(booking.step > index ? "check" : name)}<span>${title}</span></span>`}</li>`).join("")}</ol></nav><div class="checkout-body">`;
   if (booking.step === 0) {
-    html += `<div class="stay-step-layout"><div class="stay-step-form"><h2>Quando a gente <em>recebe você?</em></h2><form id="modal-stay-form" novalidate><div class="stay-date-grid"><label class="field">${icon("calendar")}<span>Chegada</span><input name="arrival" id="modal-arrival" type="date" min="${localISO()}" value="${esc(stay.arrival)}" required></label><label class="field">${icon("calendar")}<span>Partida</span><input name="departure" id="modal-departure" type="date" min="${addDays(parseDate(stay.arrival) ? stay.arrival : localISO(), 1)}" value="${esc(stay.departure)}" required></label></div><fieldset class="stay-party"><legend>Quem vem?</legend><div class="stay-party-grid"><label class="field"><span>Adultos</span><select name="adults" id="modal-adults">${[1, 2, 3, 4].map((n) => `<option value="${n}" ${stay.adults === n ? "selected" : ""}>${n} adulto${n === 1 ? "" : "s"}</option>`).join("")}</select></label><label class="field"><span>Crianças</span><select name="kids" id="modal-kids">${[0, 1, 2, 3, 4].map((n) => `<option value="${n}" ${stay.kids === n ? "selected" : ""}>${n === 0 ? "Nenhuma" : n + " criança" + (n === 1 ? "" : "s")}</option>`).join("")}</select></label></div><div id="child-ages">${childAgesHTML()}</div></fieldset><div class="stay-duration" id="stay-duration" aria-live="polite">${stayDurationLabel()}</div><p class="form-error" id="modal-stay-error" role="alert"></p><button class="button stay-continue" type="submit">Escolher acomodação</button><p class="stay-reassurance">${icon("lock")} Sem cobrança nesta etapa.</p></form></div><aside class="stay-step-photo"><img src="assets/balcony.webp" alt="Uma rede na varanda da Serra do Juá"><div><svg aria-hidden="true"><use href="#i-sun"/></svg><p>Um horizonte.<br>Dois respiros leves.<br><em>Tempo para vocês.</em></p><span>Pirenópolis · Goiás</span></div></aside></div>`;
+    html += `<div class="stay-step-layout"><div class="stay-step-form"><h2>Quando a gente <em>recebe você?</em></h2><form id="modal-stay-form" novalidate><div class="stay-date-grid"><label class="field">${icon("calendar")}<span>Chegada</span><input name="arrival" id="modal-arrival" type="date" min="${localISO()}" value="${esc(stay.arrival)}" required></label><label class="field">${icon("calendar")}<span>Partida</span><input name="departure" id="modal-departure" type="date" min="${addDays(parseDate(stay.arrival) ? stay.arrival : localISO(), 1)}" value="${esc(stay.departure)}" required></label></div><fieldset class="stay-party"><legend>Quem vem?</legend><div class="stay-party-grid"><label class="field"><span>Adultos</span><select name="adults" id="modal-adults" required><option value="" disabled ${stay.adults === null ? "selected" : ""}>Selecione</option>${[1, 2, 3, 4].map((n) => `<option value="${n}" ${stay.adults === n ? "selected" : ""}>${n} adulto${n === 1 ? "" : "s"}</option>`).join("")}</select></label><label class="field"><span>Crianças</span><select name="kids" id="modal-kids" required><option value="" disabled ${stay.kids === null ? "selected" : ""}>Selecione</option>${[0, 1, 2, 3, 4].map((n) => `<option value="${n}" ${stay.kids === n ? "selected" : ""}>${n === 0 ? "Nenhuma" : n + " criança" + (n === 1 ? "" : "s")}</option>`).join("")}</select></label></div><div id="child-ages">${childAgesHTML()}</div></fieldset><div class="stay-duration" id="stay-duration" aria-live="polite">${stayDurationLabel()}</div><p class="form-error" id="modal-stay-error" role="alert"></p><button class="button stay-continue" type="submit">Escolher acomodação</button><p class="stay-reassurance">${icon("lock")} Sem cobrança nesta etapa.</p></form></div><aside class="stay-step-photo"><img src="assets/balcony.webp" alt="Uma rede na varanda da Serra do Juá"><div><svg aria-hidden="true"><use href="#i-sun"/></svg><p>Um horizonte.<br>Dois respiros leves.<br><em>Tempo para vocês.</em></p><span>Pirenópolis · Goiás</span></div></aside></div>`;
   } else if (booking.step === 1) {
     html += `<h2>Escolha o seu ninho.</h2><div class="stay-summary"><span>${icon("calendar")}${dateLabel(stay.arrival)} a ${dateLabel(stay.departure)}</span><span>${icon("people")}${esc(partyLabel(stay, true))}</span><button class="text-link" data-change-dates>Alterar hóspedes e datas</button></div>`;
-    if (+stay.adults + stay.kids > 2) {
-      html += `<div class="empty-state">As opções ilustrativas recebem até 2 hóspedes por acomodação. Para esta composição, consulte a equipe para confirmar a acomodação e as condições para crianças.<div class="checkout-actions"><button class="button" data-change-dates>Revisar hóspedes e datas</button><a class="button outline" href="${esc(document.querySelector('a[href^="https://wa.me/"]')?.href || "https://wa.me/5562991716468")}" target="_blank" rel="noopener">Falar com a equipe</a></div></div>`;
-    } else
-      html += rooms
-        .map((r) => {
-          const q = quoteDemo(r.id, stay);
-          return `<article class="checkout-room"><img src="assets/${r.image}.webp" alt="${esc(r.name)}"><div><h3>${r.name}</h3><p>${r.description}</p><div class="feature-tags">${r.features.map((f) => `<span>${f}</span>`).join("")}<span>Até ${r.capacity} hóspedes</span></div></div><div class="checkout-price"><div><strong>${money(q.totalCents)}</strong><small>${q.nights} noites · ${money(q.nightlyCents)}/noite</small></div><button class="button" data-select-room="${r.id}">Escolher</button></div></article>`;
-        })
-        .join("");
-    html +=
-      '<p class="fine-print">Nomes descritivos e valores de exemplo. O catálogo oficial virá do mapeamento das categorias com a pousada e o Artax.</p>';
+    void loadAvailability();
+    html+=availabilityMarkup(liveAvailability,document.querySelector('a[href^="https://wa.me/"]')?.href||'https://wa.me/5562991716468');
   } else if (booking.step === 2) {
-    html += `<h2>Como podemos chamar você?</h2><p>Experimente com os dados de teste já preenchidos.</p><div class="checkout-layout"><form id="guest-form"><div class="checkout-fields">${guestFieldsHTML()}<label class="field full">Gostaria de deixar um recado? <span class="admin-muted">Opcional · apenas para testar o formulário</span><textarea name="note" maxlength="500" placeholder="Uma data especial, por exemplo…">${esc(booking.guest.note || "")}</textarea></label></div><label class="check-field"><input name="policies" type="checkbox" required ${booking.accepted ? "checked" : ""}><span>Entendi que esta é uma simulação e li as <button type="button" data-show-policies>condições desta prévia</button>.</span></label><div class="checkout-actions"><button class="text-link" type="button" data-book-back>Voltar</button><button class="button" type="submit">Revisar pagamento</button></div></form>${summaryHTML()}</div>`;
+    html += `<h2>Como podemos chamar você?</h2><p>Preencha os detalhes para conhecer o fluxo. Nesta prévia, use dados fictícios.</p><div class="checkout-layout"><form id="guest-form"><div class="checkout-fields">${guestFieldsHTML()}<label class="field full">Gostaria de deixar um recado? <span class="admin-muted">Opcional · apenas para testar o formulário</span><textarea name="note" maxlength="500" placeholder="Uma data especial, por exemplo…">${esc(booking.guest.note || "")}</textarea></label></div><label class="check-field"><input name="policies" type="checkbox" required ${booking.accepted ? "checked" : ""}><span>Entendi que esta é uma simulação e li as <button type="button" data-show-policies>condições desta prévia</button>.</span></label><div class="checkout-actions"><button class="text-link" type="button" data-book-back>Voltar</button><button class="button" type="submit">Revisar pagamento</button></div></form>${summaryHTML()}</div>`;
   } else if (booking.step === 3) {
     html += `<h2>Tudo no seu tempo.<br><em>Inclusive o pagamento.</em></h2><div class="checkout-layout"><div><p>Pagamento dentro da experiência Serra do Juá.</p><div class="payment-tabs" role="tablist" aria-label="Meio de pagamento"><button role="tab" id="pay-pix" aria-controls="payment-panel" aria-selected="${booking.payment === "pix"}" data-payment="pix">${icon("grid")}Pix</button><button role="tab" id="pay-credit" aria-controls="payment-panel" aria-selected="${booking.payment === "credit"}" data-payment="credit">${icon("card")}Cartão</button></div><div class="payment-panel" id="payment-panel" role="tabpanel" aria-labelledby="pay-${booking.payment}">${booking.payment === "pix" ? `<h3>Seu Pix, aqui mesmo.</h3><p>Na versão conectada, o QR Code e o código copia e cola aparecerão aqui. Você acompanha a confirmação sem sair do site.</p><div class="admin-notice">Esta prévia não gera um Pix pagável. Nenhuma transferência deve ser feita.</div>` : `<h3>Crédito com tranquilidade.</h3><div class="sample-card">SERRA DO JUÁ<strong>•••• &nbsp; •••• &nbsp; •••• &nbsp; 0000</strong>CARTÃO ILUSTRATIVO</div>${creditInstallmentsHTML()}<p class="payment-help">O formulário protegido de cartão será habilitado após a homologação Cielo. Esta prévia não solicita número, validade ou código de segurança.</p>`}</div><p class="payment-help">${icon("lock")} Nenhuma informação de pagamento é coletada nesta demonstração.</p><div class="checkout-actions"><button class="text-link" data-book-back>Voltar</button><button class="button" id="simulate-booking">Concluir simulação</button></div></div>${summaryHTML()}</div>`;
   } else {
@@ -212,12 +229,13 @@ function renderBooking() {
   }
   html += "</div>";
   $("#booking-content").innerHTML = html;
+  bookingDialog.dispatchEvent(new Event("booking:render"));
   bookingDialog.scrollTop = 0;
   focusBookingHeading();
   const stayForm = $("#modal-stay-form");
   if (stayForm) {
     const captureStay = () => {
-      const kids = +$("#modal-kids").value;
+      const kids = $("#modal-kids").value === "" ? null : +$("#modal-kids").value;
       stay = {
         ...stay,
         kids,
@@ -227,7 +245,7 @@ function renderBooking() {
         }),
         arrival: $("#modal-arrival").value,
         departure: $("#modal-departure").value,
-        adults: +$("#modal-adults").value,
+        adults: $("#modal-adults").value === "" ? null : +$("#modal-adults").value,
       };
       syncSearch();
       $("#stay-duration").textContent = stayDurationLabel();
@@ -241,8 +259,8 @@ function renderBooking() {
       const value = $("#modal-arrival").value;
       if (!parseDate(value)) return;
       $("#modal-departure").min = addDays(value, 1);
-      if ($("#modal-departure").value <= value)
-        $("#modal-departure").value = addDays(value, 2);
+      if ($("#modal-departure").value && $("#modal-departure").value <= value)
+        $("#modal-departure").value = "";
       captureStay();
     });
     stayForm.addEventListener("input", captureStay);
@@ -471,6 +489,20 @@ bookingDialog.addEventListener("click", (event) => {
     renderBooking();
   }
 });
+bookingDialog.addEventListener('click',async event=>{
+  const button=event.target.closest('[data-open-continuation]');if(!button||button.disabled)return;
+  button.disabled=true;
+  try{
+    const {stage,...draft}=assistantDraft();
+    const offer=liveAvailability.data?.offers.find(o=>o.id===button.dataset.offerId);
+    const selection=offer?{roomTypeId:Number(offer.roomTypeId),rateplanId:Number(offer.rateplanId)}:null;
+    if(offer)draft.categoryPreference=offer.name;
+    const response=await fetch('/api/booking/continuations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({draft,selection})});
+    const value=await response.json();if(!response.ok)throw Error();
+    const url=new URL(value.url);if(url.origin!==location.origin||url.pathname!=='/reserva')throw Error();
+    location.assign(url.href);
+  }catch{toast('Não conseguimos abrir seu planejamento agora. Tente novamente.');button.disabled=false;}
+});
 bookingDialog.addEventListener("close", () => {
   booking.guest = {};
 });
@@ -498,10 +530,119 @@ function showPolicies() {
     modalTitle(
       "Condições da demonstração",
       "Um passeio pelo fluxo.",
-      `<p>Os valores, categorias e condições apresentados no motor são ilustrativos. A simulação não cria reserva, pagamento, voucher ou obrigação comercial.</p><p>Seus dados preenchidos ficam apenas na memória desta página durante o fluxo e não são enviados a um servidor. Use dados fictícios.</p><p>Antes da abertura de reservas reais, serão publicadas e validadas as políticas de entrada e saída, acompanhantes, pets, cancelamento, pagamento e proteção de dados.</p>`,
+      `<p>Os valores, categorias e condições apresentados no motor são ilustrativos. A simulação não cria reserva, pagamento, voucher ou obrigação comercial. Use dados fictícios para testar.</p><p>Ao iniciar o atendimento com o assistente virtual, a conversa e o resumo da estadia serão salvos por até sete dias para acompanhar o planejamento da reserva com a Piria. As mensagens e informações necessárias ao atendimento são processadas pela Piria, com apoio da DeepSeek. O número do documento e dados de cartão não são enviados ao assistente.</p><p>Antes da abertura de reservas reais, serão publicadas e validadas as políticas de entrada e saída, acompanhantes, pets, cancelamento, pagamento e proteção de dados.</p>`,
     ),
   );
 }
+let assistantCategoryPreference = "",
+  assistantOccasion = "";
+function assistantDraft() {
+  captureGuestDraft();
+  if ($("#modal-stay-form")) {
+    const kids = $("#modal-kids").value === "" ? null : +$("#modal-kids").value;
+    stay = {
+      ...stay,
+      arrival: $("#modal-arrival").value,
+      departure: $("#modal-departure").value,
+      adults: $("#modal-adults").value === "" ? null : +$("#modal-adults").value,
+      kids,
+      ages: Array.from({ length: kids }, (_, i) => {
+        const v = $("#child-age-" + i)?.value;
+        return v === undefined || v === "" ? null : +v;
+      }),
+    };
+  }
+  return {
+    arrival: stay.arrival || "",
+    departure: stay.departure || "",
+    adults: stay.adults || null,
+    kids: stay.kids,
+    ages: [...stay.ages],
+    first_name: booking.guest.first_name || "",
+    last_name: booking.guest.last_name || "",
+    email: booking.guest.email || "",
+    phone: booking.guest.phone || "",
+    note: booking.guest.note || "",
+    categoryPreference:
+      assistantCategoryPreference ||
+      rooms.find((r) => r.id === booking.room)?.name ||
+      "",
+    occasion: assistantOccasion,
+    paymentMethod: booking.payment || "pix",
+    installments: booking.installments || 1,
+    stage: Math.min(booking.step, 4),
+  };
+}
+function applyAssistantDraft(draft) {
+  captureGuestDraft();
+  const previous = JSON.stringify(stay),
+    oldStep = booking.step;
+  stay = {
+    arrival: draft.arrival || stay.arrival,
+    departure: draft.departure || stay.departure,
+    adults: draft.adults ?? stay.adults,
+    kids: draft.kids ?? stay.kids,
+    ages: [...draft.ages],
+  };
+  for (const key of ["first_name", "last_name", "email", "phone", "note"])
+    booking.guest[key] = draft[key] || "";
+  assistantCategoryPreference = draft.categoryPreference || "";
+  assistantOccasion = draft.occasion || "";
+  booking.payment = draft.paymentMethod || "pix";
+  booking.installments = draft.installments || 1;
+  // O catálogo real ainda não cria checkout comercial. Não promover uma
+  // preferência de conversa a quarto selecionado nem usar preços de demonstração.
+  booking.room=null;
+  booking.step=Math.min(draft.stage||0,1);
+  if (validateStay(stay)) booking.step = 0;
+  syncSearch();
+  if (
+    oldStep !== booking.step ||
+    (booking.step === 1 && previous !== JSON.stringify(stay))
+  ) {
+    renderBooking();
+    return;
+  }
+  if ($("#modal-stay-form")) {
+    for (const [id, value] of [
+      ["modal-arrival", stay.arrival],
+      ["modal-departure", stay.departure],
+      ["modal-adults", stay.adults],
+      ["modal-kids", stay.kids],
+    ])
+      $("#" + id).value = value ?? "";
+    if ($$("#child-ages select").length !== stay.kids)
+      $("#child-ages").innerHTML = childAgesHTML();
+    stay.ages.forEach((value, i) => {
+      const el = $("#child-age-" + i);
+      if (el) el.value = value ?? "";
+    });
+    $("#stay-duration").textContent = stayDurationLabel();
+  }
+  const guestForm = $("#guest-form");
+  if (guestForm)
+    for (const key of ["first_name", "last_name", "email", "phone", "note"]) {
+      const el = guestForm.elements.namedItem(key);
+      if (el && el.value !== (booking.guest[key] || ""))
+        el.value = booking.guest[key] || "";
+    }
+  if ($(".order-summary") && booking.room)
+    $(".order-summary").outerHTML = summaryHTML();
+}
+bookingDialog.addEventListener("click", (event) => {
+  if(event.target.closest('[data-retry-availability]')){void loadAvailability({force:true});renderBooking();return;}
+  const button = event.target.closest("[data-select-room]");
+  if (button)
+    assistantCategoryPreference =
+      rooms.find((r) => r.id === button.dataset.selectRoom)?.name || "";
+});
+if(!controlledCheckout) mountAssistantPanel({
+  dialog: bookingDialog,
+  getDraft: assistantDraft,
+  applyDraft: applyAssistantDraft,
+  openBooking: () => openBooking(),
+});
+if(controlledCheckout) queueMicrotask(()=>void controlledCheckout.open());
 const gallery = [
   ["pool", "Piscina e horizonte na Serra do Juá"],
   ["balcony", "Uma rede, a varanda e tempo para descansar"],
@@ -575,7 +716,7 @@ infoDialog.addEventListener("click", (event) => {
     openBooking(button.dataset.infoReserve);
   }
 });
-$("#bistro-info").addEventListener("click", () =>
+$("#bistro-info")?.addEventListener("click", () =>
   showInfo(
     `<img class="bistro-logo" src="assets/bistro.png" alt="Forno & Serra Bistrô">${modalTitle("À mesa, a gente se encontra", "Feito para compartilhar.", `<p>Sabores, forno e uma boa conversa: conheça o bistrô da Serra do Juá pelas fotos do nosso espaço.</p><p>Cardápio, horários de funcionamento e condições para visitantes serão disponibilizados após confirmação com a equipe da pousada.</p><button class="button" id="bistro-gallery">Ver fotos do bistrô</button>`)}`,
   ),
@@ -643,7 +784,7 @@ function showPrivacy() {
     modalTitle(
       "Privacidade e cookies",
       "Você escolhe.",
-      `<p>Esta é uma prévia de apresentação. Não há Pixel da Meta, Google Analytics ou tags de publicidade ativos.</p><p>Sua preferência de cookies pode ser salva neste navegador. O painel administrativo usa uma sessão de autenticação protegida. Os dados da simulação de reserva não são persistidos.</p><p>O consentimento de mensuração é opcional e poderá ser revogado a qualquer momento. A política completa da pousada será validada antes da operação real.</p><div class="checkout-actions"><button class="button outline" data-consent="essential">Só o essencial</button><button class="button" data-consent="all">Permitir mensuração</button></div>`,
+      `<p>Esta é uma prévia de apresentação. Não há Pixel da Meta, Google Analytics ou tags de publicidade ativos.</p><p>Sua preferência de cookies pode ser salva neste navegador. O painel administrativo usa uma sessão de autenticação protegida. Ao iniciar a conversa com o assistente virtual, seu resumo e suas mensagens serão salvos por até sete dias para acompanhar o planejamento da reserva com a Piria, com processamento pela Piria e pela DeepSeek. Dados de cartão e documento não são enviados ao assistente.</p><p>O consentimento de mensuração é opcional e poderá ser revogado a qualquer momento. A política completa da pousada será validada antes da operação real.</p><div class="checkout-actions"><button class="button outline" data-consent="essential">Só o essencial</button><button class="button" data-consent="all">Permitir mensuração</button></div>`,
     ),
   );
 }
@@ -701,20 +842,6 @@ if ("ResizeObserver" in window) {
     );
   });
   cookieObserver.observe($("#cookie-banner"));
-}
-if ("IntersectionObserver" in window) {
-  document.body.classList.add("motion-ready");
-  const observer = new IntersectionObserver(
-    (entries) =>
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("visible");
-          observer.unobserve(entry.target);
-        }
-      }),
-    { threshold: 0.08 },
-  );
-  $$(".reveal").forEach((el) => observer.observe(el));
 }
 
 // O painel usa uma rota própria e APIs autenticadas.

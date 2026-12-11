@@ -1,3 +1,4 @@
+import {deliveredVideo} from '../public/video-delivery.mjs';
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -47,21 +48,22 @@ test("HEAD tem metadados e não envia o conteúdo da página", async () => {
   assert.ok(Number(response.headers.get("content-length")) > 0);
   assert.equal(await response.text(), "");
 });
-test("Hero recebe o primeiro trecho no HTML; páginas internas não iniciam vídeo de fundo", async () => {
+test("Hero recebe a abertura otimizada; páginas internas não iniciam vídeo de fundo", async () => {
   const home = await (await fetch(origin + "/")).text();
-  assert.match(
-    home,
-    /src="\/assets\/hero\/natureza-v1\.mp4" autoplay data-hero-enabled="true"/,
-  );
+  assert.ok(home.includes('src="'+deliveredVideo('hero-pool')+'" autoplay data-hero-enabled="true"'));
   const internal = await (await fetch(origin + "/galeria")).text();
   assert.doesNotMatch(
     internal,
-    /src="\/assets\/hero\/natureza-v1\.mp4" autoplay/,
+    /src="\/assets\/gallery\/filme-9-original\.mp4" autoplay/,
   );
+  assert.doesNotMatch(internal,/assets\/hero\/(?:desktop|mobile)\.webp/);
+  assert.doesNotMatch(internal,/src="\/assets\/delivery\/hero-pool-/);
+  const mobile=await(await fetch(origin+'/',{headers:{'Sec-CH-UA-Mobile':'?1'}})).text();
+  assert.ok(mobile.includes('src="'+deliveredVideo('hero-pool',{compact:true})+'" autoplay'));
   const saver = await (
     await fetch(origin + "/", { headers: { "Save-Data": "on" } })
   ).text();
-  assert.doesNotMatch(saver, /src="\/assets\/hero\/natureza-v1\.mp4" autoplay/);
+  assert.doesNotMatch(saver, /src="\/assets\/delivery\/hero-pool-[^" ]+" autoplay/);
   const response = await fetch(origin + "/assets/hero/natureza-v1.mp4", {
     headers: { Range: "bytes=0-31" },
   });
@@ -141,4 +143,31 @@ test("Rotas de arquivo recusam métodos de escrita", async () => {
   const response = await fetch(`${origin}/index.html`, { method: "POST" });
   assert.equal(response.status, 405);
   assert.equal(response.headers.get("allow"), "GET, HEAD");
+});
+
+test('Páginas internas chegam renderizadas sem conteúdo ou vídeo da home',async()=>{
+ for(const path of ['/a-pousada','/acomodacoes','/experiencias','/bistro','/galeria','/politicas']){
+  const response=await fetch(origin+path),html=await response.text();
+  assert.equal(response.status,200,path);assert.match(html,/<body class="inner-page">/);
+  assert.match(html,/<div id="page-content"><section class="page-hero"/);
+  assert.doesNotMatch(html,/id="home-content"|id="hero-video"|id="search-form"/);
+  assert.equal((html.match(/<h1[ >]/g)||[]).length,1,path);
+  assert.match(html,/id="booking-dialog"/);assert.match(html,/id="booking-assistant"/);
+ }
+ const canonical=await fetch(origin+'/a-pousada/',{redirect:'manual'});assert.equal(canonical.status,301);assert.equal(canonical.headers.get('location'),'/a-pousada');
+});
+
+test('Textos são comprimidos e a navegação reutiliza validadores sem baixar o corpo outra vez',async()=>{
+ const plain=await fetch(origin+'/app.mjs',{headers:{'Accept-Encoding':'identity'}}),source=await plain.text();assert.equal(plain.headers.get('content-encoding'),null);
+ const compressed=await fetch(origin+'/app.mjs',{headers:{'Accept-Encoding':'br'}});assert.equal(compressed.headers.get('content-encoding'),'br');assert.equal(await compressed.text(),source);assert.ok(Number(compressed.headers.get('content-length'))<Buffer.byteLength(source)*.5);assert.match(compressed.headers.get('vary'),/Accept-Encoding/);
+ const cached=await fetch(origin+'/app.mjs',{headers:{'Accept-Encoding':'br','If-None-Match':compressed.headers.get('etag')}});assert.equal(cached.status,304);assert.equal(await cached.text(),'');
+ const disabled=await fetch(origin+'/app.mjs',{headers:{'Accept-Encoding':'br;q=0,gzip;q=0'}});assert.equal(disabled.headers.get('content-encoding'),null);
+ const api=await fetch(origin+'/api/auth/session');assert.equal(api.headers.get('cache-control'),'no-store');assert.equal(api.headers.get('etag'),null);
+});
+
+test('Vídeos leves aceitam Range e If-Range e permanecem em cache entre páginas',async()=>{
+ const path=deliveredVideo('hero-pool'),head=await fetch(origin+path,{method:'HEAD'}),etag=head.headers.get('etag');assert.match(head.headers.get('cache-control'),/immutable/);assert.ok(etag);
+ const cached=await fetch(origin+path,{method:'HEAD',headers:{'If-None-Match':etag}});assert.equal(cached.status,304);
+ const partial=await fetch(origin+path,{headers:{Range:'bytes=0-31','If-Range':etag}});assert.equal(partial.status,206);assert.equal((await partial.arrayBuffer()).byteLength,32);
+ const stale=await fetch(origin+path,{method:'HEAD',headers:{Range:'bytes=0-31','If-Range':'"stale"'}});assert.equal(stale.status,200);assert.equal(stale.headers.get('content-range'),null);
 });

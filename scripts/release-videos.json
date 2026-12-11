@@ -1,0 +1,80 @@
+{
+  "commit": "9409bfb024843c3a7c185cd5736808f24a9887a7",
+  "files": [
+    {
+      "path": "public/assets/gallery/filme-1-original.mp4",
+      "size": 36451955,
+      "sha256": "9ad725a5109addd49079936415dd78dc27a4a7839babf4675b676e43feeb95db"
+    },
+    {
+      "path": "public/assets/gallery/filme-2-original.mp4",
+      "size": 26914496,
+      "sha256": "78c1f09e9a9a01b2d70080205a28bf0e5332fb94396e075e2517dd1431c9a34d"
+    },
+    {
+      "path": "public/assets/gallery/filme-3-original.mp4",
+      "size": 42217509,
+      "sha256": "04e2c0dfbe6ff62bcd86b43720360fd0dff8875e29ac3c2d505e02437938632c"
+    },
+    {
+      "path": "public/assets/gallery/filme-4-original.mp4",
+      "size": 27947664,
+      "sha256": "b0f65fdbfbf17cfea5504fe6ace48cf64afacbbf616951f74c107e51ec3b56ab"
+    },
+    {
+      "path": "public/assets/gallery/filme-5-original.mp4",
+      "size": 30390351,
+      "sha256": "0fb69f64d3d0ba54634c45c47c7265fd874c50b3797a37f645be639e204ae1e1"
+    },
+    {
+      "path": "public/assets/gallery/filme-6-original.mp4",
+      "size": 70873515,
+      "sha256": "9c1ef5e2416f0bf5c8679bf45f89104ec81b0d60f21e1158a96114bd268be414"
+    },
+    {
+      "path": "public/assets/gallery/filme-7-original.mp4",
+      "size": 13883739,
+      "sha256": "cd3255b9ec133a44548eb85dc23d030f5f4e95a4fcebad898aa15bf5cc3197c6"
+    },
+    {
+      "path": "public/assets/gallery/filme-8-original.mp4",
+      "size": 31084912,
+      "sha256": "226934ac906510712e8f34b3defa12301393bc397f3972135da1ee8a138b6cc9"
+    },
+    {
+      "path": "public/assets/gallery/filme-9-original.mp4",
+      "size": 17466233,
+      "sha256": "4c0012498cd205052631cf8a8aa58e1faa2f7295537718207dee55dcbd6ca3dc"
+    },
+    {
+      "path": "public/assets/hero/cafe-v1.mp4",
+      "size": 8620457,
+      "sha256": "7031e305e74a18f45dc32a0128d56a96e6505e6b48058a112e8c6879a349fab6"
+    },
+    {
+      "path": "public/assets/hero/horizonte-v1.mp4",
+      "size": 8611530,
+      "sha256": "4702b3eba0b00173e8ad75a2de6cd67fffdc901bc20ce62ba5e345045dbe6055"
+    },
+    {
+      "path": "public/assets/hero/leitura-v1.mp4",
+      "size": 8461102,
+      "sha256": "a0e2272fab0582fe3e9865854c72864cfd9eaee8aafd0571e4229914c1775e2d"
+    },
+    {
+      "path": "public/assets/hero/natureza-v1.mp4",
+      "size": 5733874,
+      "sha256": "509baf4bb43f1c5c52b3e382a5aeac4726b0d262f0679ffcf37555c6560eb2af"
+    },
+    {
+      "path": "public/assets/hero/piscina-v1.mp4",
+      "size": 8723299,
+      "sha256": "1a34c7fa33e3822918c63e31da9d5ffdd470e0fa9157bc02e194f6b5a1562252"
+    },
+    {
+      "path": "public/assets/hero/varanda-v1.mp4",
+      "size": 8535682,
+      "sha256": "bd48173f9975b7715c7faeff2b5394aae82f2b30c9d8f803407129dd0ec5f5a5"
+    }
+  ]
+}

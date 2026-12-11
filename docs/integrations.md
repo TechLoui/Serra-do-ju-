@@ -10,9 +10,9 @@ Autenticação, perfis, sessão, CSRF e CMS da abertura com revisão/auditoria. 
 
 Documentação v1.1 revisada em 9 de dezembro de 2026, incluindo os módulos financeiros, governança e webhooks. O formulário coleta adultos, crianças e uma idade por criança, preservando a composição entre as etapas; titular tem nome/sobrenome, e-mail, telefone e documento opcional. `artax-contract.mjs` prepara consulta/criação e verifica a assinatura atual de webhook, com testes. Esses helpers não ativam endpoints ou criação de reservas. Veja [contrato, campos e pendências](artax-setup.md).
 
-Chaves privada e pública cadastradas no Railway em 10/12/2026. Cliente de leitura com host fixo, cache, deduplicação, timeout e limites implementado. Consultas reais de categorias e planos retornaram HTTP 200 com listas vazias. O diagnóstico no painel mostra autenticação, contagens e ausência de cadastros publicados; não habilita reservas. A chave pública não autentica o PMS e permanece fora do frontend.
+Chaves privada e pública cadastradas no Railway em 10/12/2026. Cliente de leitura com host fixo, cache, deduplicação, timeout e limites implementado. Em 11/12/2026, o Artax retornou seis categorias e doze UHs, com limites separados de adultos, crianças e ocupação total. O único plano retornado foi 5088, “Teste”. A chave pública não autentica o PMS e permanece fora do frontend.
 
-Faltam confirmar a propriedade e publicar categorias/UHs/planos no Artax, conferir exigências cadastrais, mapear os registros reais e ligar disponibilidade/cotação à interface, além de criação com persistência/idempotência, expiração e compensação. As rotas de hold, liberação e confirmação das portas antigas não aparecem nas seções revisadas da API; a estratégia precisa ser homologada com o fornecedor antes de habilitar cobrança.
+O motor local consulta o catálogo e a disponibilidade reais pelas novas rotas `/api/booking/catalogue` e `/api/booking/availability`, sem ativar vendas. As opções e os preços estáticos deixaram de aparecer na seleção. Faltam publicar tarifas comerciais e disponibilidade, conferir exigências cadastrais e concluir criação com persistência/idempotência, expiração e compensação. As rotas de hold, liberação e confirmação das portas antigas não aparecem nas seções revisadas da API; a estratégia precisa ser homologada com o fornecedor antes de habilitar cobrança.
 
 ## Cielo
 
@@ -24,10 +24,26 @@ Storage implementa createQuote/getQuote/acquire atômico vinculado à cotação/
 
 Referência: [Cielo webhook](https://docs.cielo.com.br/ecommerce-cielo/docs/webhook), além do guia fornecido. Validar produto/versão contratados.
 
+## Piria e WhatsApp
+
+Atendimento exclusivo com a Piria por ponte privada no backend, mantendo conversa e formulário sincronizados. O bot local, sua chamada direta ao fornecedor e seu socket WhatsApp foram retirados do runtime. A aba Piria oferece diagnóstico, testes, atendimentos e comportamento em etapas. A política central proíbe concorrentes de hospedagem e de serviços equivalentes, inclusive sem vagas; o guia municipal não é usado nesta conexão. O WhatsApp individual da empresa na Piria recebe a mesma política; pareamento e teste de mensagens reais continuam separados. A integração foi vinculada ao cadastro atual publicado, sem reativar a ficha antiga arquivada. O agente não confirma reserva nem pagamento por texto; a venda comercial depende das pendências do checkout. [Arquitetura, configuração e ensaios](assistant.md).
+
 ## Marketing
 
 Sem tags ou consultas ativas. Pixel/GA4 medem eventos após consentimento; investimento/campanhas/ROAS exigem Meta Ads Insights e Google Ads API. Faltam IDs, contas, permissões, OAuth/token, consentimento e worker. Purchase só após pagamento+reserva confirmados, com deduplicação. Não atribuir receita integral ao sinal sem definição contábil.
 
 ## Abertura real
 
-Validar tarifas, capacidade, horários, cancelamento e desconto Pix. Finalizar adapters/persistência; homologar sucesso, timeout, repetição, expiração, falha PMS após pagamento e compensação. Checkout HTTP atual retorna 503, interface informa simulação.
+Validar tarifas, capacidade, horários, cancelamento e desconto Pix. Finalizar adapters/persistência; homologar sucesso, timeout, repetição, expiração, falha PMS após pagamento e compensação. Checkout comercial HTTP continua desativado; a consulta pública local é somente leitura.
+
+## Ensaios dos três canais — 11/12/2026
+
+**Motor do site.** A consulta real foi verificada no navegador local em 14–15/12/2026, com dois adultos e nenhuma criança: seis categorias, doze UHs e nenhuma oferta. Não foram usados preços ilustrativos. Houve sete consultas somente leitura: 12–13, 14–15 e 18–19/12 para um e dois adultos, mais 04–05/01/2027 para um adulto; todas retornaram disponibilidade vazia. O retorno de categorias não contém fotos; as seis categorias do CMS também estão sem imagem atribuída. A interface usa um placeholder e oferece acesso à galeria, sem associar foto genérica a um quarto.
+
+**Piria no site e pública.** A conversa real do site preservou nome, datas, composição e preferência `credit` na sessão, sem documento. Informou ausência de ofertas sem afirmar lotação. A Piria pública bloqueou a venda com o catálogo comercial pendente; foram identificados cards de outras empresas nessa resposta e corrigidos localmente no repositório da Piria, com teste de exclusividade. Essa correção ainda não foi publicada. A passagem para o formulário de cartão com os dados preservados não foi homologada: depende também da implementação do checkout comercial e da tokenização/3DS Cielo, além das tarifas reais.
+
+**WhatsApp.** O preview administrativo executou o modelo real do agente e informou que o PMS comercial ainda não está disponível. Isso valida a resposta do simulador, sem enviar mensagem por WhatsApp. O canal real está desconectado e o agente desativado; faltam pareamento do QR Code e ativação após revisão do comportamento. O fluxo completo de reserva e passagem ao cartão por esse canal continua pendente.
+
+O checkout técnico permanece restrito à categoria 8053, plano 5088, um adulto, sem crianças e total exato de R$ 5. A categoria técnica 8053 não consta mais no catálogo consultado. Nenhuma restrição foi relaxada para usar categorias comerciais como teste. Nenhuma reserva, Pix, cobrança ou baixa no Artax foi criada neste ensaio.
+
+Validação automatizada local: 153 testes do Serra do Juá passaram, sem falhas ou testes ignorados, e sintaxe verificada. Na Piria, 15 testes relevantes passaram, incluindo o bloqueio do checkout técnico e a exclusividade dos cards. As mudanças deste ensaio permanecem locais, sem deploy.

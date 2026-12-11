@@ -29,6 +29,7 @@ export function createPaymentStore(
       fail("LEASE_LOST");
   }
   return {
+    subscribe(reference,onChange,onError){return refFor(reference).onSnapshot(s=>onChange(s.data()||null),onError);},
     async createQuote(quote) {
       const ref = col("checkoutQuotes").doc(randomUUID());
       if (!Number.isSafeInteger(quote.expiresAt) || quote.expiresAt <= now())

@@ -19,6 +19,7 @@ import {
 } from "./admin-ui.mjs";
 import { uploadMarkup, bindUploader, fileSize } from "./admin-upload.mjs";
 import { dashboardMarkup } from "./admin-dashboard.mjs";
+import { mountAdminAssistant } from "./admin-assistant.mjs";
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 const names = Object.fromEntries(tabList.map(([id, label]) => [id, label]));
@@ -74,6 +75,7 @@ export function createWorkspace({
     editorFlow,
     flowStep = 0,
     activeItemId = null;
+  let assistantWorkspace;
   let filters = {
     query: "",
     status: "",
@@ -856,6 +858,8 @@ export function createWorkspace({
     }
   }
   async function render() {
+    assistantWorkspace?.destroy();
+    assistantWorkspace = null;
     editorFlow = null;
     flowStep = 0;
     activeItemId = null;
@@ -916,6 +920,18 @@ export function createWorkspace({
             },
           );
         filterRecords();
+      } else if (tab === "assistant") {
+        if (token !== request) return;
+        page.innerHTML = "";
+        assistantWorkspace = mountAdminAssistant({
+          root: page,
+          api,
+          notice,
+          onDirty: (value) => {
+            dirty = value;
+            document.body.classList.toggle("has-draft", value);
+          },
+        });
       } else if (tab === "integrations") {
         const value = await api("admin/integrations");
         if (token !== request) return;
@@ -1195,6 +1211,7 @@ export function createWorkspace({
   return {
     mayLeave,
     destroy() {
+      assistantWorkspace?.destroy();
       request++;
       $("#dashboard").removeEventListener("click", click);
       page.removeEventListener("change", change);

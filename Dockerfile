@@ -6,6 +6,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg gosu && 
 RUN npm install --global pnpm@11.25.0 && pnpm install --prod --frozen-lockfile
 COPY --chown=node:node server/ ./server/
 COPY --chown=node:node public/ ./public/
+COPY scripts/restore-release-videos.mjs scripts/release-videos.json ./scripts/
+COPY scripts/optimize-site-videos.mjs ./scripts/
+RUN node scripts/restore-release-videos.mjs && node scripts/optimize-site-videos.mjs && chown -R node:node public/assets
 COPY scripts/docker-entrypoint.sh /usr/local/bin/serra-entrypoint
 RUN sed -i 's/\r$//' /usr/local/bin/serra-entrypoint && chmod +x /usr/local/bin/serra-entrypoint
 ENTRYPOINT ["serra-entrypoint"]

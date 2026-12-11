@@ -4,10 +4,24 @@ import { createReadStream } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createApi } from "./api.mjs";
+import {renderPage,pageNames} from '../public/page-templates.mjs';
+import {deliveredVideo} from '../public/video-delivery.mjs';
+import {deliveredVideos} from '../public/video-delivery-data.mjs';
+import {sendStatic,cachePolicy,fileETag,isFresh} from './static-response.mjs';
 import { firebaseServices } from "./firebase.mjs";
 import { createMediaStore } from "./media.mjs";
 import { createCieloClient } from "./cielo-client.mjs";
 import { createCieloWorker } from "./cielo-notifications.mjs";
+import { createArtaxClient } from "./artax-client.mjs";
+import { createPiriaClient } from "./piria-client.mjs";
+import { createAssistant } from "./assistant.mjs";
+import {readPiriaContext} from './piria-context.mjs';
+import {createControlledCheckout} from "./checkout-test.mjs";
+import {createArtaxBookingClient} from "./artax-booking.mjs";
+import {createPixClient} from "./pix-client.mjs";
+import {createBookingCatalogue} from './booking-catalogue.mjs';
+import {createBookingContinuation} from './booking-continuation.mjs';
+import {publicSiteData,sectionDefault} from './cms.mjs';
 
 const defaultRoot = fileURLToPath(new URL("../public/", import.meta.url));
 const mimeTypes = {
@@ -78,10 +92,39 @@ export async function createApp({
   env = process.env,
   mediaStore = createMediaStore(env),
   artaxClient,
+  piriaClient,
+  checkoutTestService,
 } = {}) {
   const root = await realpath(publicRoot);
   if (env.MEDIA_STORAGE_PATH) await mediaStore.info();
-  const api = createApi({ services, env, mediaStore, artaxClient });
+  const artax = artaxClient || createArtaxClient({ env }),
+    piria = piriaClient || createPiriaClient({ env });
+  const continuation=createBookingContinuation({store:services?.continuationStore,catalogue:createBookingCatalogue({artax,readSite:()=>publicSiteData(services)}),readBilling:()=>services?services.readSection('billing'):sectionDefault('billing'),origin:env.APP_ORIGIN||'http://localhost:3000'});
+  const assistant = services?.assistantStore
+    ? createAssistant({
+        store: services.assistantStore,
+        model: piria,
+        artax,
+        continuation,
+        readSection: (section) => services.readSection(section),
+        origin: env.APP_ORIGIN || "http://localhost:3000",
+        dailyLimit: Math.min(
+          1000,
+          Math.max(1, Number(env.ASSISTANT_DAILY_TURN_LIMIT) || 300),
+        ),
+      })
+    : null;
+  const checkoutTest=checkoutTestService||(services?.checkoutTestStore?createControlledCheckout({store:services.checkoutTestStore,payments:services.paymentStore,artax,bookings:createArtaxBookingClient({env}),pix:createPixClient({env}),env,readSection:section=>services.readSection(section)}):null);
+  const api = createApi({
+    services,
+    env,
+    mediaStore,
+    artaxClient: artax,
+    assistant,
+    piria,
+    checkoutTest,
+    continuation,
+  });
   const server = http.createServer(async (req, res) => {
     try {
       let pathname;
@@ -146,8 +189,9 @@ export async function createApp({
         "/bistro",
         "/politicas",
       ];
+      if(pathname.endsWith('/')&&pageRoutes.includes(pathname.slice(0,-1)))return send(req,res,301,'','text/plain; charset=utf-8',{Location:pathname.slice(0,-1)});
       const fileRoute =
-        pathname === "/admin" || pathname === "/login"
+        pathname === '/reserva' ? '/reserva.html' : pathname === "/admin" || pathname === "/login"
           ? "/admin.html"
           : pageRoutes.includes(pathname)
             ? "/index.html"
@@ -178,7 +222,10 @@ export async function createApp({
         mimeTypes[path.extname(resolved).toLowerCase()] ||
         "application/octet-stream";
       if (["video/mp4", "video/webm"].includes(type)) {
-        const { size } = await stat(resolved);
+        const info=await stat(resolved),{size}=info,etag=fileETag(info),modified=info.mtime.toUTCString();
+        const cachedHeaders={...headers,'Content-Type':type,'Cache-Control':cachePolicy(pathname,type,env.NODE_ENV==='production'),ETag:etag,'Last-Modified':modified,'Accept-Ranges':'bytes'};
+        if(isFresh(req,etag,info.mtime)){res.writeHead(304,cachedHeaders);res.end();return;}
+        if(req.headers['if-range']&&req.headers['if-range']!==etag&&!(Number.isFinite(Date.parse(req.headers['if-range']))&&Date.parse(req.headers['if-range'])>=Math.floor(info.mtimeMs/1000)*1000))delete req.headers.range;
         const match =
           req.headers.range && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
         const start = !req.headers.range
@@ -205,12 +252,9 @@ export async function createApp({
             "Content-Range": `bytes */${size}`,
           });
         res.writeHead(req.headers.range ? 206 : 200, {
-          ...headers,
+          ...cachedHeaders,
           "Content-Type": type,
           "Content-Length": end - start + 1,
-          "Cache-Control": /^\/assets\/hero\/[a-z]+-v\d+\.mp4$/.test(pathname)
-            ? "public, max-age=31536000, immutable"
-            : "no-cache",
           "Accept-Ranges": "bytes",
           ...(req.headers.range
             ? { "Content-Range": `bytes ${start}-${end}/${size}` }
@@ -227,6 +271,9 @@ export async function createApp({
       }
       let content = await readFile(resolved);
       if (path.basename(resolved) === "index.html") {
+        if(pageNames[pathname]){
+          content=Buffer.from(content.toString('utf8').replace('<body class="hero-in-view">','<body class="inner-page">').replace(/<title>[\s\S]*?<\/title>/,`<title>${pageNames[pathname]} · Serra do Juá | Pirenópolis</title>`).replace(/<link\b(?=[^>]*rel="preload")(?=[^>]*as="image")[^>]*>/g,'').replace(/<main id="conteudo">[\s\S]*?<\/main>/,`<main id="conteudo"><div id="page-content">${renderPage(pathname)}</div></main>`));
+        }
         const isHome = pathname === "/" || pathname === "/index.html";
         let videoEnabled = isHome && req.headers["save-data"] !== "on";
         if (videoEnabled && services?.readSection) {
@@ -242,17 +289,16 @@ export async function createApp({
           content
             .toString("utf8")
             .replace(
-              'data-initial-hero="/assets/hero/natureza-v1.mp4"',
+              'data-initial-hero="hero-pool"',
               videoEnabled
-                ? 'src="/assets/hero/natureza-v1.mp4" autoplay data-hero-enabled="true"'
+                ? `src="${deliveredVideo('hero-pool',{compact:req.headers['sec-ch-ua-mobile']==='?1'||/Mobile|Android/i.test(req.headers['user-agent']||'')})}" autoplay data-hero-enabled="true"`
                 : 'data-hero-enabled="false"',
             ),
         );
+        const posters=deliveredVideos['hero-pool']?.posters;
+        if(isHome&&posters)content=Buffer.from(content.toString('utf8').replaceAll('assets/hero/desktop.webp',posters.desktop.src).replaceAll('assets/hero/mobile.webp',posters.compact.src));
       }
-      send(req, res, 200, content, type, {
-        "Cache-Control": "no-cache",
-        ...(type === "video/mp4" ? { "Accept-Ranges": "bytes" } : {}),
-      });
+      await sendStatic(req,res,content,type,headers,{'Cache-Control':cachePolicy(pathname,type,env.NODE_ENV==='production'),...(path.basename(resolved)==='index.html'?{Vary:'Accept-Encoding, Sec-CH-UA-Mobile, User-Agent, Save-Data'}:{})});
     } catch {
       // Não inclui caminhos internos, payloads ou dados de visitantes nos logs.
       console.error("Falha ao servir uma requisição.");
@@ -277,6 +323,31 @@ export async function createApp({
       timer.unref();
     });
     server.once("close", () => clearInterval(timer));
+  }
+  if(piria.configured&&piria.syncContext&&services?.assistantStore&&services.readSection){
+    let syncTimer;
+    const sync=async()=>{try{await piria.syncContext(await readPiriaContext({readSection:services.readSection,store:services.assistantStore}));}catch{/* A aba Piria permite revisar e repetir a sincronização. */}};
+    server.once('listening',()=>{void sync();syncTimer=setInterval(()=>void sync(),60000);syncTimer.unref();});
+    server.once('close',()=>clearInterval(syncTimer));
+  }
+  if (services?.assistantStore) {
+    let cleanupTimer;
+    const cleanup = () =>
+      services.assistantStore
+        .cleanup()
+        .catch(() =>
+          console.error("Limpeza de atendimentos aguarda nova tentativa."),
+        );
+    server.once("listening", () => {
+      void cleanup();
+      cleanupTimer = setInterval(() => {
+        void cleanup();
+      }, 3600000);
+      cleanupTimer.unref();
+    });
+    server.once("close", () => {
+      clearInterval(cleanupTimer);
+    });
   }
   return server;
 }

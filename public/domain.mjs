@@ -93,7 +93,9 @@ export function validateParty({ adults, kids = 0, ages = [] }) {
   return "";
 }
 export function partyLabel({ adults, kids = 0, ages = [] }, withAges = false) {
+  if(adults===null||adults===''||adults===undefined)return 'Informe os hóspedes';
   const label = `${adults} adulto${+adults === 1 ? "" : "s"}`;
+  if(kids===null||kids==='')return label+' · crianças a informar';
   if (!+kids) return label;
   const details = withAges
     ? ` (${ages.map((age) => (age === null ? "idade a informar" : age === 0 ? "menos de 1 ano" : `${age} ano${age === 1 ? "" : "s"}`)).join(", ")})`

@@ -1,39 +1,53 @@
-// Trechos sem recodificação; IDs da galeria preservados.
-export const heroScenes = [
+import {deliveredVideo} from './video-delivery.mjs';
+// Pessoa na piscina, depois a paisagem do pôr do sol; os originais ficam na galeria.
+const scenes=[
   {
-    src: "/assets/hero/natureza-v1.mp4",
-    duration: 4,
-    originalVideo: "video-9",
-    bytes: 5733874,
+    "key": "hero-pool",
+    "id": 6,
+    "title": "Uma pausa na piscina"
   },
   {
-    src: "/assets/hero/cafe-v1.mp4",
-    duration: 6,
-    originalVideo: "video-1",
-    bytes: 8620457,
+    "key": "hero-sunset",
+    "id": 6,
+    "title": "O pôr do sol na Serra"
   },
   {
-    src: "/assets/hero/leitura-v1.mp4",
-    duration: 6,
-    originalVideo: "video-7",
-    bytes: 8461102,
+    "id": 9,
+    "title": "Caminhos na natureza",
+    "mirrorDesktop": true
   },
   {
-    src: "/assets/hero/piscina-v1.mp4",
-    duration: 6,
-    originalVideo: "video-5",
-    bytes: 8723299,
+    "id": 1,
+    "title": "Café da manhã",
+    "mirrorDesktop": true
   },
   {
-    src: "/assets/hero/varanda-v1.mp4",
-    duration: 6,
-    originalVideo: "video-8",
-    bytes: 8535682,
+    "id": 7,
+    "title": "Leitura na acomodação",
+    "mirrorDesktop": true
   },
   {
-    src: "/assets/hero/horizonte-v1.mp4",
-    duration: 6,
-    originalVideo: "video-6",
-    bytes: 8611530,
+    "id": 5,
+    "title": "Um banho de piscina",
+    "mirrorDesktop": true
   },
+  {
+    "id": 8,
+    "title": "A varanda e a paisagem"
+  },
+  {
+    "id": 2,
+    "title": "Fogueira",
+    "mirrorDesktop": true
+  },
+  {
+    "id": 3,
+    "title": "Jantar no bistrô"
+  },
+  {
+    "id": 4,
+    "title": "Noite na piscina",
+    "mirrorDesktop": true
+  }
 ];
+export const heroScenes=scenes.map(({key,id,...scene})=>{const originalSrc='/assets/gallery/filme-'+id+'-original.mp4',deliveryKey=key||originalSrc;return{...scene,originalVideo:'video-'+id,originalSrc,src:deliveredVideo(deliveryKey),compactSrc:deliveredVideo(deliveryKey,{compact:true})};});

@@ -17,6 +17,7 @@ export function fakeFirestore() {
       records.set(path, structuredClone(value));
     },
     set: async (value) => records.set(path, structuredClone(value)),
+    delete: async () => records.delete(path),
   });
   const collection = (name, filters = [], order, limit = Infinity) => {
     const q = {

@@ -2,6 +2,15 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { defaultContent } from "./firebase.mjs";
 import { createCieloClient, probeCielo } from "./cielo-client.mjs";
 import { createArtaxClient, probeArtax } from "./artax-client.mjs";
+import {createControlledCheckout} from './checkout-test.mjs';
+import {createArtaxBookingClient} from './artax-booking.mjs';
+import {createPixClient} from './pix-client.mjs';
+import {createPiriaCheckoutRoutes} from './piria-checkout.mjs';
+import { createAssistantRoutes } from "./assistant-api.mjs";
+import {readPiriaContext} from './piria-context.mjs';
+import {streamCheckout} from './checkout-stream.mjs';
+import {createBookingCatalogue} from './booking-catalogue.mjs';
+import {createBookingContinuation,createContinuationRoutes} from './booking-continuation.mjs';
 import {
   validateCieloNotification,
   verifyCieloHeader,
@@ -38,6 +47,8 @@ const permissions = {
     "billing",
     "faq",
     "audit",
+    "assistant",
+    "checkout-test",
   ],
   operator: ["overview", "bookings", "integrations"],
   finance: ["overview", "payments", "integrations"],
@@ -82,9 +93,21 @@ export function createApi({
   env = process.env,
   mediaStore,
   artaxClient = createArtaxClient({ env }),
+  assistant,
+  piria,
+  checkoutTest,
+  continuation,
 } = {}) {
+  const piriaEnv={...env,CHECKOUT_TEST_ENABLED:env.PIRIA_CHECKOUT_ENABLED,CHECKOUT_TEST_ROOM_TYPE_ID:env.PIRIA_CHECKOUT_ROOM_TYPE_ID,CHECKOUT_TEST_RATEPLAN_ID:env.PIRIA_CHECKOUT_RATEPLAN_ID};
+  const piriaControlled=services?.piriaCheckoutStore?createControlledCheckout({store:services.piriaCheckoutStore,payments:services.paymentStore,artax:artaxClient,bookings:createArtaxBookingClient({env}),pix:createPixClient({env}),env:piriaEnv,readSection:section=>services.readSection(section)}):null;
+  const piriaCheckout=createPiriaCheckoutRoutes({checkout:piriaControlled,store:services?.piriaTicketStore,env,readBody:body});
   const csrfKey = randomBytes(32),
     attempts = new Map();
+  const checkoutConnections=new Map();
+  const bookingCatalogue=createBookingCatalogue({artax:artaxClient,readSite:()=>publicSiteData(services)});
+  const bookingContinuation=continuation||createBookingContinuation({store:services?.continuationStore,catalogue:bookingCatalogue,readBilling:()=>services?services.readSection('billing'):sectionDefault('billing'),origin:env.APP_ORIGIN||'http://localhost:3000'});
+  const continuationRoutes=createContinuationRoutes({continuation:bookingContinuation,env,readBody:body,checkOrigin});
+  const bookingWindows=new Map();
   let notificationWindow = 0,
     notificationCount = 0,
     lastCieloCheck = 0,
@@ -112,8 +135,50 @@ export function createApi({
     if (++current.count > 15) throw fail(429, "TOO_MANY_ATTEMPTS");
     attempts.set(key, current);
   }
+  const assistantRoutes = createAssistantRoutes({
+    store: services?.assistantStore,
+    assistant,
+    model: piria,
+    provider: 'piria',
+    readContext: config=>readPiriaContext({readSection:services.readSection,store:services.assistantStore,config}),
+    env,
+    readBody: body,
+    checkOrigin,
+  });
   return async (req, res, pathname, json) => {
     try {
+      if(pathname==='/api/booking/piria-conversation'){
+        if(req.method!=='POST')throw fail(405,'METHOD_NOT_ALLOWED');
+        if(!env.PIRIA_ASSISTANT_SECRET||!same(req.headers.authorization,'Bearer '+env.PIRIA_ASSISTANT_SECRET))throw fail(401,'PIRIA_UNAUTHORIZED');
+        rateLimit(req);
+        if(!services?.assistantStore||!assistant)throw fail(503,'ASSISTANT_NOT_CONFIGURED');
+        const data=await body(req,6000);
+        if(Object.keys(data).some(k=>!['conversation','requestId','message','source'].includes(k))||!['whatsapp','simulation'].includes(data.source)||!/^[a-f0-9]{64}$/.test(data.conversation||''))throw fail(400,'ASSISTANT_INVALID_REQUEST');
+        const session=await services.assistantStore.forPiriaConversation(data.conversation,data.source);
+        const result=await assistant.turn(session.id,{text:data.message,requestId:data.requestId,channel:'whatsapp',externalTiming:true});
+        return json(req,res,200,{reply:result.reply,provider:'piria',exclusive:true,reservationCreated:false});
+      }
+      if(await continuationRoutes(req,res,pathname,json))return;
+      if(pathname==='/api/booking/catalogue'||pathname==='/api/booking/availability'){
+        const now=Date.now(),address=req.socket.remoteAddress;
+        for(const[k,v]of bookingWindows)if(v.until<now)bookingWindows.delete(k);
+        const window=bookingWindows.get(address)||{count:0,until:now+60000};
+        if(++window.count>30)throw fail(429,'TOO_MANY_ATTEMPTS');bookingWindows.set(address,window);
+        try{
+          if(pathname.endsWith('/catalogue')&&req.method==='GET')return json(req,res,200,await bookingCatalogue.catalogue());
+          if(pathname.endsWith('/availability')&&req.method==='POST'){
+            checkOrigin(req);const data=await body(req,2000);
+            if(Object.keys(data).length!==1||!Object.hasOwn(data,'stay'))throw fail(400,'BOOKING_INVALID_REQUEST');
+            return json(req,res,200,await bookingCatalogue.availability(data.stay));
+          }
+          throw fail(405,'METHOD_NOT_ALLOWED');
+        }catch(error){return json(req,res,error.status||503,{error:/^(?:BOOKING_|INVALID_|METHOD_|ARTAX_)/.test(error.code||error.message)?error.code||error.message:'BOOKING_UNAVAILABLE'});}
+      }
+      if(await piriaCheckout(req,res,pathname,json))return;
+      if (pathname.startsWith("/api/assistant/"))
+        return json(req,res,410,{error:'ASSISTANT_REPLACED_BY_PIRIA'});
+      if (pathname.startsWith("/api/piria-assistant/"))
+        return assistantRoutes.guest(req, res, pathname.replace('/api/piria-assistant/','/api/assistant/'), json);
       if (pathname === "/api/webhooks/cielo") {
         if (!["POST", "GET", "HEAD"].includes(req.method))
           throw fail(405, "METHOD_NOT_ALLOWED");
@@ -246,6 +311,27 @@ export function createApi({
         }
         const parts = pathname.split("/").slice(4),
           key = parts[0];
+        if(section==="checkout-test"){
+          if(user.role!=="admin")throw fail(403,"FORBIDDEN");
+          if(!checkoutTest)throw fail(503,"CHECKOUT_TEST_DISABLED");
+          try {
+            if(!parts.length&&req.method==="GET")return json(req,res,200,await checkoutTest.config());
+            if(parts.length===1&&key==="quote"&&req.method==="POST"){const {stay,...rest}=await body(req,2000);if(Object.keys(rest).length)throw fail(400,"CHECKOUT_INVALID_REQUEST");return json(req,res,200,await checkoutTest.quote(stay,user));}
+            if(parts.length===2&&key==="flow"&&req.method==="GET")return json(req,res,200,await checkoutTest.get(parts[1],user));
+            if(parts.length===3&&key==='flow'&&parts[2]==='events'&&req.method==='GET'){
+              if(req.headers['sec-fetch-site']==='cross-site'||(req.headers.origin&&req.headers.origin!==env.APP_ORIGIN))throw fail(403,'INVALID_ORIGIN');
+              return await streamCheckout({req,res,checkout:checkoutTest,id:parts[1],user,connections:checkoutConnections});
+            }
+            if(parts.length===3&&key==="flow"&&req.method==="POST"){
+              const data=await body(req,4000);
+              if(parts[2]==="reserve"){if(Object.keys(data).some(k=>k!=="guest"))throw fail(400,"CHECKOUT_INVALID_REQUEST");return json(req,res,200,await checkoutTest.reserve(parts[1],data.guest,user));}
+              if(parts[2]==="pix"){if(Object.keys(data).some(k=>k!=="retry")||("retry" in data&&typeof data.retry!=="boolean"))throw fail(400,"CHECKOUT_INVALID_REQUEST");return json(req,res,200,await checkoutTest.generatePix(parts[1],user,data));}
+            }
+            throw fail(404,"NOT_FOUND");
+          }catch(e){return json(req,res,e.status||503,{error:/^(CHECKOUT_|ARTAX_|CIELO_|PIX_|NOT_FOUND)/.test(e.code||e.message)?e.code||e.message:"CHECKOUT_UNAVAILABLE"});}
+        }
+        if (section === "assistant")
+          return assistantRoutes.admin(req, res, parts, json, user);
         if (
           section === "integrations" &&
           key === "artax-check" &&

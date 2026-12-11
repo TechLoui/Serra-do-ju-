@@ -1,4 +1,4 @@
-/** Trechos começam no primeiro quadro; a próxima cena só entra totalmente carregada. */
+/** Prepara a próxima cena perto do fim; só troca após um quadro decodificado. */
 export function createHeroPlayer({
   layers,
   scenes,
@@ -26,16 +26,17 @@ export function createHeroPlayer({
     for (let i = 0; i < layer.buffered.length; i++)
       if (
         layer.buffered.start(i) < 0.12 &&
-        layer.buffered.end(i) >= layer.duration - 0.12
+        layer.buffered.end(i) >= Math.min(1.25, layer.duration - 0.12)
       )
         return true;
     return false;
   };
   function load(layer, i) {
     layer.muted = layer.defaultMuted = true;
-    layer.loop = true;
+    layer.loop = false;
     layer.preload = "auto";
     layer.dataset.scene = String(i);
+    if(scenes[i].mirrorDesktop)layer.classList.add('is-mirrored');else layer.classList.remove('is-mirrored');
     if (source(layer) !== scenes[i].src) {
       layer.src = scenes[i].src;
       layer.load();
@@ -111,7 +112,6 @@ export function createHeroPlayer({
         }
         prepared = -1;
         changing = false;
-        prepare();
       }, 350);
       return true;
     } catch {
@@ -126,6 +126,8 @@ export function createHeroPlayer({
     if (!canRun()) {
       generation++;
       layers.forEach((layer) => layer.pause());
+      const standby=layers.find(layer=>layer!==active);
+      if(source(standby)){standby.removeAttribute('src');standby.preload='none';standby.load();prepared=-1;}
       onState(active);
       return;
     }
@@ -153,15 +155,16 @@ export function createHeroPlayer({
     });
     layer.addEventListener("timeupdate", () => {
       if (layer !== active || !canRun()) return;
-      if (layer.currentTime >= 0.65) prepare();
-      if (layer.currentTime >= layer.duration - 0.5) advance();
+      if (Number.isFinite(layer.duration)&&layer.currentTime>=Math.max(1,layer.duration-4)) prepare();
+      if (layer.currentTime >= layer.duration - 0.12) advance();
     });
     layer.addEventListener("waiting", () => {
       if (layer === active && canRun()) advance();
     });
-    layer.addEventListener("canplaythrough", () => {
-      if (layer !== active && failed.has(index)) advance();
+    for (const event of ["canplay", "canplaythrough", "progress"]) layer.addEventListener(event, () => {
+      if (layer !== active && (active.ended || failed.has(index))) advance();
     });
+    layer.addEventListener("ended", () => { if(layer===active&&canRun()){prepare();advance();} });
     layer.addEventListener("error", () => {
       failed.add(+layer.dataset.scene);
       if (layer === active) {

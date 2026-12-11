@@ -83,18 +83,18 @@ test("Primeira cena começa em zero com preload auto, sem busca ao meio do arqui
   assert.equal(f.layers[0].currentTime, 0);
   assert.equal(f.layers[0].preload, "auto");
   assert.equal(f.layers[0].loads, 1);
-  assert.equal(f.layers[0].loop, true);
+  assert.equal(f.layers[0].loop, false);
   assert.equal(f.frames, 0);
   f.layers[0].frame();
   await Promise.resolve();
   assert.ok(f.frames > 0);
 });
-test("Cena atual segue em loop até a próxima estar totalmente carregada", async () => {
+test("A troca não exige baixar o vídeo inteiro e aguarda um pequeno trecho utilizável", async () => {
   const f = setup();
   await f.player.sync();
   f.player.prepare();
   const next = f.layers[1];
-  next.end = 2;
+  next.end = 1;
   assert.equal(await f.player.advance(), false);
   assert.equal(f.player.active, f.layers[0]);
   assert.equal(f.layers[0].paused, false);
@@ -103,6 +103,14 @@ test("Cena atual segue em loop até a próxima estar totalmente carregada", asyn
   assert.equal(next.loads, 1);
   assert.equal(next.preload, "auto");
   assert.equal(next.autoplay, false);
+  next.end = 1.5;
+  const transition=f.player.advance();await Promise.resolve();next.frame();
+  assert.equal(await transition,true);
+});
+
+test("O fim da cena continua pela próxima assim que o buffer está pronto",async()=>{
+ const f=setup();await f.player.sync();f.player.prepare();const old=f.player.active,next=f.layers[1];next.readyState=1;old.ended=true;old.dispatchEvent(new Event('ended'));await Promise.resolve();assert.equal(f.player.active,old);
+ next.readyState=3;next.end=1.5;next.dispatchEvent(new Event('canplay'));await Promise.resolve();next.frame();await new Promise(resolve=>setImmediate(resolve));assert.equal(f.player.active,next);assert.equal(old.paused,true);
 });
 test("Troca aguarda quadro decodificado e pausa a camada anterior antes de liberar o arquivo", async () => {
   const f = setup();
@@ -117,7 +125,7 @@ test("Troca aguarda quadro decodificado e pausa a camada anterior antes de liber
   assert.equal(f.layers[0].paused, true);
   assert.equal(f.layers[1].paused, false);
   f.timers.find((timer) => timer.ms === 350).fn();
-  assert.equal(f.player.state.prepared, 2);
+  assert.equal(f.player.state.prepared, -1);
 });
 test("Abrir modal ou sair da aba invalida uma troca em andamento; retomar não faz novo seek", async () => {
   const f = setup();
@@ -185,11 +193,18 @@ test("Nove originais e capas existem; IDs publicados são preservados ao ampliar
   assert.equal(merged.videos[6].id, "video-7");
   assert.equal(films[0].title, "Café da manhã");
   assert.equal(films[5].title, "Pôr do sol na piscina");
-  for (const scene of heroScenes) {
-    assert.ok(
-      (await stat(new URL("../public" + scene.src, import.meta.url))).size <
-        10 * 1024 * 1024,
-    );
-    assert.ok(scene.duration <= 6);
-  }
+  assert.equal(heroScenes.length,10);
+  assert.equal(heroScenes[0].originalVideo,'video-6');
+  assert.equal(heroScenes[1].originalVideo,'video-6');
+  assert.ok(heroScenes[0].src.includes('hero-pool-'));
+  assert.ok(heroScenes[1].src.includes('hero-sunset-'));
+  assert.equal(new Set(heroScenes.map(s=>s.src)).size,heroScenes.length);
+  assert.deepEqual(new Set(heroScenes.map(s=>s.originalSrc)),new Set(films.map(f=>f.src)));
+});
+
+test('Pré-carregamento não disputa banda no começo e é cancelado quando a hero deixa de estar ativa',async()=>{
+ const f=setup();await f.player.sync();const active=f.layers[0],next=f.layers[1];active.duration=20;
+ for(const time of [.7,5,15]){active.currentTime=time;active.dispatchEvent(new Event('timeupdate'));assert.equal(next.loads,0);}
+ active.currentTime=16;active.dispatchEvent(new Event('timeupdate'));assert.equal(next.loads,1);assert.equal(f.player.state.prepared,1);
+ f.setRun(false);await f.player.sync();assert.equal(next.src,undefined);assert.equal(f.player.state.prepared,-1);assert.equal(active.src,'/one.mp4');
 });
