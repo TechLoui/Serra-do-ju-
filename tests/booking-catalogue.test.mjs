@@ -21,9 +21,9 @@ test('Catálogo conserva capacidade do PMS e associa foto somente à mesma lista
  assert.equal(other.categories[0].photo,null);
  assert.equal(data.bookingEnabled,false);
 });
-test('Plano de teste e retorno vazio não se tornam preço de hospedagem',async()=>{
+test('Retorno vazio não vira oferta fictícia nem preço de hospedagem',async()=>{
  const value=await service().availability(stay);
- assert.equal(value.state,'awaiting_rates');assert.equal(value.available,false);assert.deepEqual(value.offers,[]);
+ assert.equal(value.state,'no_availability');assert.equal(value.available,false);assert.deepEqual(value.offers,[]);
  const markup=availabilityMarkup({data:value},'https://wa.me/5562991716468');
  assert.match(markup,/Quarto confortável/);assert.doesNotMatch(markup,/R\$|data-select-room|520|640|780/);
 });
@@ -42,8 +42,10 @@ test('API pública consulta sem credenciais no cliente; escrita ou origem extern
  try{
   const cat=await fetch(origin+'/api/booking/catalogue');assert.equal(cat.status,200);assert.equal(cat.headers.get('cache-control'),'no-store');
   const result=await fetch(origin+'/api/booking/availability',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({stay})});
-  assert.equal(result.status,200);assert.equal((await result.json()).state,'awaiting_rates');
+  assert.equal(result.status,200);assert.equal((await result.json()).state,'no_availability');
   const cross=await fetch(origin+'/api/booking/availability',{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json'},body:JSON.stringify({stay})});assert.equal(cross.status,403);
   const write=await fetch(origin+'/api/booking/catalogue',{method:'DELETE'});assert.equal(write.status,405);
  }finally{server.closeIdleConnections();await new Promise(resolve=>server.close(resolve));}
 });
+
+test('Plano chamado Teste permanece elegível quando o Artax retorna oferta real para uma categoria cadastrada',async()=>{const data={8055:{5088:{room_type_id:8055,rateplan_id:5088,rateplan_name:'Teste',price:'5.00',allots:1,taxes:[]}}};const result=await service(client([{id:5088,name:'Teste'}],data)).availability(stay);assert.equal(result.offers[0].amountCents,500);assert.equal(result.available,true);});

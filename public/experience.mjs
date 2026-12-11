@@ -1,7 +1,6 @@
 import { siteData } from "./site-data.mjs";
 import { heroScenes } from "./hero-scenes.mjs";
 import { createHeroPlayer } from "./hero-player.mjs";
-import {compactVideoPreferred} from './video-delivery.mjs';
 import "./moments.mjs";
 import './home-films.mjs';
 const home = location.pathname === "/" || location.pathname === "/index.html";
@@ -41,9 +40,8 @@ if (home && hero) {
     !document.hidden &&
     !document.querySelector("dialog[open]") &&
     !document.body.classList.contains("menu-open");
-  const scenes=heroScenes.map(scene=>({...scene,src:compactVideoPreferred()?scene.compactSrc:scene.src}));
-  // Evita baixar outra versão da abertura durante a hidratação.
-  if(first.getAttribute('src'))scenes[0].src=first.getAttribute('src');
+  const nativeSupported=!!first.canPlayType('video/mp4; codecs="hvc1"');
+  const scenes=heroScenes.map(scene=>({...scene,src:nativeSupported?scene.src:scene.compatibleSrc}));
   const player = createHeroPlayer({
     layers: [first, second],
     scenes,

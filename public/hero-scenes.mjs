@@ -50,4 +50,4 @@ const scenes=[
     "mirrorDesktop": true
   }
 ];
-export const heroScenes=scenes.map(({key,id,...scene})=>{const originalSrc='/assets/gallery/filme-'+id+'-original.mp4',deliveryKey=key||originalSrc;return{...scene,originalVideo:'video-'+id,originalSrc,src:deliveredVideo(deliveryKey),compactSrc:deliveredVideo(deliveryKey,{compact:true})};});
+export const heroScenes=scenes.map(({key,id,...scene})=>{const originalSrc='/assets/gallery/filme-'+id+'-original.mp4',deliveryKey=key||originalSrc;return{...scene,originalVideo:'video-'+id,originalSrc,src:deliveredVideo(deliveryKey),compatibleSrc:deliveredVideo(deliveryKey,{compatible:true}),compactSrc:deliveredVideo(deliveryKey)};});

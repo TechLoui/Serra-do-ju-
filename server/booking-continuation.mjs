@@ -15,38 +15,49 @@ export function continuationDraft(value){
 export function createContinuationStore(db,{now=Date.now}={}){
  const ref=id=>db.doc('bookingContinuations/'+id);
  return{
-  async create(data){const access=token(),id=hash(access),record={...data,expiresAt:now()+30*60000,deleteAt:new Date(now()+30*60000),used:false,revision:0};await ref(id).create(record);return access;},
+  async create(data){const access=token(),id=hash(access),record={...data,createdAt:now(),expiresAt:now()+30*60000,deleteAt:new Date(now()+30*60000),used:false,revision:0};await ref(id).create(record);return access;},
+  async latestFlow(sessionId){if(!/^[a-f0-9-]{36}$/.test(sessionId))return null;const rows=await db.collection('bookingContinuations').where('assistantSessionId','==',sessionId).limit(30).get();return rows.docs.map(d=>({id:d.id,...d.data()})).filter(r=>r.flowId).sort((a,b)=>b.createdAt-a.createdAt)[0]||null;},
   async claim(access){if(!valid(access))throw fail('CONTINUATION_EXPIRED',410);const session=token();await db.runTransaction(async tx=>{const r=ref(hash(access)),value=(await tx.get(r)).data();if(!value||value.used||value.expiresAt<=now())throw fail('CONTINUATION_EXPIRED',410);tx.set(r,{...value,used:true,sessionHash:hash(session)});});return hash(access)+'.'+session;},
   async get(cookie){const [id,secret,...extra]=(cookie||'').split('.');if(extra.length||!/^[a-f0-9]{64}$/.test(id)||!valid(secret))throw fail('CONTINUATION_SESSION_REQUIRED',401);const value=(await ref(id).get()).data();if(!value||!value.used||value.sessionHash!==hash(secret)||value.expiresAt<=now())throw fail('CONTINUATION_EXPIRED',410);return{id,...value};},
   async update(cookie,revision,patch){const record=await this.get(cookie);return db.runTransaction(async tx=>{const r=ref(record.id),value=(await tx.get(r)).data();if(value.sessionHash!==record.sessionHash||value.expiresAt<=now())throw fail('CONTINUATION_EXPIRED',410);if(value.revision!==revision)throw fail('CONTINUATION_CONFLICT',409);tx.set(r,{...value,...patch,revision:revision+1});});},
+  async attachFlow(cookie,flowId,revision){const record=await this.get(cookie);return db.runTransaction(async tx=>{const r=ref(record.id),value=(await tx.get(r)).data();if(value.expiresAt<=now())throw fail('CONTINUATION_EXPIRED',410);if(value.flowId)return value.flowId;if(value.revision!==revision)throw fail('CONTINUATION_CONFLICT',409);tx.set(r,{...value,flowId,expiresAt:now()+7200000,deleteAt:new Date(now()+7200000),revision:value.revision+1});return flowId;});},
  };
 }
-export function createBookingContinuation({store,catalogue,readBilling,origin}){
+export function createBookingContinuation({store,catalogue,readBilling,realBooking,origin}){
  const base=new URL(origin).origin;
  return{
-  async create({draft,selection=null,source='motor'}){
+  readiness:()=>realBooking?.readiness()||{enabled:false,pixReady:false,cardReady:false},
+  async create({draft,selection=null,source='motor',assistantSessionId}){
    if(!store)throw fail('CONTINUATION_UNAVAILABLE',503);
    const clean=continuationDraft(draft);
+   if(assistantSessionId!==undefined&&!/^[a-f0-9-]{36}$/.test(assistantSessionId))throw fail('CONTINUATION_INVALID_REQUEST');
+   if(!selection&&clean.categoryPreference&&!validateStay(clean)){try{const stay=Object.fromEntries(['arrival','departure','adults','kids','ages'].map(k=>[k,clean[k]])),data=await catalogue.availability(stay),fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase(),matches=data.offers.filter(o=>fold(o.name)===fold(clean.categoryPreference));if(matches.length===1)selection={roomTypeId:Number(matches[0].roomTypeId),rateplanId:Number(matches[0].rateplanId)};}catch{}}
    if(!['motor','site','piria','whatsapp','simulation'].includes(source))throw fail('CONTINUATION_INVALID_SOURCE');
    if(selection!==null&&(!selection||Object.keys(selection).length!==2||!['roomTypeId','rateplanId'].every(k=>Number.isSafeInteger(selection[k])&&selection[k]>0)))throw fail('CONTINUATION_INVALID_SELECTION');
-   const access=await store.create({draft:clean,selection,source,document:''});
+   const access=await store.create({draft:clean,selection,source,document:'',...(assistantSessionId?{assistantSessionId}:{})});
    return{url:base+'/reserva#continuar='+access,expiresInMinutes:30,paymentMethod:clean.paymentMethod,reservationCreated:false,paymentCreated:false};
   },
   claim:access=>store.claim(access),
+  async status(sessionId){const record=await store.latestFlow?.(sessionId);if(!record||!realBooking)return null;const flow=record.flowId?await realBooking.get(record.flowId,record.id):null;return flow?{state:flow.state,pmsBookingId:flow.pmsBookingId,paymentReceived:flow.paymentReceived,amountCents:flow.amountCents,reference:flow.reference}:null;},
   async view(cookie){
    const record=await store.get(cookie),{draft,selection}=record;
    const stay=Object.fromEntries(['arrival','departure','adults','kids','ages'].map(k=>[k,draft[k]]));
+   const flow=record.flowId&&realBooking?await realBooking.get(record.flowId,record.id):null,ready=realBooking?.readiness();
    let availability=null,availabilityError=false;
-   if(!validateStay(stay)){try{availability=await catalogue.availability(stay);}catch{availabilityError=true;}}
-   const offer=availability?.offers.find(o=>String(o.roomTypeId)===String(selection?.roomTypeId)&&String(o.rateplanId)===String(selection?.rateplanId))||null;
-   return{draft,document:record.document||'',selection,source:record.source,revision:record.revision,expiresAt:record.expiresAt,availability,availabilityError,offer,billing:validateInstallmentPolicy(await readBilling()),cardCollectionEnabled:false,bookingEnabled:false,paymentEnabled:false,reservationCreated:false};
+   if(!flow&&!validateStay(stay)){try{availability=await catalogue.availability(stay);}catch{availabilityError=true;}}
+   const offer=flow?.offer||availability?.offers.find(o=>String(o.roomTypeId)===String(selection?.roomTypeId)&&String(o.rateplanId)===String(selection?.rateplanId))||null;
+   return{draft,document:record.document||'',selection,source:record.source,revision:record.revision,expiresAt:record.expiresAt,availability,availabilityError,offer,flow,billing:validateInstallmentPolicy(await readBilling()),cardCollectionEnabled:!!ready?.cardReady,bookingEnabled:!!ready?.enabled,paymentEnabled:!!ready?.pixReady,maxAmountCents:ready?.maxAmountCents??null,reservationCreated:!!flow?.pmsBookingId};
   },
   async update(cookie,{draft,selection=null,document='',revision}){
    const clean=continuationDraft(draft);
+   const record=await store.get(cookie);if(record.flowId&&realBooking){const flow=await realBooking.get(record.flowId,record.id);if(flow.state!=='quoted')throw fail('BOOKING_ALREADY_REGISTERED',409);}
    if(!Number.isSafeInteger(revision)||revision<0||typeof document!=='string'||document.length>25||!/^[\d.\-/ ]*$/.test(document))throw fail('CONTINUATION_INVALID_DRAFT');
    if(selection!==null&&(!selection||Object.keys(selection).length!==2||!['roomTypeId','rateplanId'].every(k=>Number.isSafeInteger(selection[k])&&selection[k]>0)))throw fail('CONTINUATION_INVALID_SELECTION');
-   await store.update(cookie,revision,{draft:clean,selection,document:document.trim()});return this.view(cookie);
+   await store.update(cookie,revision,{draft:clean,selection,document:document.trim(),flowId:null});return this.view(cookie);
   },
+  async quote(cookie){if(!realBooking)throw fail('BOOKING_NOT_ENABLED',503);const record=await store.get(cookie);if(!record.flowId){const flow=await realBooking.quote({draft:record.draft,document:record.document,selection:record.selection,owner:record.id});await store.attachFlow(cookie,flow.id,record.revision);}return this.view(cookie);},
+  async pay(cookie,{acceptedTerms}){if(!realBooking)throw fail('BOOKING_NOT_ENABLED',503);const record=await store.get(cookie);if(!record.flowId)throw fail('BOOKING_QUOTE_REQUIRED',409);let flow=await realBooking.reserve(record.flowId,record.id,{acceptedTerms});if(flow.state==='booking_registered'&&record.draft.paymentMethod==='pix')flow=await realBooking.generatePix(record.flowId,record.id);return this.view(cookie);},
+  async refresh(cookie){const record=await store.get(cookie);if(record.flowId&&realBooking)await realBooking.refresh(record.flowId,record.id);return this.view(cookie);},
  };
 }
 export function createContinuationRoutes({continuation,env,readBody,checkOrigin}){
@@ -78,7 +89,14 @@ export function createContinuationRoutes({continuation,env,readBody,checkOrigin}
     if(!same(req.headers['x-booking-csrf'],csrf(c||'')))throw fail('INVALID_CSRF',403);
     const data=await readBody(req,6000);if(Object.keys(data).some(k=>!['draft','selection','document','revision'].includes(k)))throw fail('CONTINUATION_INVALID_REQUEST');return json(req,res,200,{...await continuation.update(c,data),csrf:csrf(c)}),true;
    }
+   if(['/api/booking/continuation/quote','/api/booking/continuation/pay','/api/booking/continuation/refresh'].includes(path)&&req.method==='POST'){
+    if(!same(req.headers['x-booking-csrf'],csrf(c||'')))throw fail('INVALID_CSRF',403);
+    const data=await readBody(req,1000);if(Object.keys(data).some(k=>path.endsWith('/pay')?k!=='acceptedTerms':true))throw fail('CONTINUATION_INVALID_REQUEST');
+    const result=path.endsWith('/quote')?await continuation.quote(c):path.endsWith('/pay')?await continuation.pay(c,data):await continuation.refresh(c);
+    res.setHeader('Set-Cookie',`${name}=${c}; Path=/; HttpOnly; SameSite=Strict; Max-Age=7200${secure?'; Secure':''}`);
+    return json(req,res,200,{...result,csrf:csrf(c)}),true;
+   }
    throw fail('METHOD_NOT_ALLOWED',405);
-  }catch(e){return json(req,res,e.status||503,{error:/^(CONTINUATION_|ASSISTANT_INVALID_|PIRIA_|INVALID_|METHOD_)/.test(e.code||e.message)?e.code||e.message:'CONTINUATION_UNAVAILABLE'}),true;}
+  }catch(e){return json(req,res,e.status||503,{error:/^(BOOKING_|ARTAX_|CIELO_|CONTINUATION_|ASSISTANT_INVALID_|PIRIA_|INVALID_|METHOD_)/.test(e.code||e.message)?e.code||e.message:'CONTINUATION_UNAVAILABLE'}),true;}
  };
 }

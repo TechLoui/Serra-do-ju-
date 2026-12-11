@@ -1,4 +1,7 @@
 /* Abertura da home: marca e título no alto, duas ações na base. */
+@media(min-width:901px){
+ #public-site .hero .hero-video {inset:0 5% 0 auto;width:min(48vw,56.25svh);height:100%;object-fit:contain;object-position:center;background:transparent;scale:1;}
+}
 body.hero-in-view:not(.inner-page) #header:not(.is-menu-open) :is(.brand,.header-book) {
  opacity:0;
  visibility:hidden;

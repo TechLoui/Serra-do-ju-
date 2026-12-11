@@ -13,12 +13,12 @@ export function createBookingCatalogue({artax,readSite,now=Date.now}){
    const editorial=site.rooms.items.find(item=>item.active&&numbers.length===units.length&&JSON.stringify([...item.units].sort((a,b)=>a-b))===JSON.stringify(numbers));
    return{id:String(r.id),name:r.name.trim(),capacity:{adults:r.adults_max,kids:r.kids_max,total:r.party_max},units,description:editorial?.description||'',photo:editorial?.photo?{src:editorial.photo.src,alt:editorial.photo.alt||r.name.trim()}:null};
   });
-  return{provider:'artax',mode:'read_only',bookingEnabled:false,categories,commercialRateplanCount:plans.filter(p=>!technical(p.name)).length,checkedAt:new Date(now()).toISOString()};
+  return{provider:'artax',mode:'read_only',bookingEnabled:false,categories,commercialRateplanCount:plans.length,checkedAt:new Date(now()).toISOString()};
  }
  async function availability(stay){
   if(!stay||Object.keys(stay).some(k=>!['arrival','departure','adults','kids','ages'].includes(k))||typeof stay.adults!=='number'||typeof stay.kids!=='number'||validateStay(stay,businessToday()))throw fail('BOOKING_INVALID_STAY',400);
   const [view,data,plans]=await Promise.all([catalogue(),artax.availability(stay),artax.rateplans()]);
-  const validPlans=new Set(plans.filter(p=>!technical(p.name)).map(p=>p.id));
+  const validPlans=new Set(plans.map(p=>p.id));
   const byId=new Map(view.categories.map(c=>[c.id,c]));
   const offers=Object.values(data||{}).flatMap(row=>Object.values(row||{})).filter(r=>r&&validPlans.has(r.rateplan_id)&&byId.has(String(r.room_type_id))&&integer(r.allots,1)).map(r=>{
    const category=byId.get(String(r.room_type_id));

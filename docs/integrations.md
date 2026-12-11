@@ -57,3 +57,23 @@ Em produção, motor, Piria pública e preview do agente de WhatsApp geraram a c
 Suíte final do site: 158 testes passaram, sem falhas ou testes ignorados; sintaxe conferida. Piria conciliada: 1.162 testes passaram. Os testes conectados não criaram reserva, Pix, cobrança ou baixa financeira.
 
 A verificação Cielo em produção retornou SOP OAuth `invalid_client` (HTTP 400) e `CIELO_3DS_REGISTRATION_MISSING`. A continuidade publicada não implementa autorização/captura comercial nem libera coleta de PAN/CVV. Além das tarifas e ofertas Artax, faltam corrigir a autenticação SOP, completar o cadastro 3DS e implementar/homologar o pagamento comercial. Não apresentar a etapa de cartão como cobrança operacional. Veja o [roteiro de apresentação e conexão do WhatsApp](railway.md).
+
+## Reserva real por Pix — atualização de 11/12/2026
+
+O motor passa a ligar a continuação à criação real no Artax e ao Pix Cielo. O cliente escolhe uma oferta, preenche os dados, confere o total/condições e confirma na página. O servidor reconsulta o preço, limita o ensaio a R$ 5, registra a reserva, lê o registro de volta e verifica período, titular, total e unidade antes de emitir o Pix. Não aceita preço do navegador. Cotação, criação e emissão têm estados persistentes e proteção contra repetição; resultados incertos ficam para revisão, sem nova cobrança automática. Há guarda de inventário por categoria/noite para concorrência local.
+
+As reservas e pagamentos do fluxo aparecem no painel. O Pix mostra QR e copia e cola; a tela consulta a Cielo a cada cinco segundos enquanto visível e acompanha também o estado persistido pelo webhook. Pagamento recebido e registro da hospedagem continuam separados da baixa financeira no Artax: esta implementação não retoma a baixa antiga cancelada pelo responsável.
+
+`BOOKING_REAL_ENABLED=true` e `BOOKING_REAL_MAX_AMOUNT_CENTS=500` foram configurados no Railway para o ensaio. O plano existente chamado “Teste” não é mais excluído apenas por seu nome; ainda é necessária uma oferta realmente retornada pelo Artax para a categoria e o período. O responsável confirmou que as tarifas ainda não foram cadastradas. A consulta 18–20/12/2026, um adulto e uma criança de um ano, retornou lista vazia; também não houve oferta para os dois outros períodos verificados. Nenhuma nova reserva ou cobrança real foi criada sem essa oferta.
+
+O ensaio isolado no navegador percorreu o formulário, confirmação, registro PMS simulado, QR Pix simulado e atualização automática de recebimento, sem fornecedores financeiros reais. A suíte cobre repetição concorrente, preço alterado, CPF inválido, ausência de oferta, divergência/resultado incerto do PMS e recebimento autoritativo. O cartão continua pendente da autenticação SOP/3DS e da implementação/homologação de autorização e captura.
+
+O acesso administrativo existente foi conferido e o domínio `serra-do-ju-production.up.railway.app` adicionado aos domínios autorizados do Firebase, com leitura posterior e login validados. Não houve troca da senha existente. O simulador do agente permanece em Piria → Testar conversa.
+
+### Tarifa liberada e valor integral
+
+Após o cadastro informado pelo responsável, nova consulta à API retornou a categoria 8054, Confortável Varanda e Vista, plano Básico 5091, três unidades: R$ 540 em 14–15/12/2026 (dois adultos) e R$ 1.080 em 18–20/12/2026 (um adulto e uma criança de um ano). Isso substitui a indisponibilidade registrada acima. Os valores são retornos da consulta, não preços fixos do site.
+
+O responsável confirmou que o Pix deve corresponder ao valor da reserva. O teto de ensaio foi removido (`BOOKING_REAL_MAX_AMOUNT_CENTS=0`); qualquer teto positivo opcional apenas bloqueia valores superiores, nunca substitui nem reduz o valor Artax. O Pix cobra integralmente a oferta revalidada. As condições da tarifa são mostradas antes da confirmação; a API informa pré-pagamento de 50%, e a página explicita a opção de pagamento integral por Pix. Nenhum débito ou pagamento é executado automaticamente pela conversa.
+
+Validação final: 166 testes passaram, sem falhas ou testes ignorados, e sintaxe conferida. Inclui integração HTTP do fluxo, consentimento, sessão isolada, repetição sem duplicar efeitos e Pix pelo total real da oferta (R$ 540 no ensaio isolado). A criação externa ainda depende da execução com dados de contato do titular; os testes isolados não comprovam uma nova reserva ou recebimento real.

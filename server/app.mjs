@@ -22,6 +22,7 @@ import {createPixClient} from "./pix-client.mjs";
 import {createBookingCatalogue} from './booking-catalogue.mjs';
 import {createBookingContinuation} from './booking-continuation.mjs';
 import {publicSiteData,sectionDefault} from './cms.mjs';
+import {createRealBooking} from './real-booking.mjs';
 
 const defaultRoot = fileURLToPath(new URL("../public/", import.meta.url));
 const mimeTypes = {
@@ -94,17 +95,21 @@ export async function createApp({
   artaxClient,
   piriaClient,
   checkoutTestService,
+  realBookingService,
 } = {}) {
   const root = await realpath(publicRoot);
   if (env.MEDIA_STORAGE_PATH) await mediaStore.info();
   const artax = artaxClient || createArtaxClient({ env }),
     piria = piriaClient || createPiriaClient({ env });
-  const continuation=createBookingContinuation({store:services?.continuationStore,catalogue:createBookingCatalogue({artax,readSite:()=>publicSiteData(services)}),readBilling:()=>services?services.readSection('billing'):sectionDefault('billing'),origin:env.APP_ORIGIN||'http://localhost:3000'});
+  const catalogue=createBookingCatalogue({artax,readSite:()=>publicSiteData(services)}),readBilling=()=>services?services.readSection('billing'):sectionDefault('billing');
+  const realBooking=realBookingService||createRealBooking({store:services?.realBookingStore,payments:services?.paymentStore,catalogue,readBilling,bookings:createArtaxBookingClient({env}),pix:createPixClient({env}),cielo:createCieloClient({env}),env});
+  const continuation=createBookingContinuation({store:services?.continuationStore,catalogue,readBilling,realBooking,origin:env.APP_ORIGIN||'http://localhost:3000'});
   const assistant = services?.assistantStore
     ? createAssistant({
         store: services.assistantStore,
         model: piria,
         artax,
+        catalogue,
         continuation,
         readSection: (section) => services.readSection(section),
         origin: env.APP_ORIGIN || "http://localhost:3000",

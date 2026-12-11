@@ -1,5 +1,11 @@
 # Peso e carregamento — atualização em 11/12/2026
 
+## Revisão posterior: qualidade original solicitada pelo responsável
+
+A política de redução de resolução descrita abaixo foi substituída. O site prioriza os originais HEVC de 1080 × 1920; os dois trechos de abertura são remuxados com cópia do fluxo de vídeo, sem reencodificação. Navegadores sem HEVC recebem H264 em resolução integral (1080 × 1920, CRF 14), com conversão HDR/SDR necessária à compatibilidade. Não se selecionam mais cópias 540p/720p pelo tamanho da tela ou pela conexão.
+
+As três partes dos ZIPs foram revisadas e só contêm nove filmes verticais. No desktop, a hero preserva o enquadramento inteiro do vídeo na composição, sem ampliá-lo para preencher artificialmente uma tela horizontal. Os filmes originais da galeria permanecem intactos. Pausa fora da tela, carregamento progressivo, Range e cache continuam ativos; os números de redução abaixo são históricos e não representam mais a política publicada.
+
 ## Otimização aplicada
 
 As nove filmagens originais continuam preservadas na galeria. Para reprodução decorativa na hero e nas dobras, o build gera cópias H.264 sem áudio, com fast start: 720 px a 30 fps no desktop e 540 px a 24 fps no celular/conexões limitadas. Os originais HDR recebem conversão de cor para SDR nas cópias, evitando cores lavadas em navegadores sem HDR. Os arquivos têm nome com hash e manifesto verificável; uploads novos sem variante continuam usando sua origem.

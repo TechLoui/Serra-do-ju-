@@ -7,7 +7,7 @@ import {deliveredVideo} from '../public/video-delivery.mjs';
 import {homeFilmGroups,homeFilmMarkup} from '../public/home-films.mjs';
 import {cachePolicy,isFresh} from '../server/static-response.mjs';
 
-test('Versões leves preservam os originais e usam vídeo H264 com início progressivo e identidade imutável',async()=>{
+test('Originais têm prioridade e compatibilidade preserva a resolução integral com início progressivo',async()=>{
   let originals=0,desktop=0,compact=0;
   for(const[key,item]of Object.entries(deliveredVideos)){
     const original=await readFile(new URL('../public'+item.original,import.meta.url));assert.equal(createHash('sha256').update(original).digest('hex'),item.sourceSha256);
@@ -18,14 +18,14 @@ test('Versões leves preservam os originais e usam vídeo H264 com início progr
       if(key.startsWith('/')){if(name==='desktop')desktop+=bytes.length;else compact+=bytes.length;}
     }
   }
-  assert.ok(desktop<originals*.3);assert.ok(compact<originals*.15);
-  assert.ok(deliveredVideos['hero-pool'].profiles.desktop.bytes<4000000);assert.ok(deliveredVideos['hero-pool'].profiles.compact.bytes<2000000);
+  assert.ok(originals>0);for(const item of Object.values(deliveredVideos)){assert.equal(item.native.width,1080);assert.equal(item.native.height,1920);assert.equal(item.profiles.desktop.width,1080);assert.deepEqual(item.profiles.compact,item.profiles.desktop);assert.equal(deliveredVideo(item.original),item.original);}
+  assert.ok(deliveredVideo('hero-pool').includes('-original-'));assert.equal(deliveredVideo('hero-pool',{compact:true}),deliveredVideo('hero-pool'));assert.notEqual(deliveredVideo('hero-pool',{compatible:true}),deliveredVideo('hero-pool'));
   assert.equal(deliveredVideos['hero-pool'].start,14);assert.equal(deliveredVideos['hero-sunset'].start,24);
   assert.equal(deliveredVideo('/uploaded/video.mp4'),'/uploaded/video.mp4');
 });
 
-test('Dobras usam os mesmos IDs em versões leves, sem download antecipado ou botões de pausar',()=>{
-  for(const group of homeFilmGroups){const html=homeFilmMarkup(group,group.videos.map(id=>({id,src:'/assets/gallery/filme-'+id.slice(6)+'-original.mp4',poster:'/poster.webp',title:id})));assert.equal((html.match(/<video\b/g)||[]).length,3);assert.ok(html.includes('/assets/delivery/'));assert.ok(!html.includes('data-film-toggle'));assert.ok(html.includes('preload="none"'));}
+test('Dobras oferecem original HEVC e alternativa Full HD, sem download antecipado ou botões de pausar',()=>{
+  for(const group of homeFilmGroups){const html=homeFilmMarkup(group,group.videos.map(id=>({id,src:'/assets/gallery/filme-'+id.slice(6)+'-original.mp4',poster:'/poster.webp',title:id})));assert.equal((html.match(/<video\b/g)||[]).length,3);assert.ok(html.includes('/assets/gallery/'));assert.ok(html.includes('/assets/delivery/'));assert.ok(html.includes('hvc1'));assert.ok(!html.includes('data-film-toggle'));assert.ok(html.includes('preload="none"'));}
 });
 
 test('Cache exige nome versionado para imutabilidade e reconhece validadores fracos sem expor APIs',()=>{
