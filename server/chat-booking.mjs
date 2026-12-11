@@ -43,10 +43,12 @@ export function createChatBooking({store,realBooking,catalogue,sendNotice,now=Da
    if(!options.length)return{reply:'O Artax não retornou oferta para estas datas e hóspedes. Podemos consultar outro período.'};
    if(options.length>1)return{reply:'Qual acomodação você prefere?\n'+options.map(o=>o.name+' — '+money(o.amountCents)+' no total.').join('\n')};
    const offer=options[0],selection={roomTypeId:Number(offer.roomTypeId),rateplanId:Number(offer.rateplanId)};draft.categoryPreference=offer.name;
-   if(!draft.first_name||!draft.last_name)return{reply:'Qual é o nome completo do titular da reserva?'};
-   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.email))return{reply:'Qual e-mail usamos para a reserva?'};
-   if(!/^\d{8,15}$/.test(draft.phone.replace(/\D/g,'')))return{reply:'Qual é o celular com DDD do titular?'};
-   if(!r.document){await store.save(id,{awaitingDocument:true});return{reply:r.invalidDocument?'O CPF informado não é válido. Envie apenas o CPF do titular para continuarmos.':'Para emitir o Pix, envie apenas o CPF do titular. Ele será tratado pelo sistema de pagamento e não enviado ao modelo de IA.'};}
+   const offeredKey=hash(JSON.stringify([draft.arrival,draft.departure,draft.adults,draft.kids,draft.ages,selection,offer.amountCents])),intro=r.offeredKey!==offeredKey?offer.name+' — '+money(offer.amountCents)+' no total da estadia.\n\n':'';
+   if(intro)await store.save(id,{offeredKey});
+   if(!draft.first_name||!draft.last_name)return{reply:intro+'Qual é o nome completo do titular da reserva?'};
+   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.email))return{reply:intro+'Qual e-mail usamos para a reserva?'};
+   if(!/^\d{8,15}$/.test(draft.phone.replace(/\D/g,'')))return{reply:intro+'Qual é o celular com DDD do titular?'};
+   if(!r.document){await store.save(id,{awaitingDocument:true});return{reply:intro+(r.invalidDocument?'O CPF informado não é válido. Envie apenas o CPF do titular para continuarmos.':'Para emitir o Pix, envie apenas o CPF do titular. Ele será tratado pelo sistema de pagamento e não enviado ao modelo de IA.')};}
    const fingerprint=hash(JSON.stringify([draft.arrival,draft.departure,draft.adults,draft.kids,draft.ages,draft.first_name,draft.last_name,draft.email,draft.phone,selection,offer.amountCents,r.document]));
    let flow=r.flowId&&r.fingerprint===fingerprint?await realBooking.get(r.flowId,owner(id)):null;
    if(flow&&confirmation(text)&&r.awaitingConfirmation){
