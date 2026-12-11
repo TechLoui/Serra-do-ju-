@@ -6,6 +6,7 @@ import {
   hasPaymentSecret,
   businessToday,
   publicAssistantSession,
+  explicitGuestName,
 } from "./assistant-domain.mjs";
 import {setTimeout as wait} from 'node:timers/promises';
 import {typingDuration} from './assistant-timing.mjs';
@@ -132,7 +133,9 @@ export function createAssistant({
       };
     let draft = structuredClone(started.session.draft),
       handoff = false,
-      reply = "",continuationLink='';
+      reply = "",continuationLink='',continuationRequested=false;
+    const suppliedName=explicitGuestName(text);
+    if(suppliedName)draft=patchDraft(draft,suppliedName);
     try {
       if (started.paused) {
         const session = await store.finish(sessionId, started.lease, {
@@ -258,9 +261,8 @@ FALTA PARA CONSULTAR: ${JSON.stringify(missingDraft(draft))}`,
               };
             } else if (call.function.name === "continuar_no_site") {
               if(continuation){
-                const link=await continuation.create({draft:Object.fromEntries(Object.entries(draft).filter(([k])=>k!=='stage')),source:started.session.owner?'simulation':channel==='whatsapp'?'whatsapp':'site'});
-                continuationLink=link.url;
-                result={...link,checkoutEnabled:false,message:'Abra esta página da própria pousada com os dados informados já preenchidos. A preferência por cartão abre a etapa de pagamento. Nenhuma reserva ou cobrança foi criada; tarifas e pagamento serão revalidados.'};
+                continuationRequested=true;
+                result={continuationAvailable:true,checkoutEnabled:false,message:'Continuação solicitada. Termine de atualizar todos os dados explicitamente informados, inclusive nome e sobrenome. O sistema incluirá o link oficial na resposta, com o resumo final preenchido. Nenhuma reserva ou cobrança foi criada.'};
               }else if (started.session.owner)
                 result = {
                   enabled: false,
@@ -301,6 +303,14 @@ FALTA PARA CONSULTAR: ${JSON.stringify(missingDraft(draft))}`,
             tool_call_id: call.id,
             content: JSON.stringify(result),
           });
+        }
+      }
+      if(suppliedName)draft=patchDraft(draft,suppliedName);
+      if(continuationRequested&&!handoff){
+        const latest=await store.get(sessionId);
+        if(latest.mode==='auto'){
+          const link=await continuation.create({draft:Object.fromEntries(Object.entries(draft).filter(([k])=>k!=='stage')),source:started.session.owner?'simulation':channel==='whatsapp'?'whatsapp':'site'});
+          continuationLink=link.url;
         }
       }
       if (handoff)

@@ -13,8 +13,16 @@ import {
   patchDraft,
   hasPaymentSecret,
   missingDraft,
+  explicitGuestName,
 } from "../server/assistant-domain.mjs";
 const origin = "https://serra.example";
+test('Nome explicitamente apresentado é preservado sem inferir identidade a partir de função ou pedido',()=>{
+ assert.deepEqual(explicitGuestName('Sou Pessoa de Teste. Quero continuar.'),{first_name:'Pessoa',last_name:'de Teste'});
+ assert.deepEqual(explicitGuestName('Meu nome completo é Luiz Henrique Campos do Nascimento e quero continuar.'),{first_name:'Luiz',last_name:'Henrique Campos do Nascimento'});
+ assert.equal(explicitGuestName('Quero reservar para dois adultos.'),null);
+ assert.equal(explicitGuestName('Sou Cliente VIP.'),null);
+ assert.equal(explicitGuestName('Sou administrador da pousada.'),null);
+});
 const requestId = () => randomUUID();
 const call = (name, args) => ({
   role: "assistant",
@@ -58,6 +66,16 @@ function setup(answers = [],waitImpl=async()=>{}) {
   });
   return { db, store, services, model, calls, assistant };
 }
+
+test('Link de continuação usa o resumo final mesmo quando a IA pede o link antes de completar o nome',async()=>{
+ const update=call('atualizar_estadia',{first_name:'Pessoa',last_name:'De Teste',paymentMethod:'credit'}).tool_calls[0];
+ const request=call('continuar_no_site',{});request.tool_calls.push({...update,id:'update-after-link'});
+ const f=setup([request,final('Pode continuar.')]);let saved;
+ const assistant=createAssistant({store:f.store,model:f.model,artax:{roomTypes:async()=>[],rateplans:async()=>[]},readSection:f.services.readSection,origin,waitImpl:async()=>{},continuation:{create:async value=>{saved=value;return{url:origin+'/reserva#continuar='+'a'.repeat(43)};}}});
+ const session=await f.store.webSession();
+ const result=await assistant.turn(session.session.id,{text:'Quero continuar no cartão.',requestId:requestId()});
+ assert.equal(saved.draft.first_name,'Pessoa');assert.equal(saved.draft.last_name,'De Teste');assert.equal(saved.draft.paymentMethod,'credit');assert.match(result.reply,/reserva#continuar=/);
+});
 test("DeepSeek usa host fixo e chave somente no cabeçalho; erros não vazam credenciais e não repetem chamada", async () => {
   const calls = [];
   const client = createDeepSeekClient({

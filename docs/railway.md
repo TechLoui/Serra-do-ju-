@@ -26,7 +26,7 @@ Acervo original no Git/container. Novos uploads usam volume de 5 GB em /data, co
 1. No painel, abra Piria → WhatsApp → Gerar QR Code.
 2. No celular que usa o número da pousada, abra WhatsApp → Aparelhos conectados → Conectar aparelho e leia o QR. O celular é necessário para o pareamento; mostrar o QR não significa que o canal já está conectado.
 3. Clique em Atualizar status e confira o estado conectado e o número esperado.
-4. Em Piria → Configurar agente, revise as três etapas: personalidade, informações e ritmo/canais. Configure saudação, tom, tamanho das respostas, tempo antes da resposta e indicador/tempo de digitação. Ative respostas no WhatsApp e salve. O atendimento no site é habilitado separadamente.
+4. Em Piria → Configurar agente, revise as três etapas: personalidade, ritmo e ativação dos canais. Configure saudação, tom, tamanho das respostas, tempo antes da resposta e indicador/tempo de digitação. Ative respostas no WhatsApp e salve. O atendimento no site é habilitado separadamente.
 5. Em WhatsApp, use Atualizar informações agora para sincronizar os dados publicados do site. O agente usa informações da pousada, FAQ, categorias, regras de parcelamento e o comportamento configurado. A exclusividade da Serra é obrigatória e não muda pelo campo de tom.
 6. Primeiro use Testar conversa. Depois, de outro número, envie uma mensagem ao número da pousada. Teste uma dúvida, planejamento com crianças/idades, pedido de cartão e pedido de falar com a equipe. O link deve abrir `/reserva` com o resumo preenchido. Dados de cartão ficam fora do chat.
 7. Acompanhe em Piria → Atendimentos e na caixa da empresa na Piria. A equipe pode assumir o atendimento e pausar respostas automáticas. Para encerrar a conexão, use Desconectar.

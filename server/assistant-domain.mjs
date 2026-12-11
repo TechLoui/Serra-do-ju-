@@ -22,6 +22,14 @@ export const emptyDraft = () => ({
   installments: 1,
   stage: 0,
 });
+export function explicitGuestName(text){
+ if(typeof text!=='string')return null;
+ const explicit=/\b(?:meu nome(?: completo)? [ée]|me chamo)\s+([\p{L}][\p{L}'’ -]{2,178}?)(?=\s+(?:e\s+)?(?:quero|gostaria|preciso|vou)\b|[.,;!?]|$)/iu.exec(text);
+ const introduction=/^(?:Ol[áa][,!]?\s*)?Sou\s+([\p{Lu}][\p{L}'’-]*(?:\s+(?:d[aeo]s?|e|[\p{Lu}][\p{L}'’-]*)){1,10})(?=[.,;!?]|$)/u.exec(text);
+ const name=(explicit?.[1]||introduction?.[1]||'').trim().replace(/\s+/g,' '),parts=name.split(' ');
+ if(parts.length<2||name.length>179||/^(?:Cliente|Administrador|Funcionário|Proprietário|Turista|Morador|Brasileiro|Um|Uma)\b/iu.test(name))return null;
+ return{first_name:parts.shift(),last_name:parts.join(' ')};
+}
 const textLimits = {
   first_name: 80,
   last_name: 100,
