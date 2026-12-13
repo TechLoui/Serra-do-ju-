@@ -15,6 +15,11 @@ export function createHeroPlayer({
     generation = 0,
     disposed = false;
   const failed = new Set();
+  const orient = (layer) => {
+    if (layer.videoWidth > 0 && layer.videoHeight > layer.videoWidth)
+      layer.classList.add("is-portrait");
+    else layer.classList.remove("is-portrait");
+  };
   const source = (layer) => layer.getAttribute("src");
   const buffered = (layer) => {
     if (
@@ -38,9 +43,10 @@ export function createHeroPlayer({
     layer.dataset.scene = String(i);
     if(scenes[i].mirrorDesktop)layer.classList.add('is-mirrored');else layer.classList.remove('is-mirrored');
     if (source(layer) !== scenes[i].src) {
+      layer.classList.remove("is-portrait");
       layer.src = scenes[i].src;
       layer.load();
-    }
+    } else orient(layer);
   }
   function decodedFrame(layer) {
     return new Promise((resolve) => {
@@ -141,6 +147,7 @@ export function createHeroPlayer({
     onState(active);
   }
   for (const layer of layers) {
+    layer.addEventListener("loadedmetadata", () => orient(layer));
     // O autoplay do HTML serve apenas à primeira carga; a camada de espera nunca toca sozinha.
     layer.removeAttribute("autoplay");
     layer.autoplay = false;

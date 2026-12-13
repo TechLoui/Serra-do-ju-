@@ -152,6 +152,32 @@ test("Vídeo desativado não inicia carregamento por JavaScript", async () => {
   assert.ok(f.layers.every((layer) => !layer.src));
   assert.ok(f.layers.every((layer) => layer.plays === 0));
 });
+
+test("A orientação acompanha os metadados de cada cena, inclusive quando a camada é reutilizada", async () => {
+  const f = setup();
+  await f.player.sync();
+  const first = f.layers[0], next = f.layers[1];
+  first.videoWidth = 1080;
+  first.videoHeight = 1920;
+  first.dispatchEvent(new Event("loadedmetadata"));
+  assert.ok(first.classList.values.has("is-portrait"));
+  f.player.prepare();
+  next.videoWidth = 1920;
+  next.videoHeight = 1080;
+  next.dispatchEvent(new Event("loadedmetadata"));
+  assert.equal(next.classList.values.has("is-portrait"), false);
+  const transition = f.player.advance();
+  await Promise.resolve();
+  next.frame();
+  await transition;
+  f.timers.find(timer => timer.ms === 350).fn();
+  f.player.prepare();
+  assert.equal(first.classList.values.has("is-portrait"), false);
+  first.videoWidth = 1920;
+  first.videoHeight = 1080;
+  first.dispatchEvent(new Event("loadedmetadata"));
+  assert.equal(first.classList.values.has("is-portrait"), false);
+});
 test("Sem quadro decodificado da próxima cena, a atual continua reproduzindo", async () => {
   const f = setup();
   await f.player.sync();

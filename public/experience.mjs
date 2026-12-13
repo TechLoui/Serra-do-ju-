@@ -6,6 +6,11 @@ import './home-films.mjs';
 const home = location.pathname === "/" || location.pathname === "/index.html";
 const hero = document.querySelector(".hero");
 if (home && hero) {
+  // Mede a dobra real, inclusive notebooks baixos e mudanças de orientação.
+  new ResizeObserver(([entry]) => {
+    hero.style.setProperty("--hero-width", `${entry.contentRect.width}px`);
+    hero.style.setProperty("--hero-height", `${entry.contentRect.height}px`);
+  }).observe(hero);
   const first = document.querySelector("#hero-video"),
     second = first.cloneNode(false);
   second.removeAttribute("id");

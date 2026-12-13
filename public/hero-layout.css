@@ -1,6 +1,11 @@
 /* Abertura da home: marca e título no alto, duas ações na base. */
 @media(min-width:901px){
- #public-site .hero .hero-video {inset:0 5% 0 auto;width:min(48vw,56.25svh);height:100%;object-fit:contain;object-position:center;background:transparent;scale:1;}
+ #public-site .hero {--hero-width:100vw;--hero-height:100svh;}
+ #public-site .hero .hero-video {inset:0;width:100%;height:100%;object-fit:cover;object-position:center;background:transparent;scale:1;}
+ /* Troca os eixos antes de girar: preserva a proporção e evita ampliar o retrato. */
+ #public-site .hero .hero-video.is-portrait,
+ #public-site .hero .hero-poster .hero-photo {inset:auto;position:absolute;left:50%;top:50%;width:var(--hero-height);height:var(--hero-width);max-width:none;object-fit:cover;object-position:center;transform:translate(-50%,-50%) rotate(90deg);}
+ #public-site .hero .hero-video.is-portrait.is-mirrored {transform:translate(-50%,-50%) rotate(90deg) scaleY(-1);}
 }
 body.hero-in-view:not(.inner-page) #header:not(.is-menu-open) :is(.brand,.header-book) {
  opacity:0;
