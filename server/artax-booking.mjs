@@ -1,11 +1,13 @@
 import {ARTAX_BASE,artaxBookingPayload} from "./artax-contract.mjs";
 const fail=(code,httpStatus=0,extra={})=>Object.assign(new Error(code),{code,httpStatus,...extra});
-export function createArtaxBookingClient({env=process.env,fetchImpl=fetch}={}) {
+export function createArtaxBookingClient({env=process.env,fetchImpl=fetch,budget}={}) {
   async function request(path,payload) {
     if(!env.ARTAX_PRIVATE_API_KEY)throw fail("ARTAX_CREDENTIALS_MISSING");
+    if(budget&&!budget.take())throw fail("ARTAX_LOCAL_RATE_LIMIT");
     let r;
     try {r=await fetchImpl(ARTAX_BASE+path,{method:payload?"POST":"GET",redirect:"error",signal:AbortSignal.timeout(15000),headers:{Authorization:"Bearer "+env.ARTAX_PRIVATE_API_KEY.trim(),Accept:"application/json",...(payload?{"Content-Type":"application/json"}:{})},...(payload?{body:JSON.stringify(payload)}:{})});}
     catch{throw fail(payload?"ARTAX_BOOKING_UNCERTAIN":"ARTAX_QUERY_FAILED");}
+    if(r.status===429)budget?.pause();
     let data;try{data=await r.json();}catch{throw fail(payload?"ARTAX_BOOKING_UNCERTAIN":"ARTAX_INVALID_RESPONSE",r.status);}
     if(!r.ok)throw fail(payload?(r.status>=500?"ARTAX_BOOKING_UNCERTAIN":"ARTAX_BOOKING_REJECTED"):"ARTAX_QUERY_FAILED",r.status,{fields:data.details&&typeof data.details==="object"?Object.keys(data.details).filter(k=>/^[\w.\[\]-]{1,80}$/.test(k)):[]});
     return data;

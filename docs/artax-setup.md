@@ -2,6 +2,22 @@
 
 Fonte: [documentação autenticada do Artax](https://artaxnet.com/developer/documentation), versão 1.1 / namespace v1, consultada em 9 de dezembro de 2026. Foram revisadas autenticação, reservas, cupons, planos, categorias, pagamentos, centros de custo, governança, webhooks e erros. Esta revisão não equivale à homologação da propriedade.
 
+## Operação no painel
+
+A seção **Operação Artax** cobre as 17 operações da coleção oficial Postman Artaxnet_PMS_API_1_0_1, incluindo os formatos de pré-check-in, anexos e cupons. As consultas buscam o PMS diretamente, incluindo reservas feitas fora do site. Os lançamentos registram o pagamento no Artax. A cobrança continua em seu fluxo próprio.
+
+| Área | Consulta | Alterações |
+| --- | --- | --- |
+| Reservas | Lista paginada, filtros, detalhe, valores, UHs e link de pré-check-in | Pré-reserva, pré-check-in e anexos |
+| Disponibilidade e catálogo | Categorias, UHs, planos e ofertas por datas e ocupação | A edição de inventário e tarifário permanece no PMS |
+| Financeiro | Métodos de pagamento e centros de custo | Lançamentos de entrada por reserva |
+| Cupons | Lista geral e por período | Criação com restrições de documento, categoria e plano |
+| Governança | Status das UHs e ordens de limpeza | Alteração de limpeza, abertura e encerramento de ordens |
+
+Ações de escrita exigem a sessão administrativa, perfil responsável e verificação de origem. Cada envio guarda no Firestore a operação, o autor, a referência e o resultado. Novos envios com o mesmo identificador ficam bloqueados quando o Artax não retorna um resultado conclusivo. O pré-check-in feito no painel atualiza o nascimento que estiver em branco no cadastro de clientes.
+
+A coleção não oferece operações para editar, confirmar ou cancelar reservas existentes, efetuar check-in/check-out presencial ou editar tarifas diárias. Cada reserva mantém um acesso direto ao PMS para essas rotinas. Notificações de webhook são independentes das 17 operações consultadas.
+
 ## Formulário e consulta
 
 `GET https://artaxnet.com/pms-api/v1/rooms/availability` exige `arrival_date`, `departure_date`, `adults` e `kids`. Se `kids > 0`, `ages` é obrigatório, com exatamente uma idade por criança. O construtor usa parâmetros `ages[]` e preserva zero como idade válida; um campo vazio nunca é convertido em bebê.

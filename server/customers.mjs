@@ -102,6 +102,11 @@ export function createCustomerStore(db, { now = Date.now } = {}) {
 
   return {
     capture: (profile, reservationIds, source = "booking") => save(profile, { reservationIds, source }),
+    async birthDateForReservation(bookingId) {
+      const match = (await identity(hash("artax:" + bookingId)).get()).data();
+      if (!match?.customerId) return "";
+      return (await customer(match.customerId).get()).data()?.birthDate || "";
+    },
     async save(id, input) {
       if (Object.keys(input).some((key) => ![...customerFields, "revision"].includes(key)))
         throw fail(400, "CUSTOMER_INVALID");

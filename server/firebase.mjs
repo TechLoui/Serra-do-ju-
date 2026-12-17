@@ -10,6 +10,7 @@ import {createContinuationStore} from './booking-continuation.mjs';
 import {createRealBookingStore} from './real-booking.mjs';
 import {createChatBookingStore} from './chat-booking.mjs';
 import { createCustomerStore } from "./customers.mjs";
+import { createArtaxWriteStore } from "./artax-admin.mjs";
 import {
   defaultContent,
   mergeSection,
@@ -113,6 +114,7 @@ export function firebaseServices(env = process.env) {
   };
   return {
     customers: createCustomerStore(db),
+    artaxWrites: createArtaxWriteStore(db),
     assistantStore: createAssistantStore({ db }),
     continuationStore: createContinuationStore(db),
     realBookingStore: createRealBookingStore(db),

@@ -13,6 +13,7 @@ import { createMediaStore } from "./media.mjs";
 import { createCieloClient } from "./cielo-client.mjs";
 import { createCieloWorker } from "./cielo-notifications.mjs";
 import { createArtaxClient } from "./artax-client.mjs";
+import { createArtaxBudget } from "./artax-budget.mjs";
 import { createPiriaClient } from "./piria-client.mjs";
 import { createAssistant } from "./assistant.mjs";
 import {readPiriaContext} from './piria-context.mjs';
@@ -100,10 +101,12 @@ export async function createApp({
 } = {}) {
   const root = await realpath(publicRoot);
   if (env.MEDIA_STORAGE_PATH) await mediaStore.info();
-  const artax = artaxClient || createArtaxClient({ env,maxRequestsPerMinute:90 }),
+  const artaxBudget = createArtaxBudget();
+  const artax = artaxClient || createArtaxClient({ env, budget: artaxBudget, maxRequestsPerMinute: 90 }),
     piria = piriaClient || createPiriaClient({ env });
   const catalogue=createBookingCatalogue({artax,readSite:()=>publicSiteData(services)}),readBilling=()=>services?services.readSection('billing'):sectionDefault('billing');
-  const realBooking=realBookingService||createRealBooking({store:services?.realBookingStore,payments:services?.paymentStore,customers:services?.customers,catalogue,readBilling,bookings:createArtaxBookingClient({env}),pix:createPixClient({env}),cielo:createCieloClient({env}),env});
+  const bookingsClient = createArtaxBookingClient({ env, budget: artaxBudget });
+  const realBooking=realBookingService||createRealBooking({store:services?.realBookingStore,payments:services?.paymentStore,customers:services?.customers,catalogue,readBilling,bookings:bookingsClient,pix:createPixClient({env}),cielo:createCieloClient({env}),env});
   const continuation=createBookingContinuation({store:services?.continuationStore,catalogue,readBilling,realBooking,origin:env.APP_ORIGIN||'http://localhost:3000'});
   const chatBooking=createChatBooking({store:services?.chatBookingStore,realBooking,catalogue,sendNotice:piria.sendBookingNotice?value=>piria.sendBookingNotice(value):null});
   const assistant = services?.assistantStore
@@ -122,12 +125,13 @@ export async function createApp({
         ),
       })
     : null;
-  const checkoutTest=checkoutTestService||(services?.checkoutTestStore?createControlledCheckout({store:services.checkoutTestStore,payments:services.paymentStore,artax,bookings:createArtaxBookingClient({env}),pix:createPixClient({env}),env,readSection:section=>services.readSection(section)}):null);
+  const checkoutTest=checkoutTestService||(services?.checkoutTestStore?createControlledCheckout({store:services.checkoutTestStore,payments:services.paymentStore,artax,bookings:bookingsClient,pix:createPixClient({env}),env,readSection:section=>services.readSection(section)}):null);
   const api = createApi({
     services,
     env,
     mediaStore,
     artaxClient: artax,
+    artaxBudget,
     assistant,
     piria,
     checkoutTest,

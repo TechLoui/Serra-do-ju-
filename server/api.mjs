@@ -12,6 +12,7 @@ import {streamCheckout} from './checkout-stream.mjs';
 import {createBookingCatalogue} from './booking-catalogue.mjs';
 import {createPriceCalendar} from './price-calendar.mjs';
 import {createBookingContinuation,createContinuationRoutes} from './booking-continuation.mjs';
+import { createArtaxAdmin } from "./artax-admin.mjs";
 import {
   validateCieloNotification,
   verifyCieloHeader,
@@ -39,6 +40,7 @@ const permissions = {
     "overview",
     "bookings",
     "customers",
+    "artax",
     "payments",
     "content",
     "marketing",
@@ -52,8 +54,8 @@ const permissions = {
     "assistant",
     "checkout-test",
   ],
-  operator: ["overview", "bookings", "customers", "integrations"],
-  finance: ["overview", "payments", "integrations"],
+  operator: ["overview", "bookings", "customers", "artax", "integrations"],
+  finance: ["overview", "payments", "artax", "integrations"],
   editor: [
     "overview",
     "content",
@@ -95,6 +97,7 @@ export function createApi({
   env = process.env,
   mediaStore,
   artaxClient = createArtaxClient({ env }),
+  artaxBudget,
   assistant,
   piria,
   checkoutTest,
@@ -102,13 +105,14 @@ export function createApi({
   chatBooking,
 } = {}) {
   const piriaEnv={...env,CHECKOUT_TEST_ENABLED:env.PIRIA_CHECKOUT_ENABLED,CHECKOUT_TEST_ROOM_TYPE_ID:env.PIRIA_CHECKOUT_ROOM_TYPE_ID,CHECKOUT_TEST_RATEPLAN_ID:env.PIRIA_CHECKOUT_RATEPLAN_ID};
-  const piriaControlled=services?.piriaCheckoutStore?createControlledCheckout({store:services.piriaCheckoutStore,payments:services.paymentStore,artax:artaxClient,bookings:createArtaxBookingClient({env}),pix:createPixClient({env}),env:piriaEnv,readSection:section=>services.readSection(section)}):null;
+  const piriaControlled=services?.piriaCheckoutStore?createControlledCheckout({store:services.piriaCheckoutStore,payments:services.paymentStore,artax:artaxClient,bookings:createArtaxBookingClient({env,budget:artaxBudget}),pix:createPixClient({env}),env:piriaEnv,readSection:section=>services.readSection(section)}):null;
   const piriaCheckout=createPiriaCheckoutRoutes({checkout:piriaControlled,store:services?.piriaTicketStore,env,readBody:body});
   const csrfKey = randomBytes(32),
     attempts = new Map();
   const checkoutConnections=new Map();
   const bookingCatalogue=createBookingCatalogue({artax:artaxClient,readSite:()=>publicSiteData(services)});
   const priceCalendar=createPriceCalendar({catalogue:bookingCatalogue});
+  const artaxAdmin = createArtaxAdmin({ env, artax: artaxClient, journal: services?.artaxWrites, budget: artaxBudget });
   const bookingContinuation=continuation||createBookingContinuation({store:services?.continuationStore,catalogue:bookingCatalogue,readBilling:()=>services?services.readSection('billing'):sectionDefault('billing'),origin:env.APP_ORIGIN||'http://localhost:3000'});
   const continuationRoutes=createContinuationRoutes({continuation:bookingContinuation,env,readBody:body,checkOrigin});
   const bookingWindows=new Map();
@@ -328,6 +332,89 @@ export function createApi({
         }
         const parts = pathname.split("/").slice(4),
           key = parts[0];
+        if (section === "artax") {
+          const financeAllowed = ["admin", "finance"].includes(user.role);
+          const operationsAllowed = ["admin", "operator"].includes(user.role);
+          const query = new URL(req.url, "http://localhost").searchParams;
+          try {
+            if (req.method === "GET") {
+              if (parts.length === 1 && key === "history" && user.role === "admin") {
+                if (!services.artaxWrites) throw fail(503, "ARTAX_ADMIN_STORAGE");
+                return json(req, res, 200, { records: await services.artaxWrites.list() });
+              }
+              if (parts.length === 1 && key === "bookings") return json(req, res, 200, await artaxAdmin.bookings(query));
+              if (parts.length === 2 && key === "bookings") {
+                const reservation = await artaxAdmin.booking(parts[1]);
+                if (operationsAllowed && services.customers?.birthDateForReservation) {
+                  reservation.birthDate = await services.customers.birthDateForReservation(reservation.id);
+                } else if (!operationsAllowed) {
+                  delete reservation.email;
+                  delete reservation.phones;
+                  delete reservation.comment;
+                  delete reservation.checkinUrl;
+                }
+                return json(req, res, 200, reservation);
+              }
+              if (parts.length === 1 && key === "finance" && financeAllowed) return json(req, res, 200, await artaxAdmin.finance());
+              if (parts.length === 1 && key === "catalog" && operationsAllowed) return json(req, res, 200, await artaxAdmin.catalog());
+              if (parts.length === 1 && key === "coupons" && operationsAllowed) return json(req, res, 200, await artaxAdmin.coupons(query));
+              if (parts.length === 1 && key === "housekeeping" && operationsAllowed) return json(req, res, 200, await artaxAdmin.housekeeping(query));
+            }
+            if (req.method === "POST" && key === "availability" && parts.length === 1 && operationsAllowed)
+              return json(req, res, 200, await artaxAdmin.availability(await body(req, 2000)));
+            if (req.method === "POST" && key === "bookings" && parts.length === 1 && operationsAllowed) {
+              const submission = await body(req, 12000);
+              const result = await artaxAdmin.createBooking(submission, user);
+              if (services.customers) {
+                const guest = submission.guest;
+                try {
+                  await services.customers.capture({
+                    name: [guest.first_name, guest.last_name].filter(Boolean).join(" "),
+                    email: guest.email || "", phone: guest.phone || "",
+                  }, [result.id], "artax-admin");
+                } catch {
+                  console.error("Cadastro local da reserva Artax precisa de revisão.");
+                }
+              }
+              return json(req, res, 201, result);
+            }
+            if (req.method === "POST" && key === "bookings" && parts.length === 3 && parts[2] === "payments" && financeAllowed)
+              return json(req, res, 201, await artaxAdmin.registerPayments(parts[1], await body(req, 12000), user));
+            if (req.method === "POST" && key === "coupons" && parts.length === 1 && operationsAllowed)
+              return json(req, res, 201, await artaxAdmin.createCoupon(await body(req, 6000), user));
+            if (req.method === "POST" && key === "bookings" && parts.length === 3 && parts[2] === "attachments" && operationsAllowed)
+              return json(req, res, 201, await artaxAdmin.attachFile(parts[1], await body(req, 2900000), user));
+            if (req.method === "POST" && key === "bookings" && parts.length === 3 && parts[2] === "checkin" && operationsAllowed) {
+              const submission = await body(req, 28000);
+              const result = await artaxAdmin.registerCheckin(parts[1], submission, user);
+              if (services.customers) {
+                const guest = submission.guest;
+                try {
+                  await services.customers.capture({ name: guest.first_name + " " + guest.last_name,
+                    email: guest.email, phone: guest.phone, birthDate: guest.birthdate }, [String(Number(parts[1]))], "webcheckin");
+                } catch {
+                  // O pré-check-in já foi registrado no Artax e pode ser consultado na reserva.
+                  console.error("Cadastro local do pré-check-in precisa de revisão.");
+                }
+              }
+              return json(req, res, 201, result);
+            }
+            if (key === "housekeeping" && operationsAllowed) {
+              if (req.method === "PATCH" && parts.length === 2 && parts[1] === "status")
+                return json(req, res, 200, await artaxAdmin.housekeepingAction("status", await body(req, 12000), user));
+              if (req.method === "POST" && parts.length === 2 && parts[1] === "orders")
+                return json(req, res, 201, await artaxAdmin.housekeepingAction("order", await body(req, 12000), user));
+              if (req.method === "PUT" && parts.length === 3 && parts[2] === "close")
+                return json(req, res, 200, await artaxAdmin.housekeepingAction("close", await body(req, 2000), user, parts[1]));
+            }
+            throw fail(403, "FORBIDDEN");
+          } catch (error) {
+            const code = error.code || error.message;
+            if (/^ARTAX_[A-Z_]+$/.test(code))
+              return json(req, res, error.status || (error.httpStatus ? 503 : 400), { error: code, fields: error.fields || [] });
+            throw error;
+          }
+        }
         if (section === "customers") {
           if (!services.customers) throw fail(503, "FIREBASE_NOT_CONFIGURED");
           if (!parts.length && req.method === "GET") {

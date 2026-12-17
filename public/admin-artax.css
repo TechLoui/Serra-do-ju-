@@ -1,0 +1,47 @@
+.artax-nav, .artax-actions, .artax-bar, .artax-pagination > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .65rem;
+}
+.artax-nav { margin: 0 0 1.15rem; }
+.artax-nav [aria-pressed="true"] { border-color: #3b4733; background: #3b4733; color: #fffdf5; }
+.artax-bar { justify-content: space-between; margin-bottom: 1rem; }
+.artax-bar h2, .artax-bar h3 { margin: 0; }
+.artax-filters, .artax-lookup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: .75rem;
+  margin: 0 0 1.15rem;
+}
+.artax-filters > label, .artax-lookup > label { flex: 1 1 9rem; max-width: 17rem; }
+.artax-lookup { padding-bottom: 1rem; border-bottom: 1px solid #dfe2d5; }
+.artax-pagination { align-items: center; }
+.artax-panel table td { vertical-align: middle; }
+.artax-panel table td small { display: block; margin-top: .4rem; }
+.artax-panel td .secondary-button { white-space: nowrap; }
+.artax-editor, .artax-detail { display: grid; gap: 1rem; }
+.artax-editor h3, .artax-editor p { margin: 0; }
+.artax-room-block {
+  display: grid;
+  gap: .8rem;
+  min-width: 0;
+  margin: 0 0 .7rem;
+  padding: 1rem;
+  border: 1px solid #d7dccb;
+  border-radius: .6rem;
+}
+.artax-room-block legend { padding: 0 .45rem; font-weight: 600; }
+.artax-editor > .secondary-button, .artax-room-block > .secondary-button { justify-self: start; }
+.artax-ages { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
+.artax-editor .artax-ages { grid-column: 1 / -1; }
+.artax-ages:empty { display: none; }
+.artax-finance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+.artax-loading { color: #515a4c; }
+.artax-detail details p { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .artax-finance-grid { grid-template-columns: 1fr; }
+  .artax-filters > label, .artax-lookup > label { max-width: none; }
+  .artax-ages { flex: 1 0 100%; }
+}

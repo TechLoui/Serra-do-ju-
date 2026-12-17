@@ -21,6 +21,7 @@ import { uploadMarkup, bindUploader, fileSize } from "./admin-upload.mjs";
 import { dashboardMarkup } from "./admin-dashboard.mjs";
 import { mountAdminAssistant } from "./admin-assistant.mjs";
 import { mountAdminCustomers } from "./admin-customers.mjs";
+import { mountAdminArtax } from "./admin-artax.mjs";
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 const names = Object.fromEntries(tabList.map(([id, label]) => [id, label]));
@@ -78,6 +79,7 @@ export function createWorkspace({
     activeItemId = null;
   let assistantWorkspace;
   let customerWorkspace;
+  let artaxWorkspace;
   let filters = {
     query: "",
     status: "",
@@ -864,6 +866,8 @@ export function createWorkspace({
     assistantWorkspace = null;
     customerWorkspace?.destroy();
     customerWorkspace = null;
+    artaxWorkspace?.destroy();
+    artaxWorkspace = null;
     editorFlow = null;
     flowStep = 0;
     activeItemId = null;
@@ -910,6 +914,12 @@ export function createWorkspace({
         if (token !== request) return;
         records = value.records;
         page.innerHTML = recordsView();
+        if (tab === "bookings" && session.permissions.includes("artax")) {
+          $(".workspace-heading .heading-action", page)?.insertAdjacentHTML(
+            "afterbegin",
+            '<button type="button" class="secondary-button" data-tab="artax">Ver reservas do Artax ' + icon("arrow") + "</button>",
+          );
+        }
         for (const [id, key] of [
           ["record-search", "query"],
           ["record-status", "status"],
@@ -924,6 +934,8 @@ export function createWorkspace({
             },
           );
         filterRecords();
+      } else if (tab === "artax") {
+        artaxWorkspace = mountAdminArtax({ root: page, api, modal, notice, expired, role: session.user.role });
       } else if (tab === "customers") {
         customerWorkspace = mountAdminCustomers({ root: page, api, modal, notice, expired });
       } else if (tab === "assistant") {
@@ -1219,6 +1231,7 @@ export function createWorkspace({
     destroy() {
       assistantWorkspace?.destroy();
       customerWorkspace?.destroy();
+      artaxWorkspace?.destroy();
       request++;
       $("#dashboard").removeEventListener("click", click);
       page.removeEventListener("change", change);

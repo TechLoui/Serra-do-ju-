@@ -34,6 +34,7 @@ export const icon = (name) =>
 export const tabList = [
   ["overview", "Visão geral", "Operação"],
   ["bookings", "Reservas", "Operação"],
+  ["artax", "Operação Artax", "Operação"],
   ["customers", "Clientes e aniversariantes", "Operação"],
   ["assistant", "Piria", "Operação"],
   ["payments", "Pagamentos", "Financeiro"],

@@ -2,6 +2,22 @@ import { createWorkspace } from "./admin-workspace.mjs";
 const $ = (selector) => document.querySelector(selector);
 let session, config, workspace, toastTimer;
 const errors = {
+  ARTAX_ADMIN_INVALID: "Confira os campos e as opções selecionadas.",
+  ARTAX_ADMIN_REFUSED: "O Artax recusou a operação. Revise os dados e tente novamente.",
+  ARTAX_ADMIN_REVIEW: "A operação precisa de conferência no Artax antes de novo envio.",
+  ARTAX_ADMIN_REQUEST_CONFLICT: "Este envio já foi usado para outra operação. Abra o formulário novamente.",
+  ARTAX_ADMIN_STORAGE: "O histórico de operações está indisponível.",
+  ARTAX_ADMIN_INVALID_FILE: "Escolha um JPG, PNG ou PDF válido de até 2 MB.",
+  ARTAX_ADMIN_CHECKIN_CLOSED: "O pré-check-in já foi enviado ou a reserva está encerrada.",
+  ARTAX_ADMIN_OCCUPANTS: "Confira se todos os hóspedes da reserva foram distribuídos nas unidades.",
+  ARTAX_INVALID_STAY: "Confira o período da estadia, a ocupação e as idades.",
+  ARTAX_DOCUMENT_TYPE_REQUIRED: "Escolha o tipo do documento informado.",
+  ARTAX_INVALID_AVAILABILITY: "Confira o período e os hóspedes.",
+  ARTAX_LOCAL_RATE_LIMIT: "Aguarde um minuto antes de consultar novamente.",
+  ARTAX_RATE_LIMIT: "O Artax atingiu o limite de consultas. Aguarde um minuto.",
+  ARTAX_AUTH_REJECTED: "A chave do Artax foi recusada. Confira a integração.",
+  ARTAX_CREDENTIALS_MISSING: "A conexão com o Artax ainda precisa ser configurada.",
+  ARTAX_CONNECTION_PAUSED: "A conexão com o Artax aguarda nova tentativa.",
   CUSTOMER_INVALID: "Confira o nome, o e-mail e o telefone.",
   CUSTOMER_BIRTH_DATE_INVALID: "Informe uma data de nascimento válida.",
   CUSTOMER_DUPLICATE: "Já existe um cadastro com estes dados. Localize o cliente antes de salvar.",
@@ -74,6 +90,7 @@ async function api(path, options = {}) {
     );
     error.code = data.error;
     error.status = response.status;
+    error.fields = Array.isArray(data.fields) ? data.fields : [];
     throw error;
   }
   return data;

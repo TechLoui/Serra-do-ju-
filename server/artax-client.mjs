@@ -8,6 +8,7 @@ export function createArtaxClient({
   fetchImpl = fetch,
   now = Date.now,
   maxRequestsPerMinute = 40,
+  budget,
 } = {}) {
   const key = env.ARTAX_PRIVATE_API_KEY?.trim();
   const cache = new Map(),
@@ -30,6 +31,7 @@ export function createArtaxClient({
       }
       // Margem sob o limite de 100/min do fornecedor; uma instância por serviço.
       if (count >= Math.min(90,Math.max(1,maxRequestsPerMinute))) throw fail("ARTAX_LOCAL_RATE_LIMIT");
+      if (budget && !budget.take()) throw fail("ARTAX_LOCAL_RATE_LIMIT");
       count++;
       let response;
       try {
@@ -48,6 +50,7 @@ export function createArtaxClient({
       if (!response.ok) {
         if ([401, 403].includes(response.status)) blockedUntil = Infinity;
         if (response.status === 429) {
+          budget?.pause();
           const retry = response.headers.get("retry-after");
           const seconds = /^\d+$/.test(retry || "") ? +retry : 60;
           blockedUntil = now() + Math.min(900, Math.max(60, seconds)) * 1000;
