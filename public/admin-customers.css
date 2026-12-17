@@ -1,0 +1,96 @@
+.customer-views {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.4rem;
+}
+
+.customer-views button {
+  display: grid;
+  gap: .5rem;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid #d7dccb;
+  border-radius: .85rem;
+  background: #fafbf6;
+  text-align: left;
+  color: #384133;
+}
+
+.customer-views button[aria-pressed="true"] {
+  color: #fffdf5;
+  background: #3d4936;
+  border-color: #3d4936;
+}
+
+.customer-views button strong { font-size: 1.8rem; line-height: 1; }
+.customer-views button span { font-size: .93rem; }
+.customer-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) auto auto;
+  align-items: end;
+  gap: .85rem;
+  margin-bottom: 1.2rem;
+}
+
+.customer-filters [hidden] { display: none; }
+.customer-list {
+  display: grid;
+  gap: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.customer-list li {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1.2fr) minmax(8rem, 1fr) auto auto;
+  gap: .9rem;
+  align-items: center;
+  padding: .95rem 0;
+  border-top: 1px solid #dde1d4;
+}
+
+.customer-person { display: flex; gap: .7rem; align-items: center; min-width: 0; }
+.customer-person div, .customer-contact { display: grid; gap: .2rem; overflow-wrap: anywhere; }
+.customer-person div span, .customer-contact { color: #50594b; font-size: .9rem; }
+.customer-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2.4rem;
+  height: 2.4rem;
+  border-radius: 50%;
+  color: #33412f;
+  background: #e7ecdc;
+  font-size: .78rem;
+  font-weight: 700;
+}
+
+.customer-pagination, .customer-pagination div {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  flex-wrap: wrap;
+}
+.customer-pagination { justify-content: space-between; padding-top: .9rem; }
+.customer-editor { display: grid; gap: .9rem; }
+.customer-editor-reservations div { display: flex; gap: .7rem; flex-wrap: wrap; margin-top: .4rem; }
+.customer-editor-reservations a { text-decoration: underline; }
+.customer-editor [data-birthday-share] { padding: .9rem; background: #eef0e6; border-radius: .5rem; }
+
+@media (max-width: 980px) {
+  .customer-list li { grid-template-columns: minmax(0, 1fr) auto; }
+  .customer-contact { grid-row: 2; }
+}
+
+@media (max-width: 560px) {
+  .customer-views { gap: .45rem; }
+  .customer-views button { padding: .65rem .55rem; align-content: space-between; }
+  .customer-views button span { font-size: .78rem; }
+  .customer-views button strong { font-size: 1.45rem; }
+  .customer-filters { grid-template-columns: minmax(0, 1fr) auto; }
+  .customer-filters label { grid-column: 1 / -1; }
+  .customer-list li { gap: .5rem; }
+  .customer-person, .customer-contact { grid-column: 1 / -1; }
+  .customer-list li > button { justify-self: end; }
+  .customer-pagination { justify-content: center; }
+}

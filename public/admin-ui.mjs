@@ -3,6 +3,7 @@ export { esc, money };
 const paths = {
   overview: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   bookings: "M5 5h14v16H5zM8 3v4M16 3v4M5 10h14M8 14h3M14 14h2M8 17h3",
+  customers: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-4M17 3a4 4 0 0 1 0 8",
   payments: "M3 6h18v13H3zM3 10h18M6 15h4",
   billing: "M3 6h18v13H3zM3 10h18M6 15h4",
   content: "M4 20l1-5L16 4l4 4L9 19zM14 6l4 4",
@@ -33,6 +34,7 @@ export const icon = (name) =>
 export const tabList = [
   ["overview", "Visão geral", "Operação"],
   ["bookings", "Reservas", "Operação"],
+  ["customers", "Clientes e aniversariantes", "Operação"],
   ["assistant", "Piria", "Operação"],
   ["payments", "Pagamentos", "Financeiro"],
   ["billing", "Parcelamento", "Financeiro"],

@@ -9,6 +9,7 @@ import {createPiriaTicketStore} from './piria-checkout.mjs';
 import {createContinuationStore} from './booking-continuation.mjs';
 import {createRealBookingStore} from './real-booking.mjs';
 import {createChatBookingStore} from './chat-booking.mjs';
+import { createCustomerStore } from "./customers.mjs";
 import {
   defaultContent,
   mergeSection,
@@ -111,6 +112,7 @@ export function firebaseServices(env = process.env) {
     };
   };
   return {
+    customers: createCustomerStore(db),
     assistantStore: createAssistantStore({ db }),
     continuationStore: createContinuationStore(db),
     realBookingStore: createRealBookingStore(db),

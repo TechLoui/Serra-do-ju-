@@ -2,6 +2,11 @@ import { createWorkspace } from "./admin-workspace.mjs";
 const $ = (selector) => document.querySelector(selector);
 let session, config, workspace, toastTimer;
 const errors = {
+  CUSTOMER_INVALID: "Confira o nome, o e-mail e o telefone.",
+  CUSTOMER_BIRTH_DATE_INVALID: "Informe uma data de nascimento válida.",
+  CUSTOMER_DUPLICATE: "Já existe um cadastro com estes dados. Localize o cliente antes de salvar.",
+  CUSTOMER_CHANGED: "O cadastro foi atualizado. Feche a janela e abra o cliente novamente.",
+  CUSTOMER_BIRTH_DATE_PRESENT: "O cliente já tem uma data de nascimento registrada.",
   PIRIA_NOT_CONFIGURED: "Configure a ponte privada da Piria no Railway.",
   PIRIA_WHATSAPP_NOT_CONNECTED: "Conecte o aparelho na área WhatsApp antes de ativar as respostas.",
   PIRIA_CONTEXT_CONFLICT: "Não foi possível aplicar esta configuração na Piria. Confira a conexão e atualize as informações novamente.",

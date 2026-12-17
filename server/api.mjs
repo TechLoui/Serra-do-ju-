@@ -38,6 +38,7 @@ const permissions = {
   admin: [
     "overview",
     "bookings",
+    "customers",
     "payments",
     "content",
     "marketing",
@@ -51,7 +52,7 @@ const permissions = {
     "assistant",
     "checkout-test",
   ],
-  operator: ["overview", "bookings", "integrations"],
+  operator: ["overview", "bookings", "customers", "integrations"],
   finance: ["overview", "payments", "integrations"],
   editor: [
     "overview",
@@ -150,6 +151,17 @@ export function createApi({
   });
   return async (req, res, pathname, json) => {
     try {
+      if (pathname === "/api/customer-birthday") {
+        if (req.method !== "POST") throw fail(405, "METHOD_NOT_ALLOWED");
+        checkOrigin(req);
+        rateLimit(req);
+        if (!services?.customers) throw fail(503, "FIREBASE_NOT_CONFIGURED");
+        const data = await body(req, 1000);
+        if (Object.keys(data).some((key) => !["token", "birthDate"].includes(key)))
+          throw fail(400, "CUSTOMER_INVALID");
+        await services.customers.submitBirthDate(data.token, data.birthDate);
+        return json(req, res, 200, { saved: true });
+      }
       if(pathname==='/api/booking/piria-conversation'){
         if(req.method!=='POST')throw fail(405,'METHOD_NOT_ALLOWED');
         if(!env.PIRIA_ASSISTANT_SECRET||!same(req.headers.authorization,'Bearer '+env.PIRIA_ASSISTANT_SECRET))throw fail(401,'PIRIA_UNAUTHORIZED');
@@ -316,6 +328,25 @@ export function createApi({
         }
         const parts = pathname.split("/").slice(4),
           key = parts[0];
+        if (section === "customers") {
+          if (!services.customers) throw fail(503, "FIREBASE_NOT_CONFIGURED");
+          if (!parts.length && req.method === "GET") {
+            const filters = new URL(req.url, "http://localhost").searchParams;
+            return json(req, res, 200, await services.customers.list({
+              view: filters.get("view") || "all",
+              query: filters.get("query") || "",
+              page: Number(filters.get("page") || 1),
+              month: filters.has("month") ? Number(filters.get("month")) : undefined,
+            }));
+          }
+          if (!parts.length && req.method === "POST")
+            return json(req, res, 201, await services.customers.save(null, await body(req, 2000)));
+          if (parts.length === 1 && req.method === "PUT")
+            return json(req, res, 200, await services.customers.save(key, await body(req, 2000)));
+          if (parts.length === 2 && parts[1] === "birthday-link" && req.method === "POST")
+            return json(req, res, 201, await services.customers.issueLink(key));
+          throw fail(405, "METHOD_NOT_ALLOWED");
+        }
         if(section==="checkout-test"){
           if(user.role!=="admin")throw fail(403,"FORBIDDEN");
           if(!checkoutTest)throw fail(503,"CHECKOUT_TEST_DISABLED");

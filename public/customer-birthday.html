@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="no-referrer">
+    <title>Data de nascimento | Serra do Juá</title>
+    <link rel="icon" href="/assets/symbol.png">
+    <link rel="stylesheet" href="/reserva.css">
+    <link rel="stylesheet" href="/customer-birthday.css">
+    <script type="module" src="/customer-birthday.mjs"></script>
+  </head>
+  <body>
+    <header class="reservation-header">
+      <a href="/" aria-label="Serra do Juá, início"><img src="/assets/logo.png" alt="Serra do Juá"></a>
+    </header>
+    <main class="birthday-page">
+      <section class="reservation-panel">
+        <h1>Quando é seu aniversário?</h1>
+        <p>Informe a data de nascimento para que a equipe da Serra do Juá possa lembrar do seu aniversário.</p>
+        <form id="birthday-form" hidden>
+          <label>Data de nascimento
+            <input name="birthDate" type="date" min="1900-01-01" autocomplete="bday" required>
+          </label>
+          <button class="primary" type="submit">Salvar data de nascimento</button>
+        </form>
+        <p id="birthday-message" role="status"></p>
+      </section>
+    </main>
+  </body>
+</html>

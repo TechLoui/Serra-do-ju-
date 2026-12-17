@@ -103,7 +103,7 @@ export async function createApp({
   const artax = artaxClient || createArtaxClient({ env,maxRequestsPerMinute:90 }),
     piria = piriaClient || createPiriaClient({ env });
   const catalogue=createBookingCatalogue({artax,readSite:()=>publicSiteData(services)}),readBilling=()=>services?services.readSection('billing'):sectionDefault('billing');
-  const realBooking=realBookingService||createRealBooking({store:services?.realBookingStore,payments:services?.paymentStore,catalogue,readBilling,bookings:createArtaxBookingClient({env}),pix:createPixClient({env}),cielo:createCieloClient({env}),env});
+  const realBooking=realBookingService||createRealBooking({store:services?.realBookingStore,payments:services?.paymentStore,customers:services?.customers,catalogue,readBilling,bookings:createArtaxBookingClient({env}),pix:createPixClient({env}),cielo:createCieloClient({env}),env});
   const continuation=createBookingContinuation({store:services?.continuationStore,catalogue,readBilling,realBooking,origin:env.APP_ORIGIN||'http://localhost:3000'});
   const chatBooking=createChatBooking({store:services?.chatBookingStore,realBooking,catalogue,sendNotice:piria.sendBookingNotice?value=>piria.sendBookingNotice(value):null});
   const assistant = services?.assistantStore
@@ -200,7 +200,7 @@ export async function createApp({
       ];
       if(pathname.endsWith('/')&&pageRoutes.includes(pathname.slice(0,-1)))return send(req,res,301,'','text/plain; charset=utf-8',{Location:pathname.slice(0,-1)});
       const fileRoute =
-        pathname === '/reserva' ? '/reserva.html' : pathname === "/admin" || pathname === "/login"
+        pathname === "/atualizar-nascimento" ? "/customer-birthday.html" : pathname === '/reserva' ? '/reserva.html' : pathname === "/admin" || pathname === "/login"
           ? "/admin.html"
           : pageRoutes.includes(pathname)
             ? "/index.html"
