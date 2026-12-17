@@ -59,8 +59,12 @@ export function createWorkspace({
   expired,
   previewMode,
 }) {
-  let tab = session.permissions.includes(location.hash.slice(1))
-    ? location.hash.slice(1)
+  let artaxBooking = session.permissions.includes("artax")
+    ? /^#artax\/reserva\/(\d{1,15})$/.exec(location.hash)?.[1]
+    : undefined;
+  const initialTab = artaxBooking ? "artax" : location.hash.slice(1);
+  let tab = session.permissions.includes(initialTab)
+    ? initialTab
     : session.permissions[0];
   let loaded,
     draft,
@@ -887,7 +891,7 @@ export function createWorkspace({
     };
     selected.clear();
     galleryPage = 1;
-    history.replaceState(null, "", "#" + tab);
+    history.replaceState(null, "", artaxBooking && tab === "artax" ? "#artax/reserva/" + artaxBooking : "#" + tab);
     $("#breadcrumb").textContent = names[tab];
     $$("#admin-nav [data-tab]").forEach((b) => {
       b.classList.toggle("active", b.dataset.tab === tab);
@@ -935,7 +939,10 @@ export function createWorkspace({
           );
         filterRecords();
       } else if (tab === "artax") {
-        artaxWorkspace = mountAdminArtax({ root: page, api, modal, notice, expired, role: session.user.role });
+        artaxWorkspace = mountAdminArtax({
+          root: page, api, modal, notice, expired, role: session.user.role, initialBooking: artaxBooking,
+        });
+        artaxBooking = undefined;
       } else if (tab === "customers") {
         customerWorkspace = mountAdminCustomers({ root: page, api, modal, notice, expired });
       } else if (tab === "assistant") {
@@ -993,16 +1000,26 @@ export function createWorkspace({
     else if ($(".admin-sidebar").contains(document.activeElement))
       $("#admin-menu-toggle").focus();
   }
-  async function navigate(id) {
+  async function navigate(id, bookingId) {
     if (!session.permissions.includes(id) || id === tab) return;
     if (!(await mayLeave())) return;
     tab = id;
+    artaxBooking = bookingId;
+    if (bookingId && dialog.open) dialog.close();
     document.body.classList.remove("has-draft");
     mobileMenu(false);
     await render();
     page.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: "instant" });
   }
+  const openLinkedReservation = (e) => {
+    const reservation = e.target.closest("a[data-artax-reservation]");
+    if (reservation && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && session.permissions.includes("artax")) {
+      e.preventDefault();
+      void navigate("artax", reservation.dataset.artaxReservation);
+    }
+  };
+  dialog.addEventListener("click", openLinkedReservation);
   const click = async (e) => {
     const b = e.target.closest("button");
     if (!b) return;
@@ -1232,6 +1249,7 @@ export function createWorkspace({
       assistantWorkspace?.destroy();
       customerWorkspace?.destroy();
       artaxWorkspace?.destroy();
+      dialog.removeEventListener("click", openLinkedReservation);
       request++;
       $("#dashboard").removeEventListener("click", click);
       page.removeEventListener("change", change);

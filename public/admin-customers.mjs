@@ -83,7 +83,7 @@ export function mountAdminCustomers({ root, api, modal, notice, expired }) {
         ${field("E-mail", "email", "email", 'autocomplete="email" maxlength="254"')}
         ${field("Telefone", "phone", "tel", 'autocomplete="tel" maxlength="25"')}
         ${field("Data de nascimento", "birthDate", "date", `autocomplete="bday" min="1900-01-01" max="${calendarDay(Date.now())}"`)}
-        ${item?.reservationIds.length ? `<div class="customer-editor-reservations"><strong>Reservas no Artax</strong><div>${item.reservationIds.map((id) => `<a href="https://artaxnet.com/bookings/${encodeURIComponent(id)}" target="_blank" rel="noopener noreferrer">#${esc(id)} ↗</a>`).join("")}</div></div>` : ""}
+        ${item?.reservationIds.length ? `<div class="customer-editor-reservations"><strong>Reservas vinculadas</strong><div>${item.reservationIds.map((id) => `<a href="/admin#artax/reserva/${encodeURIComponent(id)}" data-artax-reservation="${esc(id)}">Reserva #${esc(id)} ${icon("arrow")}</a>`).join("")}</div></div>` : ""}
         <p class="editor-error" role="alert"></p>
         <div class="modal-actions">${pending ? '<button class="secondary-button" data-birthday-link type="button">Gerar link de nascimento</button>' : ""}<button class="button" type="submit">Salvar cadastro</button></div>
         ${pending ? '<section data-birthday-share hidden></section>' : ""}

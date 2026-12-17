@@ -74,7 +74,18 @@
 .customer-pagination { justify-content: space-between; padding-top: .9rem; }
 .customer-editor { display: grid; gap: .9rem; }
 .customer-editor-reservations div { display: flex; gap: .7rem; flex-wrap: wrap; margin-top: .4rem; }
-.customer-editor-reservations a { text-decoration: underline; }
+.customer-editor-reservations a {
+  display: inline-flex;
+  gap: .5rem;
+  align-items: center;
+  min-height: 42px;
+  padding: .45rem .7rem;
+  border: 1px solid #d7dccb;
+  border-radius: .5rem;
+  color: #36422e;
+}
+.customer-editor-reservations a:hover { background: #e7ecdc; }
+.customer-editor-reservations a svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .customer-editor [data-birthday-share] { padding: .9rem; background: #eef0e6; border-radius: .5rem; }
 
 @media (max-width: 980px) {

@@ -1,47 +1,270 @@
-.artax-nav, .artax-actions, .artax-bar, .artax-pagination > div {
+.artax-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 1.5rem;
+  padding: clamp(1.35rem, 3.4vw, 2.75rem);
+  margin-bottom: 1.25rem;
+  border-radius: 1.15rem;
+  color: #f8f6ed;
+  background: linear-gradient(100deg, #283626 6%, #344332ef 60%, #465540bf),
+    #283626 url("/assets/generated/olive-horizon.webp") center 57% / cover;
+}
+.artax-heading .workspace-eyebrow { margin: 0 0 .65rem; color: #e9dfc1; }
+.artax-heading h1 { margin: 0; color: inherit; font: 400 clamp(2.65rem, 5vw, 4.15rem)/.97 var(--display); }
+.artax-heading-copy > p:last-child { margin: .8rem 0 0; color: #eeeede; font-size: 1rem; line-height: 1.45; }
+.artax-source {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  width: max-content;
+  max-width: 100%;
+  padding: .75rem .9rem;
+  border: 1px solid #ecedd840;
+  border-radius: .8rem;
+  background: #18241956;
+}
+.artax-source strong, .artax-source small { display: block; }
+.artax-source strong { color: #fffdf4; font-size: .9rem; }
+.artax-source small { color: #e0e7d6; margin-top: .18rem; font-size: .78rem; }
+.artax-source-mark { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: #f3eac01e; }
+.artax-source svg, .artax-nav svg, .artax-lookup svg, .artax-booking-open svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.artax-nav {
+  display: flex;
+  gap: .28rem;
+  padding: .35rem;
+  margin: 0 0 1rem;
+  border: 1px solid #dce1d2;
+  border-radius: .85rem;
+  background: #ecefe4;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  overscroll-behavior-x: contain;
+}
+.artax-nav button {
+  display: flex;
+  flex: 1 0 auto;
+  justify-content: center;
+  align-items: center;
+  gap: .45rem;
+  min-height: 46px;
+  padding: .5rem .7rem;
+  border: 1px solid transparent;
+  border-radius: .58rem;
+  background: transparent;
+  color: #3f4b37;
+  font: 600 .86rem/1.15 var(--label);
+  white-space: nowrap;
+  transition: background .18s, color .18s, border-color .18s;
+}
+.artax-nav button:hover { background: #e1e7d7; }
+.artax-nav button[aria-pressed="true"] { background: #fdfdf8; border-color: #d1d9c6; color: #253422; box-shadow: 0 2px 5px #34412a0b; }
+.artax-nav button:focus-visible, .artax-quick-filters button:focus-visible { outline: 2px solid #526448; outline-offset: -2px; }
+.artax-nav::-webkit-scrollbar { height: 4px; }
+.artax-nav::-webkit-scrollbar-thumb { border-radius: 99px; background: #a5b498; }
+.artax-panel { min-width: 0; padding: clamp(.9rem, 2.4vw, 1.75rem); }
+.artax-bar, .artax-actions, .artax-pagination > div, .artax-quickbar, .artax-quick-filters {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: .65rem;
 }
-.artax-nav { margin: 0 0 1.15rem; }
-.artax-nav [aria-pressed="true"] { border-color: #3b4733; background: #3b4733; color: #fffdf5; }
-.artax-bar { justify-content: space-between; margin-bottom: 1rem; }
-.artax-bar h2, .artax-bar h3 { margin: 0; }
-.artax-filters, .artax-lookup {
+.artax-bar { justify-content: space-between; margin: 0 0 1rem; }
+.artax-bar h2, .artax-bar h3 { margin: 0; color: #30402d; }
+.artax-bar h2 { font-size: clamp(1.55rem, 2.8vw, 2rem); line-height: 1.12; }
+.artax-quickbar { justify-content: space-between; margin: 0 0 .65rem; }
+.artax-quick-filters { gap: .35rem; }
+.artax-quick-filters .secondary-button { min-height: 42px; padding: .4rem .65rem; border-radius: .6rem; white-space: nowrap; }
+.artax-quick-filters [aria-pressed="true"] { background: #e6eddb; border-color: #b9c8aa; color: #2c432e; }
+.artax-lookup { display: flex; gap: .4rem; align-items: center; margin: 0; min-width: 0; }
+.artax-lookup-field {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: .75rem;
-  margin: 0 0 1.15rem;
+  align-items: center;
+  gap: .5rem;
+  padding: 0 .65rem;
+  min-height: 44px;
+  border: 1px solid #d4dccb;
+  border-radius: .6rem;
+  background: #fff;
+  color: #43533d;
 }
-.artax-filters > label, .artax-lookup > label { flex: 1 1 9rem; max-width: 17rem; }
-.artax-lookup { padding-bottom: 1rem; border-bottom: 1px solid #dfe2d5; }
-.artax-pagination { align-items: center; }
-.artax-panel table td { vertical-align: middle; }
-.artax-panel table td small { display: block; margin-top: .4rem; }
-.artax-panel td .secondary-button { white-space: nowrap; }
-.artax-editor, .artax-detail { display: grid; gap: 1rem; }
-.artax-editor h3, .artax-editor p { margin: 0; }
-.artax-room-block {
+.artax-lookup-field:focus-within { outline: 2px solid #7a8b6a; outline-offset: 1px; }
+.artax-lookup-field input { width: 8rem; padding: 0; border: 0; background: transparent; color: #293724; outline: none; font: 1rem var(--label); }
+.artax-filter-panel {
+  margin-bottom: 1rem;
+  padding: .65rem .8rem;
+  border: 1px solid #dfe4d6;
+  border-radius: .6rem;
+  background: #f4f6ed;
+}
+.artax-filter-panel > summary { cursor: pointer; font: 600 .9rem/1.5 var(--label); color: #354831; }
+.artax-filters { display: flex; align-items: end; flex-wrap: wrap; gap: .75rem; margin: .65rem 0 1rem; }
+.artax-filter-panel .artax-filters { margin-bottom: .2rem; }
+.artax-filters > label { flex: 1 1 8.5rem; min-width: 0; }
+.artax-filter-more { display: contents; }
+.artax-filter-more > label { flex: 1 1 9rem; min-width: 0; }
+.artax-filter-actions { display: flex; gap: .45rem; margin-left: auto; }
+.artax-filter-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .75rem; padding: 0; list-style: none; }
+.artax-filter-chips li { padding: .38rem .6rem; border-radius: 99px; background: #eaf0e2; color: #354b32; font-size: .84rem; }
+[data-artax-output] { min-width: 0; transition: opacity .18s; }
+[data-artax-output][aria-busy="true"] { opacity: .65; }
+.artax-loading { display: flex; align-items: center; gap: .65rem; padding: 1.3rem .45rem; color: #495942; }
+.artax-loading > span { width: .85rem; height: .85rem; border: 2px solid #cdd9c3; border-right-color: #475b3e; border-radius: 50%; animation: artax-spin .7s linear infinite; }
+@keyframes artax-spin { to { transform: rotate(360deg); } }
+
+.artax-booking-columns, .artax-booking-list li {
   display: grid;
-  gap: .8rem;
+  grid-template-columns: minmax(8.5rem, 1.55fr) minmax(10.2rem, .95fr) minmax(7rem, 1fr) minmax(6.6rem, auto) auto;
+  align-items: center;
+  gap: .65rem;
+  padding: .85rem .9rem;
+}
+.artax-booking-columns {
+  padding-block: .65rem;
+  color: #53614e;
+  font: 600 .8rem/1.3 var(--label);
+  letter-spacing: .025em;
+}
+.artax-booking-list ul { display: grid; gap: .38rem; list-style: none; margin: 0; padding: 0; }
+.artax-booking-list li { border: 1px solid #dee4d7; border-radius: .72rem; background: #fffefb; transition: border-color .16s, background .16s; }
+.artax-booking-list li:hover, .artax-booking-list li:focus-within { border-color: #bbcbb1; background: #f7f9f2; }
+.artax-booking-person, .artax-booking-unit { display: grid; gap: .25rem; min-width: 0; overflow-wrap: anywhere; }
+.artax-booking-list strong { color: #2f3c2b; font-size: .96rem; }
+.artax-booking-ref, .artax-booking-unit small { color: #51604b; font: .8rem/1.3 var(--label); }
+.artax-booking-ref { font-variant-numeric: tabular-nums; letter-spacing: .035em; }
+.artax-booking-stay > span { display: none; }
+.artax-booking-stay strong { white-space: nowrap; font-size: .87rem; }
+.artax-booking-stay strong span { color: #7d8b6e; padding-inline: .12rem; }
+.artax-booking-open { min-height: 44px; white-space: nowrap; justify-self: end; }
+.artax-status { display: inline-flex; align-items: center; gap: .35rem; padding: .32rem .55rem; border-radius: 99px; background: #edf0e8; color: #3d4c36; font: 600 .79rem/1.35 var(--label); white-space: nowrap; }
+.artax-status::before { content: ""; width: .36rem; height: .36rem; flex: 0 0 auto; border-radius: 50%; background: currentColor; opacity: .7; }
+.artax-status-1 { color: #714d25; background: #f5ecda; }
+.artax-status-2, .artax-status-3 { color: #315637; background: #e4efdf; }
+.artax-status-4 { color: #3e5464; background: #e6eef1; }
+.artax-status-5, .artax-status-6 { color: #813c32; background: #f7e7e2; }
+.artax-pagination { align-items: center; margin-top: .65rem; }
+.artax-pagination > div { justify-content: end; }
+
+.artax-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: .55rem; margin: 0 0 1rem; }
+.artax-stats > div { min-width: 0; padding: .75rem .8rem; border: 1px solid #dce4d4; border-radius: .65rem; background: #f0f4e9; color: #344632; }
+.artax-stats dt { font: 600 .78rem/1.3 var(--label); }
+.artax-stats dd { margin: .25rem 0 0; color: #2e412c; font: 600 1.1rem/1.25 var(--label); overflow-wrap: anywhere; }
+.artax-table { min-width: 0; }
+.artax-table .workspace-table { min-width: 0; }
+.artax-table .workspace-table :is(td, th) { padding-inline: .65rem; }
+.artax-table .workspace-table td { vertical-align: middle; overflow-wrap: anywhere; }
+.artax-table .workspace-table td small { display: block; margin-top: .4rem; }
+.artax-cell-label { display: none; }
+.artax-finance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.3rem; }
+
+.artax-editor, .artax-detail, .artax-form-step { display: grid; gap: 1rem; min-width: 0; color: #344530; }
+.artax-editor h3, .artax-editor p, .artax-editor .admin-flow-nav { margin: 0; }
+.artax-editor .admin-flow-nav .flow-progress { margin-top: .75rem; }
+.artax-editor .admin-flow-nav { padding: .65rem; }
+.artax-editor .admin-flow-nav nav button { padding: .6rem; min-height: 42px; }
+.artax-editor .flow-number { width: 23px; height: 23px; font-size: .8rem; }
+.artax-editor .modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .55rem; margin: 0; padding: .75rem 0 .15rem; border-top: 1px solid #dce4d5; }
+.artax-editor .modal-actions [hidden] { display: none !important; }
+.artax-editor .artax-form-step:focus { outline: none; }
+.artax-form-step { animation: artax-reveal .25s ease-out; }
+.artax-room-block, .artax-unit-guests {
+  display: grid;
+  gap: .75rem;
   min-width: 0;
   margin: 0 0 .7rem;
-  padding: 1rem;
-  border: 1px solid #d7dccb;
-  border-radius: .6rem;
+  padding: .9rem;
+  border: 1px solid #d7dfcf;
+  border-radius: .7rem;
+  background: #fdfdf9;
 }
-.artax-room-block legend { padding: 0 .45rem; font-weight: 600; }
-.artax-editor > .secondary-button, .artax-room-block > .secondary-button { justify-self: start; }
-.artax-ages { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
+.artax-room-block legend { padding: 0 .4rem; color: #374b34; font-weight: 600; }
+.artax-editor .secondary-button, .artax-room-block > .secondary-button { justify-self: start; }
+.artax-ages { display: grid; gap: .7rem; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); }
 .artax-editor .artax-ages { grid-column: 1 / -1; }
 .artax-ages:empty { display: none; }
-.artax-finance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
-.artax-loading { color: #515a4c; }
 .artax-detail details p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.artax-booking-summary {
+  padding: clamp(.85rem, 2.6vw, 1.35rem);
+  border: 1px solid #d6e1cf;
+  border-radius: .85rem;
+  background: #edf3e7;
+}
+.artax-booking-summary h3 { margin: 0; color: #314630; font-size: clamp(1.4rem, 3vw, 1.85rem); overflow-wrap: anywhere; }
+.artax-booking-summary p { margin: .3rem 0 0; color: #4b6045; }
+.artax-booking-summary-head { display: flex; align-items: start; justify-content: space-between; gap: .75rem; margin-bottom: .75rem; }
+.artax-booking-summary .artax-stats { margin: 0; }
+.artax-booking-summary .artax-stats > div { background: #f8fbf3; }
+.artax-booking-actions { display: flex; flex-wrap: wrap; gap: .55rem; }
+.artax-booking-actions [data-artax-checkin] { background: #3d563b; color: #fffdf5; border-color: #3d563b; }
+.artax-native-link { justify-self: start; color: #435a3e; text-decoration: underline; text-underline-offset: .2em; }
+.artax-editor .editor-error:empty { display: none; }
+@keyframes artax-reveal { from { opacity: .5; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 1120px) {
+  .artax-booking-columns { display: none; }
+  .artax-booking-list li {
+    grid-template-columns: minmax(0, 1fr) minmax(0, .85fr) auto;
+    grid-template-areas: "person person state" "stay unit details";
+    gap: .65rem;
+    padding: .8rem;
+  }
+  .artax-booking-person { grid-area: person; }
+  .artax-booking-state { grid-area: state; justify-self: end; align-self: start; }
+  .artax-booking-stay { grid-area: stay; }
+  .artax-booking-stay > span { display: block; color: #51604b; font-size: .75rem; margin-bottom: .2rem; }
+  .artax-booking-unit { grid-area: unit; }
+  .artax-booking-open { grid-area: details; }
+}
 @media (max-width: 700px) {
+  .artax-heading { grid-template-columns: 1fr; gap: .8rem; }
+  .artax-heading h1 { font-size: clamp(2rem, 9vw, 3.15rem); }
+  .artax-source { padding: .4rem .65rem; }
+  .artax-source-mark { width: 1.65rem; height: 1.65rem; }
+  .artax-source > div { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+  .artax-source small { margin: 0; }
+  .artax-nav { margin-bottom: .75rem; }
+  .artax-nav button { justify-content: start; flex-grow: 0; }
+  .artax-bar .artax-actions { width: 100%; }
+  .artax-bar [data-artax-reload] { width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+  .artax-refresh-label { display: none; }
+  .artax-quickbar { align-items: stretch; }
+  .artax-lookup { flex: 1 1 100%; }
+  .artax-lookup-field { flex: 1; }
+  .artax-lookup-field input { width: 100%; min-width: 0; }
+  .artax-booking-list li { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "person state" "stay stay" "unit details"; }
+  .artax-booking-unit strong { font-size: .88rem; }
+  .artax-booking-stay strong { white-space: normal; }
+  .artax-booking-open { padding-inline: .6rem; }
   .artax-finance-grid { grid-template-columns: 1fr; }
-  .artax-filters > label, .artax-lookup > label { max-width: none; }
   .artax-ages { flex: 1 0 100%; }
+  .artax-table .workspace-table { display: block; }
+  .artax-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .artax-table tbody { display: grid; gap: .55rem; }
+  .artax-table .workspace-table tr { display: grid; gap: .55rem; padding: .8rem; border: 1px solid #dce4d6; border-radius: .65rem; background: #fffef9; }
+  .artax-table .workspace-table td { display: grid; grid-template-columns: minmax(6rem, .35fr) minmax(0, 1fr); align-items: start; column-gap: .5rem; padding: 0; border: 0; }
+  .artax-cell-label { display: block; color: #53644c; font: 600 .75rem/1.45 var(--label); }
+  .artax-table .artax-actions { grid-column: 2; }
+  .artax-booking-summary-head { flex-wrap: wrap; }
+  .artax-booking-actions .secondary-button { width: 100%; justify-content: center; }
+  .artax-editor .admin-flow-nav nav button { flex-direction: column; text-align: center; gap: .2rem; padding: .3rem; font-size: .78rem; }
+  .artax-editor .admin-flow-nav ol { gap: .3rem; }
+  .artax-editor .modal-actions { position: sticky; bottom: 0; padding: .55rem .15rem .35rem; background: #fafcf6; z-index: 2; }
+  .artax-editor :is(input, select, textarea) { scroll-margin-bottom: 4.8rem; }
+}
+@media (max-width: 370px) {
+  .artax-booking-list li { grid-template-areas: "person person" "state state" "stay stay" "unit details"; }
+  .artax-booking-state { justify-self: start; }
+  .artax-pagination { gap: .55rem; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .artax-nav button, .artax-booking-list li, [data-artax-output] { transition: none; }
+  .artax-form-step, .artax-loading > span { animation: none; }
 }
