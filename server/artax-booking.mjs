@@ -22,7 +22,7 @@ export function createArtaxBookingClient({env=process.env,fetchImpl=fetch,budget
       return data.booking_id;
     },
     async detail(id) {if(!Number.isSafeInteger(id)||id<1)throw fail("ARTAX_INVALID_BOOKING_ID");return request("/booking/"+id);},
-    async paymentMethods(){const data=await request('/payment-methods?type=in');if(!Array.isArray(data.payment_methods))throw fail('ARTAX_INVALID_PAYMENT_METHODS');return data.payment_methods;},
+    async paymentMethods(){const data=await request('/payment-methods');if(!Array.isArray(data.payment_methods))throw fail('ARTAX_INVALID_PAYMENT_METHODS');return data.payment_methods;},
     async addPayment({bookingId,methodId,amountCents,dueDate,reference,paymentId}){
       if(!Number.isSafeInteger(bookingId)||bookingId<1||!Number.isSafeInteger(methodId)||methodId<1||!Number.isSafeInteger(amountCents)||amountCents<1||!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)||!/^SJ(?:TEST|REAL)[A-F0-9]{18}$/.test(reference)||!isPaymentId(paymentId))throw fail('ARTAX_INVALID_PAYMENT');
       let data;try{data=await request('/booking/'+bookingId+'/payments',{payments:[{payment_method_id:methodId,gross_amount:amountCents/100,installments:1,due_date:dueDate,obs:'Pix Cielo '+paymentId+' | '+reference,confirmed:true}]});}catch(e){throw fail(e.code==='ARTAX_BOOKING_REJECTED'?'ARTAX_PAYMENT_REJECTED':'ARTAX_PAYMENT_UNCERTAIN',e.httpStatus,{fields:e.fields||[]});}

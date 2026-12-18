@@ -53,7 +53,7 @@ export function createBookingSettlement({ store, payments, bookings, catalogue, 
         if (decimalCents(booking.total_paid) !== flow.offer.amountCents)
           throw fail("ARTAX_PAYMENT_AWAITING_VERIFICATION");
       }
-      const inventoryReserved = flow.inventoryReserved || !catalogue.inventoryReserved || await catalogue.inventoryReserved(flow);
+      const inventoryReserved = !catalogue.inventoryReserved || await catalogue.inventoryReserved(flow);
       await update({
         paymentReceived: true, observedStatus: 2, pmsPaymentRecorded: true, pmsStatus: Number(booking.status),
         pmsSettlementError: inventoryReserved ? null : "ARTAX_INVENTORY_NOT_VERIFIED",

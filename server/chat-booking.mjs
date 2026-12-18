@@ -25,6 +25,7 @@ export function createChatBooking({store,realBooking,catalogue,sendNotice,now=Da
  const paymentAttachment=f=>({kind:'pix',flowId:f.id,amountCents:f.amountCents,pmsBookingId:f.pmsBookingId,pix:f.pix,qrImage:f.qrImage,expiresAt:f.pixExpiresAt,paymentReceived:f.paymentReceived});
  async function currentReply(record,id){const flow=await realBooking.get(record.flowId,owner(id));if(flow.paymentReceived){const checked=await realBooking.confirmation(record.flowId,owner(id));return{reply:checked.reservationConfirmed?`Pagamento de ${money(flow.amountCents)} recebido. Reserva confirmada com sucesso! Número Artax: ${flow.pmsBookingId}.`:`Recebemos seu Pix de ${money(flow.amountCents)}. A reserva ${flow.pmsBookingId} está registrada e aguardando a confirmação final do Artax. Avisaremos por aqui.`,attachment:paymentAttachment(flow)};}
   if(flow.pix)return{reply:`Seu Pix de ${money(flow.amountCents)} está pronto. Reserva Artax: ${flow.pmsBookingId}. Envio o QR Code e o código copia e cola abaixo. Assim que o pagamento for identificado, aviso por aqui.\n\n${flow.pix}`,attachment:paymentAttachment(flow)};
+  if(flow.state==='booking_registered'&&flow.lastError)return{reply:'Sua pré-reserva já está no Artax. Estamos conferindo as acomodações para liberar o Pix. Responda CONFIRMAR PIX para consultar novamente o mesmo pedido.'};
   return{reply:flow.lastError?'Esta tentativa precisa de conferência pela equipe antes de continuar. Não gere outro pagamento.':'Sua solicitação está em processamento. Não é necessário confirmar novamente.'};
  }
  return{
@@ -34,7 +35,14 @@ export function createChatBooking({store,realBooking,catalogue,sendNotice,now=Da
   async advance({id,draft,text,requested=false,availability}){
    if(!store||!realBooking?.readiness().enabled)return null;let r=await store.get(id);
    if(r.contactPhone&&!draft.phone)draft.phone=r.contactPhone;
-   if(r.flowId){const f=await realBooking.get(r.flowId,owner(id));if(f.state!=='quoted')return currentReply(r,id);}
+   if(r.flowId){
+    let f=await realBooking.get(r.flowId,owner(id));
+    if(f.state==='booking_registered'&&confirmation(text)){
+     f=await realBooking.generatePix(f.id,owner(id));
+     if(f.paymentId)await store.save(id,{paymentId:f.paymentId,watchPayment:true,nextCheckAt:now(),watchUntil:now()+24*3600000});
+    }
+    if(f.state!=='quoted')return currentReply(r,id);
+   }
    if(draft.paymentMethod==='credit'){if(r.collecting)await store.save(id,{collecting:false,awaitingDocument:false});return null;}
    if(!r.collecting&&!requested&&!intent(text))return null;r=await store.save(id,{collecting:true});
    const missing=missingDraft(draft);if(missing.length)return{reply:'Para continuar por Pix, me informe '+missing[0]+'.'};

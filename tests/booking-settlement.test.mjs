@@ -116,7 +116,7 @@ test("Dois quartos saem da disponibilidade antes do Pix e o webhook lança o tot
   await assert.rejects(f.reserve(), { code: "BOOKING_NO_AVAILABILITY" });
 });
 
-test("Perda da resposta do lançamento mantém a conciliação em leitura e evita cobrar duas vezes no Artax", async () => {
+test("Perda da resposta do lançamento mantém a conciliação em leitura e evita duplicar a baixa no Artax", async () => {
   const f = fixture({ lostResponse: true });
   const flow = await f.reserve();
   f.setStock(0);
@@ -127,5 +127,24 @@ test("Perda da resposta do lançamento mantém a conciliação em leitura e evit
   await f.notify();
   await f.run();
   assert.equal((await f.service.get(flow.id, "test")).pmsPaymentRecorded, true);
+  assert.deepEqual(f.counts(), { pixCount: 1, postings: 1 });
+});
+
+test("Se a disponibilidade reaparece, preserva a baixa e aguarda a conferência dos quartos", async () => {
+  const f = fixture();
+  const flow = await f.reserve();
+  f.setStock(0);
+  await f.service.generatePix(flow.id, "test");
+  f.setStock(1);
+  await f.notify();
+  await f.run();
+  const paid = await f.service.get(flow.id, "test");
+  assert.equal(paid.paymentReceived, true);
+  assert.equal(paid.pmsPaymentRecorded, true);
+  assert.equal(paid.reservationConfirmed, false);
+  f.setStock(0);
+  await f.notify();
+  await f.run();
+  assert.equal((await f.service.get(flow.id, "test")).reservationConfirmed, true);
   assert.deepEqual(f.counts(), { pixCount: 1, postings: 1 });
 });
