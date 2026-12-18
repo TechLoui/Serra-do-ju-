@@ -324,6 +324,7 @@ export async function createApp({
       notifications: services.notifications,
       payments: services.paymentStore,
       client: createCieloClient({ env }),
+      syncPaidBooking: realBooking.syncPaidPayment,
     });
     let timer;
     const tick = () =>

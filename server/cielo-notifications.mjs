@@ -123,7 +123,7 @@ export function createNotificationStore(
     },
   };
 }
-export function createCieloWorker({ notifications, payments, client }) {
+export function createCieloWorker({ notifications, payments, client, syncPaidBooking }) {
   let running = false;
   return async function run() {
     if (running) return;
@@ -150,7 +150,9 @@ export function createCieloWorker({ notifications, payments, client }) {
             payment.currency !== "BRL"
           )
             throw new Error("PAYMENT_MISMATCH");
-          await payments.observePayment(payment);
+          const observation = await payments.observePayment(payment);
+          if (observation?.syncState === "awaiting_pms")
+            await syncPaidBooking?.(payment.id);
           await notifications.finish(job, "verified_against_cielo");
         } catch (e) {
           const mismatch = e.message === "PAYMENT_MISMATCH";

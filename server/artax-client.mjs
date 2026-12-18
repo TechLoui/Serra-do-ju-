@@ -16,12 +16,13 @@ export function createArtaxClient({
   let windowStart = now(),
     count = 0,
     blockedUntil = 0;
-  async function get(endpoint, field, ttl) {
+  const availabilityPath = "/rooms/availability?";
+  async function get(endpoint, field, ttl, fresh = false) {
     if (!key) throw fail("ARTAX_CREDENTIALS_MISSING");
     const previous = cache.get(endpoint);
-    if (previous && previous.expires > now())
+    if (!fresh && previous && previous.expires > now())
       return structuredClone(previous.value);
-    if (inflight.has(endpoint))
+    if (!fresh && inflight.has(endpoint))
       return structuredClone(await inflight.get(endpoint));
     const pending = (async () => {
       if (now() < blockedUntil) throw fail("ARTAX_CONNECTION_PAUSED");
@@ -98,7 +99,8 @@ export function createArtaxClient({
           ))
       )
         throw fail("ARTAX_INVALID_RESPONSE");
-      cache.set(endpoint, { value: data[field], expires: now() + ttl });
+      if (inflight.get(endpoint) === pending)
+        cache.set(endpoint, { value: data[field], expires: now() + ttl });
       // Evita crescimento indefinido quando houver consultas para muitos períodos.
       while (cache.size > 100) cache.delete(cache.keys().next().value);
       return data[field];
@@ -107,18 +109,24 @@ export function createArtaxClient({
     try {
       return structuredClone(await pending);
     } finally {
-      inflight.delete(endpoint);
+      if (inflight.get(endpoint) === pending) inflight.delete(endpoint);
     }
   }
   return {
     roomTypes: () => get("/room-types", "room_types", 60000),
     rateplans: () => get("/rateplans", "rateplans", 60000),
-    availability: (stay, options) =>
+    availability: (stay, { fresh = false, ...options } = {}) =>
       get(
-        "/rooms/availability?" + artaxAvailabilityParams(stay, options),
+        availabilityPath + artaxAvailabilityParams(stay, options),
         "rooms",
         10000,
+        fresh,
       ),
+    invalidateAvailability() {
+      for (const map of [cache, inflight])
+        for (const path of map.keys())
+          if (path.startsWith(availabilityPath)) map.delete(path);
+    },
   };
 }
 

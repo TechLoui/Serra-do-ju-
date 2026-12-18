@@ -36,7 +36,9 @@ Sobrenome, telefone, e-mail e documento são campos documentados. Telefone, e-ma
 
 Se houver documento, enviar `document_type`: `cpf`, `rg`, `passport`, `drive_license`, `nie`, `dni`, `cedula` ou `cnpj`. Sem documento, o construtor omite o tipo. Documentos continuam sujeitos aos validadores do fornecedor. A UI atual trata titular pessoa física; suporte empresarial existe no contrato, sem ativar um fluxo empresarial na interface.
 
-`artaxBookingPayload` aceita somente os campos conhecidos e IDs de categoria/plano fornecidos pelo servidor. Não envia preço informado pelo navegador: o Artax utiliza o tarifário quando `price` é omitido. O construtor atual limita-se a uma unidade; não multiplica silenciosamente a ocupação para várias unidades. `comment` é opcional. Cupom, se usado, tem até oito letras/números e desconto global; todas as categorias e planos precisam cumprir suas restrições. O retorno bem-sucedido contém `booking_id`.
+`artaxBookingPayload` usa as categorias e o plano selecionados no servidor. Cada categoria recebe a quantidade e a ocupação por unidade. O valor é calculado pelo tarifário do Artax. O retorno bem-sucedido contém `booking_id`. O motor confere as unidades atribuídas e consulta novamente o estoque antes de emitir o Pix.
+
+O recebimento comercial por Pix usa um método financeiro de entrada no Artax. Configure `ARTAX_PIX_PAYMENT_METHOD_ID` se a propriedade tiver mais de um método compatível ou usar um nome personalizado. Com a variável vazia, o motor procura um único método de entrada “Pix Cielo”, “Cielo Pix” ou, na ausência deles, “Pix”. A confirmação ao hóspede depende do lançamento consultado no Artax e do status da hospedagem. Quando o resultado do lançamento é incerto, a conciliação relê a reserva e encaminha divergências para revisão em vez de repetir o lançamento.
 
 ## Demais rotas revisadas
 

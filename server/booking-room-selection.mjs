@@ -67,6 +67,8 @@ export function groupOffer(selection, availability) {
       roomTypeId: group.roomTypeId,
       quantity: group.quantity,
       availableUnits: item.availableUnits,
+      inventoryBefore: Math.max(...availability.roomOffers[rooms.findIndex(room => room.roomTypeId === group.roomTypeId)]
+        .filter(offer => Number(offer.roomTypeId) === group.roomTypeId).map(offer => offer.availableUnits)),
       allowedUnits: allowedUnits.map(unit => String(unit.id)),
     };
   });
@@ -85,6 +87,6 @@ export function groupOffer(selection, availability) {
 }
 
 export function publicRoomOffer(offer) {
-  const { units, allowedUnits, ...view } = offer;
+  const { units, allowedUnits, inventoryBefore, ...view } = offer;
   return view;
 }

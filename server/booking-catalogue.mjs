@@ -16,9 +16,9 @@ export function createBookingCatalogue({artax,readSite,now=Date.now}){
   });
   return{provider:'artax',mode:'read_only',bookingEnabled:false,categories,commercialRateplanCount:plans.length,checkedAt:new Date(now()).toISOString()};
  }
- async function availability(stay,{catalogueView}={}){
+ async function availability(stay,{catalogueView,fresh=false}={}){
   if(!stay||Object.keys(stay).some(k=>!['arrival','departure','adults','kids','ages'].includes(k))||typeof stay.adults!=='number'||typeof stay.kids!=='number'||validateStay(stay,businessToday()))throw fail('BOOKING_INVALID_STAY',400);
-  const [view,data,plans]=await Promise.all([catalogueView?structuredClone(catalogueView):catalogue(),artax.availability(stay),artax.rateplans()]);
+  const [view,data,plans]=await Promise.all([catalogueView?structuredClone(catalogueView):catalogue(),artax.availability(stay,{fresh}),artax.rateplans()]);
   const validPlans=new Set(plans.map(p=>p.id));
   const byId=new Map(view.categories.map(c=>[c.id,c]));
   const rows=Object.values(data||{}).flatMap(row=>Object.values(row||{}));
@@ -33,13 +33,13 @@ export function createBookingCatalogue({artax,readSite,now=Date.now}){
   }).filter(Boolean);
   return{...view,stay,offers,requiresMultipleRooms:view.categories.length>0&&view.categories.every(c=>stay.adults>c.capacity.adults||stay.kids>c.capacity.kids||stay.adults+stay.kids>c.capacity.total),available:offers.length>0,state:!view.commercialRateplanCount?'awaiting_rates':offers.length?'quote_only':'no_availability',checkedAt:new Date(now()).toISOString()};
  }
- async function availabilityByRoom(stay, rooms) {
+ async function availabilityByRoom(stay, rooms, {fresh=false}={}) {
   const base = await catalogue();
   const queries = new Map();
   const results = await Promise.all(rooms.map(({adults,kids,ages}) => {
    const party = {adults,kids,ages:[...ages].sort((a,b)=>a-b)};
    const key = JSON.stringify(party);
-   if(!queries.has(key)) queries.set(key,availability({arrival:stay.arrival,departure:stay.departure,...party},{catalogueView:base}));
+   if(!queries.has(key)) queries.set(key,availability({arrival:stay.arrival,departure:stay.departure,...party},{catalogueView:base,fresh}));
    return queries.get(key);
   }));
   const categories = base.categories.map(category => {
@@ -49,5 +49,26 @@ export function createBookingCatalogue({artax,readSite,now=Date.now}){
   });
   return {...base,categories,roomOffers:results.map(result=>result.offers),offers:[],available:results.every(result=>result.available),state:!base.commercialRateplanCount?'awaiting_rates':results.every(result=>result.available)?'quote_only':'no_availability'};
  }
- return{catalogue,availability,availabilityByRoom};
+ async function inventoryReserved({ stay, selection, offer }) {
+  const units = offer.units || [{
+   roomTypeId: offer.roomTypeId, availableUnits: offer.availableUnits, inventoryBefore: offer.inventoryBefore, quantity: 1,
+  }];
+  artax.invalidateAvailability?.();
+  const queries = new Map();
+  const check = async unit => {
+   const room = selection.rooms?.find(item => item.roomTypeId === unit.roomTypeId) || stay;
+   const party = { adults: room.adults, kids: room.kids, ages: [...room.ages].sort((a,b)=>a-b) };
+   const key = JSON.stringify(party);
+   if (!queries.has(key))
+    queries.set(key, artax.availability({ arrival: stay.arrival, departure: stay.departure, ...party }, { fresh: true }));
+   const available = await queries.get(key);
+   const rows = Object.values(available).flatMap(row => Object.values(row || {}));
+   const relevant = rows.filter(item => Number(item.room_type_id) === Number(unit.roomTypeId));
+   if (relevant.some(item => !integer(item.allots))) throw fail("ARTAX_INVALID_OFFER");
+   const remaining = Math.max(0, ...relevant.map(item => item.allots));
+   return remaining <= (unit.inventoryBefore ?? unit.availableUnits) - unit.quantity;
+  };
+  return (await Promise.all(units.map(check))).every(Boolean);
+ }
+ return{catalogue,availability,availabilityByRoom,inventoryReserved};
 }
