@@ -72,7 +72,7 @@ let booking = {
 };
 let toastTimer;
 const homeCart=new Map();
-let homeParty=roomParty(stay),partyChanged=false,roomFeedback='';
+let homeParty=roomParty(stay),partyChanged=false,manualDates=false,roomFeedback='';
 let liveAvailability={key:'',loading:false,data:null,error:null,at:0},availabilityRequest;
 async function loadAvailability({force=false}={}){
   const key=JSON.stringify(stay);
@@ -157,6 +157,7 @@ function openBooking(roomId = null, fromSearch = false) {
   homeCart.clear();
   homeParty=roomParty(stay);
   partyChanged=false;
+  manualDates=false;
   roomFeedback='';
   booking = {
     step: fromSearch && !validateStay(stay) ? 1 : 0,
@@ -272,10 +273,12 @@ function renderBooking({preserveFocus=false}={}) {
   const stayForm = $("#modal-stay-form");
   if (stayForm) {
     mountInlineStayCalendar(stayForm,{onSelect:dates=>{
+      manualDates=true;
       if(dates.arrival!==stay.arrival || dates.departure!==stay.departure) homeCart.clear();
       stay={...stay,...dates};
       syncSearch();
       $("#modal-stay-error").textContent="";
+      stayForm.dispatchEvent(new Event("change",{bubbles:true}));
     }});
     stayForm.addEventListener("submit", event => {
       event.preventDefault();
@@ -530,6 +533,9 @@ bookingDialog.addEventListener('click',async event=>{
 bookingDialog.addEventListener("close", () => {
   booking.guest = {};
 });
+bookingDialog.addEventListener("submit",event=>{
+  if(event.target.matches(".assistant-compose"))manualDates=false;
+},true);
 bookingDialog.addEventListener("keydown", (event) => {
   const target = event.target.closest("[data-payment]");
   if (
@@ -580,7 +586,8 @@ function assistantDraft() {
 function applyAssistantDraft(draft) {
   captureGuestDraft();
   const before=JSON.stringify(stay), oldStep=booking.step;
-  const nextDates={arrival:draft.arrival||stay.arrival,departure:draft.departure||stay.departure};
+  const nextDates=manualDates?{arrival:stay.arrival,departure:stay.departure}:
+    {arrival:draft.arrival||stay.arrival,departure:draft.departure||stay.departure};
   if(nextDates.arrival!==stay.arrival||nextDates.departure!==stay.departure)homeCart.clear();
   stay={...stay,...nextDates,adults:draft.adults??stay.adults,kids:draft.kids??stay.kids,ages:[...(draft.ages||stay.ages)]};
   if(before!==JSON.stringify(stay)){
@@ -595,16 +602,17 @@ function applyAssistantDraft(draft) {
   booking.payment=draft.paymentMethod||"pix";
   booking.installments=draft.installments||1;
   booking.room=null;
-  booking.step=validateStay(stay)?0:Math.min(draft.stage||0,1);
+  booking.step=manualDates?oldStep:validateStay(stay)?0:Math.min(draft.stage||0,1);
   syncSearch();
   if(oldStep!==booking.step||(booking.step===1&&before!==JSON.stringify(stay))){
     renderBooking();
     return;
   }
-  if ($("#modal-stay-form")) {
-    $("#modal-stay-form").elements.arrival.value=stay.arrival;
-    $("#modal-stay-form").elements.departure.value=stay.departure;
-    refreshStayCalendar($("#modal-stay-form"));
+  const datesForm=$("#modal-stay-form");
+  if (datesForm && (datesForm.elements.arrival.value!==stay.arrival||datesForm.elements.departure.value!==stay.departure)) {
+    datesForm.elements.arrival.value=stay.arrival;
+    datesForm.elements.departure.value=stay.departure;
+    refreshStayCalendar(datesForm);
   }
   const guestForm = $("#guest-form");
   if (guestForm)
