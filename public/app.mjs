@@ -510,7 +510,10 @@ bookingDialog.addEventListener('click',async event=>{
     if(offer)draft.categoryPreference=offer.name;
     const response=await fetch('/api/booking/continuations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({draft,selection})});
     const value=await response.json();if(!response.ok)throw Error();
-    const url=new URL(value.url);if(url.origin!==location.origin||url.pathname!=='/reserva')throw Error();
+    const continuation=new URL(value.url);
+    if(continuation.pathname!=='/reserva'||!/^#continuar=[\w-]{43}$/.test(continuation.hash))throw Error();
+    const url=new URL('/reserva',location.origin);
+    url.hash=continuation.hash;
     if(button.hasAttribute('data-open-multiple-rooms'))url.searchParams.set('quartos','2');
     location.assign(url.href);
   }catch{toast('Não conseguimos abrir seu planejamento agora. Tente novamente.');button.disabled=false;}
