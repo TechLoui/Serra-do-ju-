@@ -1,4 +1,4 @@
-import {guestCounter,mountGuestCounters} from './guest-counter.mjs';
+import {mountGuestCounters} from './guest-counter.mjs';
 import {
   validateInstallmentPolicy,
   installmentOptions,
@@ -10,23 +10,22 @@ import { mountAssistantPanel } from "./assistant-panel.mjs";
 import './scroll-reveals.mjs';
 import { createTestCheckoutUI } from "./checkout-test.mjs";
 import {roomPhotos} from './room-photos.mjs';
-import {availabilityMarkup} from './booking-availability.mjs?v=20261218-quartos';
+import { canAddRoom, cartDetails, cartMarkup, readRoomParty, roomParty, roomPickerMarkup } from "./room-picker.mjs?v=20261218-etapas";
 import {
-  MAX_ADULTS,
   rooms,
   addDays,
   localISO,
   parseDate,
-  nightsBetween,
   validateStay,
+  validateParty,
   partyLabel,
   quoteDemo,
   money,
   dateLabel,
   escapeHTML as esc,
 } from "./domain.mjs";
-import {priceCalendarMarkup,mountPriceCalendar} from './price-calendar.mjs';
-import { mountStayCalendar, refreshStayCalendar } from "./stay-calendar.mjs";
+import { inlineStayCalendarMarkup, mountInlineStayCalendar, mountStayCalendar, refreshStayCalendar } from "./stay-calendar.mjs?v=20261218-etapas";
+import { priceCalendarMarkup, mountPriceCalendar } from "./price-calendar.mjs";
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 const icon = (name) => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
@@ -72,6 +71,8 @@ let booking = {
   accepted: false,
 };
 let toastTimer;
+const homeCart=new Map();
+let homeParty=roomParty(stay),partyChanged=false,roomFeedback='';
 let liveAvailability={key:'',loading:false,data:null,error:null,at:0},availabilityRequest;
 async function loadAvailability({force=false}={}){
   const key=JSON.stringify(stay);
@@ -124,10 +125,17 @@ function readSearch() {
   };
 }
 syncSearch();
-mountStayCalendar($("#search-form"));
+mountStayCalendar($("#search-form"),{
+  controls:"booking-dialog",
+  openStep(name) {
+    openBooking();
+    if(name==="departure"&&parseDate(stay.arrival))
+      bookingDialog.querySelector('[data-stay-edit="departure"]')?.click();
+  },
+});
 $("#search-guests")?.addEventListener("click", () => {
   openBooking();
-  $('[data-guest-counter] [data-guest-delta="1"]').focus();
+  $('[data-guest-counter] [data-guest-delta="1"]')?.focus();
 });
 $("#arrival")?.addEventListener("change", () => {
   const value = $("#arrival").value;
@@ -146,6 +154,10 @@ $("#search-form")?.addEventListener("submit", (event) => {
 function openBooking(roomId = null, fromSearch = false) {
   if(controlledCheckout){void controlledCheckout.open();return;}
   stay = readSearch();
+  homeCart.clear();
+  homeParty=roomParty(stay);
+  partyChanged=false;
+  roomFeedback='';
   booking = {
     step: fromSearch && !validateStay(stay) ? 1 : 0,
     room: null,
@@ -211,20 +223,28 @@ function summaryHTML() {
       : null;
   return `<aside class="order-summary"><img src="assets/${room.image}.webp" alt="${esc(room.name)}"><h3>${room.name}</h3><div class="order-line"><span>Chegada</span><span>${dateLabel(stay.arrival)}</span></div><div class="order-line"><span>Partida</span><span>${dateLabel(stay.departure)}</span></div><div class="order-line"><span>${quote.nights} noites · ${esc(partyLabel(stay, true))}</span></div><div class="order-line"><span>Diária ilustrativa</span><span>${money(quote.nightlyCents)}</span></div>${financed?.interestCents ? `<div class="order-line"><span>Juros do parcelamento</span><span>${money(financed.interestCents)}</span></div>` : ""}<div class="order-line order-total"><span>Total</span><span>${money(financed?.totalCents ?? quote.totalCents)}</span></div><p class="payment-help">Cotação demonstrativa, sem validade comercial.</p></aside>`;
 }
-function renderBooking() {
+function renderBooking({preserveFocus=false}={}) {
   const steps = [
-    ["Sua estadia", "calendar"],
-    ["Acomodação", "bed"],
+    ["Datas", "calendar"],
+    ["Quartos", "bed"],
     ["Seus dados", "people"],
     ["Pagamento", "card"],
   ];
   let html = `<div class="checkout-header"><img src="assets/logo.png" alt="Serra do Juá"><span>Seu descanso começa aqui</span><button class="icon-button" aria-label="Fechar reserva" data-close-booking>${icon("close")}</button></div><nav class="reservation-progress" aria-label="Etapas da reserva"><ol>${steps.map(([title, name], index) => `<li class="${booking.step === index ? "active" : booking.step > index ? "complete" : ""}">${index < booking.step && booking.step < 4 ? `<button type="button" data-book-step="${index}" aria-label="Voltar para ${title.toLowerCase()}">${icon("check")}<span>${title}</span></button>` : `<span ${booking.step === index ? 'aria-current="step"' : ""}>${icon(booking.step > index ? "check" : name)}<span>${title}</span></span>`}</li>`).join("")}</ol></nav><div class="checkout-body">`;
   if (booking.step === 0) {
-    html += `<div class="stay-step-layout"><div class="stay-step-form"><h2>Quando a gente <em>recebe você?</em></h2><form id="modal-stay-form" novalidate><div class="stay-date-grid"><label class="field">${icon("calendar")}<span>Chegada</span><input name="arrival" id="modal-arrival" type="date" min="${localISO()}" value="${esc(stay.arrival)}" required></label><label class="field">${icon("calendar")}<span>Partida</span><input name="departure" id="modal-departure" type="date" min="${addDays(parseDate(stay.arrival) ? stay.arrival : localISO(), 1)}" value="${esc(stay.departure)}" required></label></div><fieldset class="stay-party"><legend>Quem vem?</legend><div class="stay-party-grid">${guestCounter({name:"adults",id:"modal-adults",label:"Adultos",min:1,max:MAX_ADULTS,value:stay.adults})}${guestCounter({name:"kids",id:"modal-kids",label:"Crianças",min:0,max:4,value:stay.kids})}</div><div id="child-ages">${childAgesHTML()}</div></fieldset>${priceCalendarMarkup()}<div class="stay-duration" id="stay-duration" aria-live="polite">${stayDurationLabel()}</div><p class="form-error" id="modal-stay-error" role="alert"></p><div class="stay-step-actions"><button class="button stay-continue" type="submit">Ver acomodações <span aria-hidden="true">↗</span></button><p class="stay-reassurance">${icon("lock")} Sem cobrança nesta etapa.</p></div></form></div><aside class="stay-step-photo"><img src="assets/balcony.webp" alt="Uma rede na varanda da Serra do Juá"><div><svg aria-hidden="true"><use href="#i-sun"/></svg><p>Um horizonte.<br>Dois respiros leves.<br><em>Tempo para vocês.</em></p><span>Pirenópolis · Goiás</span></div></aside></div>`;
+    html += `<div class="stay-step-layout"><div class="stay-step-form"><h2>Escolha suas datas</h2>
+      <form id="modal-stay-form" novalidate>${inlineStayCalendarMarkup(stay.arrival,stay.departure)}
+      <p class="form-error" id="modal-stay-error" role="alert"></p>
+      <div class="stay-step-actions"><button class="button stay-continue" type="submit">Ver acomodações <span aria-hidden="true">↗</span></button></div></form></div>
+      <aside class="stay-step-photo"><img src="assets/balcony.webp" alt="Uma rede na varanda da Serra do Juá"></aside></div>`;
   } else if (booking.step === 1) {
-    html += `<h2>Escolha o seu ninho.</h2><div class="stay-summary"><span>${icon("calendar")}${dateLabel(stay.arrival)} a ${dateLabel(stay.departure)}</span><span>${icon("people")}${esc(partyLabel(stay, true))}</span><button class="text-link" data-change-dates>Alterar hóspedes e datas</button></div>`;
-    void loadAvailability();
-    html+=availabilityMarkup(liveAvailability,document.querySelector('a[href^="https://wa.me/"]')?.href||'https://wa.me/5562991716468');
+    if (!partyChanged && !validateStay(stay)) void loadAvailability();
+    const data = partyChanged ? null : liveAvailability.data;
+    const message = roomFeedback || (liveAvailability.loading ? 'Consultando disponibilidade no Artax…'
+      : liveAvailability.error ? 'A consulta ao Artax está indisponível. Tente novamente.' : '');
+    html+=roomPickerMarkup({data,catalogue:liveAvailability.data?.categories,cart:homeCart,party:homeParty,error:message});
+    html+=priceCalendarMarkup();
+    html+=`<div class="checkout-actions room-picker-actions"><button class="text-link" data-change-dates>Alterar datas</button>${cartMarkup(homeCart,{actions:true})}</div>`;
   } else if (booking.step === 2) {
     html += `<h2>Como podemos chamar você?</h2><p>Preencha os detalhes para conhecer o fluxo. Nesta prévia, use dados fictícios.</p><div class="checkout-layout"><form id="guest-form"><div class="checkout-fields">${guestFieldsHTML()}<label class="field full">Gostaria de deixar um recado? <span class="admin-muted">Opcional · apenas para testar o formulário</span><textarea name="note" maxlength="500" placeholder="Uma data especial, por exemplo…">${esc(booking.guest.note || "")}</textarea></label></div><label class="check-field"><input name="policies" type="checkbox" required ${booking.accepted ? "checked" : ""}><span>Entendi que esta é uma simulação e li as <button type="button" data-show-policies>condições desta prévia</button>.</span></label><div class="checkout-actions"><button class="text-link" type="button" data-book-back>Voltar</button><button class="button" type="submit">Revisar pagamento</button></div></form>${summaryHTML()}</div>`;
   } else if (booking.step === 3) {
@@ -237,56 +257,61 @@ function renderBooking() {
   html += "</div>";
   $("#booking-content").innerHTML = html;
   mountGuestCounters($("#booking-content"));
-  mountPriceCalendar($("#booking-content"),{readStay:()=>assistantDraft(),onSelect:dates=>{stay={...stay,...dates};syncSearch();renderBooking();}});
+  mountPriceCalendar($("#booking-content"), {
+    readStay: () => ({ ...stay, ...homeParty }),
+    onSelect(dates) {
+      if (dates.arrival !== stay.arrival || dates.departure !== stay.departure) homeCart.clear();
+      stay={...stay,...dates};
+      booking.step=0;
+      syncSearch();
+      renderBooking();
+    },
+  });
   bookingDialog.dispatchEvent(new Event("booking:render"));
-  bookingDialog.scrollTop = 0;
-  focusBookingHeading();
+  if (!preserveFocus) { bookingDialog.scrollTop=0; focusBookingHeading(); }
   const stayForm = $("#modal-stay-form");
   if (stayForm) {
-    mountStayCalendar(stayForm);
-    const captureStay = () => {
-      const kids = $("#modal-kids").value === "" ? null : +$("#modal-kids").value;
-      stay = {
-        ...stay,
-        kids,
-        ages: Array.from({ length: kids }, (_, i) => {
-          const input = $("#child-age-" + i);
-          return input && input.value !== "" ? +input.value : null;
-        }),
-        arrival: $("#modal-arrival").value,
-        departure: $("#modal-departure").value,
-        adults: $("#modal-adults").value === "" ? null : +$("#modal-adults").value,
-      };
+    mountInlineStayCalendar(stayForm,{onSelect:dates=>{
+      if(dates.arrival!==stay.arrival || dates.departure!==stay.departure) homeCart.clear();
+      stay={...stay,...dates};
       syncSearch();
-      $("#stay-duration").textContent = stayDurationLabel();
-      $("#modal-stay-error").textContent = "";
-    };
-    $("#modal-kids").addEventListener("change", () => {
-      captureStay();
-      $("#child-ages").innerHTML = childAgesHTML();
-    });
-    $("#modal-arrival").addEventListener("change", () => {
-      const value = $("#modal-arrival").value;
-      if (!parseDate(value)) return;
-      $("#modal-departure").min = addDays(value, 1);
-      if ($("#modal-departure").value && $("#modal-departure").value <= value)
-        $("#modal-departure").value = "";
-      captureStay();
-    });
-    stayForm.addEventListener("input", captureStay);
-    stayForm.addEventListener("change", captureStay);
-    stayForm.addEventListener("submit", (event) => {
+      $("#modal-stay-error").textContent="";
+    }});
+    stayForm.addEventListener("submit", event => {
       event.preventDefault();
-      captureStay();
-      const error = validateStay(stay);
+      const error = validateStay({arrival:stay.arrival,departure:stay.departure,adults:1,kids:0,ages:[]});
       if (error) {
-        $("#modal-stay-error").textContent = error;
+        $("#modal-stay-error").textContent=error;
         return;
       }
-      booking.step = 1;
+      booking.step=1;
       renderBooking();
     });
   }
+  const searchRooms = bookingDialog.querySelector('[data-step="room-search"]');
+  searchRooms?.addEventListener('change', event => {
+    const name = event.target.name, delta = document.activeElement?.dataset.guestDelta;
+    homeParty=readRoomParty(searchRooms);
+    partyChanged=true;
+    roomFeedback='Consulte novamente para atualizar as opções para esses hóspedes.';
+    renderBooking({preserveFocus:true});
+    const input=bookingDialog.querySelector('[name="'+name+'"]');
+    if(delta) input?.closest('[data-guest-counter]')?.querySelector('[data-guest-delta="'+delta+'"]')?.focus({preventScroll:true});
+    else input?.focus({preventScroll:true});
+  });
+  searchRooms?.addEventListener('submit', event => {
+    event.preventDefault();
+    homeParty=readRoomParty(searchRooms);
+    const issue=validateParty(homeParty);
+    roomFeedback=issue;
+    if(!issue){
+      stay={...stay,...homeParty};
+      partyChanged=false;
+      syncSearch();
+      void loadAvailability({force:true});
+    }
+    renderBooking();
+  });
   $("#installments")?.addEventListener("change", (event) => {
     booking.installments = +event.target.value;
     $("#credit-plan-details").innerHTML = creditPlanDetails();
@@ -389,34 +414,6 @@ function creditInstallmentsHTML() {
     "</div>"
   );
 }
-function childAgesHTML() {
-  if (!stay.kids) return "";
-  return (
-    '<p class="child-ages-help" id="child-ages-help">Idades completas na data de chegada.</p><div class="child-age-grid">' +
-    Array.from(
-      { length: stay.kids },
-      (_, i) =>
-        '<label class="field"><span>Idade da criança ' +
-        (i + 1) +
-        '</span><select id="child-age-' +
-        i +
-        '" name="ages[]" required aria-describedby="child-ages-help"><option value="">Selecione a idade</option>' +
-        Array.from(
-          { length: 18 },
-          (_, age) =>
-            '<option value="' +
-            age +
-            '" ' +
-            (stay.ages[i] === age ? "selected" : "") +
-            ">" +
-            (age === 0 ? "0 anos" : age + " ano" + (age === 1 ? "" : "s")) +
-            "</option>",
-        ).join("") +
-        "</select></label>",
-    ).join("") +
-    "</div>"
-  );
-}
 function guestFieldsHTML() {
   const g = booking.guest;
   const types = {
@@ -455,12 +452,6 @@ function guestFieldsHTML() {
     esc(g.document) +
     '"></label></div></details>'
   );
-}
-function stayDurationLabel() {
-  const nights = nightsBetween(stay.arrival, stay.departure);
-  return nights > 0
-    ? `${nights} noite${nights > 1 ? "s" : ""} para desacelerar · ${esc(partyLabel(stay, true))}`
-    : "Escolha o seu período de descanso.";
 }
 bookingDialog.addEventListener("click", (event) => {
   const target = event.target.closest("button");
@@ -501,20 +492,38 @@ bookingDialog.addEventListener("click", (event) => {
   }
 });
 bookingDialog.addEventListener('click',async event=>{
-  const button=event.target.closest('[data-open-continuation]');if(!button||button.disabled)return;
+  const quantity=event.target.closest('[data-cart-rate]');
+  if(quantity && !quantity.disabled){
+    const {cartRate:id,cartDelta}=quantity.dataset;
+    const current=homeCart.get(id), delta=Number(cartDelta);
+    if(delta<0 && current){
+      if(current.quantity===1)homeCart.delete(id);
+      else current.quantity--;
+    }else if(delta>0&&!partyChanged){
+      const offer=liveAvailability.data?.offers.find(item=>item.id===id);
+      if(offer&&canAddRoom(homeCart,offer,homeParty))homeCart.set(id,{offer,party:roomParty(homeParty),quantity:(current?.quantity||0)+1});
+    }
+    renderBooking({preserveFocus:true});
+    const options=Array.from(bookingDialog.querySelectorAll('[data-cart-rate]')).filter(item=>item.dataset.cartRate===id&&!item.disabled);
+    (options.find(item=>Number(item.dataset.cartDelta)===delta)||options[0])?.focus({preventScroll:true});
+    return;
+  }
+  const button=event.target.closest('[data-continue-cart]');if(!button||button.disabled)return;
+  const {rooms:selected,adults,kids}=cartDetails(homeCart);
+  if(!selected.length)return;
   button.disabled=true;
   try{
     const {stage,...draft}=assistantDraft();
-    const offer=liveAvailability.data?.offers.find(o=>o.id===button.dataset.offerId);
-    const selection=offer?{roomTypeId:Number(offer.roomTypeId),rateplanId:Number(offer.rateplanId)}:null;
-    if(offer)draft.categoryPreference=offer.name;
+    const first=selected[0];
+    Object.assign(draft,{adults,kids,ages:selected.flatMap(room=>room.ages),categoryPreference:selected.length===1?homeCart.values().next().value.offer.name:''});
+    const selection=selected.length===1?{roomTypeId:first.roomTypeId,rateplanId:first.rateplanId}:{rooms:selected};
     const response=await fetch('/api/booking/continuations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({draft,selection})});
     const value=await response.json();if(!response.ok)throw Error();
     const continuation=new URL(value.url);
     if(continuation.pathname!=='/reserva'||!/^#continuar=[\w-]{43}$/.test(continuation.hash))throw Error();
     const url=new URL('/reserva',location.origin);
     url.hash=continuation.hash;
-    if(button.hasAttribute('data-open-multiple-rooms'))url.searchParams.set('quartos','2');
+    url.searchParams.set('etapa','dados');
     location.assign(url.href);
   }catch{toast('Não conseguimos abrir seu planejamento agora. Tente novamente.');button.disabled=false;}
 });
@@ -553,86 +562,48 @@ let assistantCategoryPreference = "",
   assistantOccasion = "";
 function assistantDraft() {
   captureGuestDraft();
-  if ($("#modal-stay-form")) {
-    const kids = $("#modal-kids").value === "" ? null : +$("#modal-kids").value;
-    stay = {
-      ...stay,
-      arrival: $("#modal-arrival").value,
-      departure: $("#modal-departure").value,
-      adults: $("#modal-adults").value === "" ? null : +$("#modal-adults").value,
-      kids,
-      ages: Array.from({ length: kids }, (_, i) => {
-        const v = $("#child-age-" + i)?.value;
-        return v === undefined || v === "" ? null : +v;
-      }),
-    };
-  }
+  const selected=cartDetails(homeCart);
   return {
-    arrival: stay.arrival || "",
-    departure: stay.departure || "",
-    adults: stay.adults || null,
-    kids: stay.kids,
-    ages: [...stay.ages],
-    first_name: booking.guest.first_name || "",
-    last_name: booking.guest.last_name || "",
-    email: booking.guest.email || "",
-    phone: booking.guest.phone || "",
-    note: booking.guest.note || "",
-    categoryPreference:
-      assistantCategoryPreference ||
-      rooms.find((r) => r.id === booking.room)?.name ||
-      "",
-    occasion: assistantOccasion,
-    paymentMethod: booking.payment || "pix",
-    installments: booking.installments || 1,
-    stage: Math.min(booking.step, 4),
+    arrival:stay.arrival||"", departure:stay.departure||"",
+    adults:selected.rooms.length ? selected.adults : stay.adults,
+    kids:selected.rooms.length ? selected.kids : stay.kids,
+    ages:selected.rooms.length ? selected.rooms.flatMap(room=>room.ages) : [...stay.ages],
+    first_name:booking.guest.first_name||"", last_name:booking.guest.last_name||"",
+    email:booking.guest.email||"", phone:booking.guest.phone||"",
+    note:booking.guest.note||"", categoryPreference:assistantCategoryPreference||
+      (homeCart.size===1 ? homeCart.values().next().value.offer.name : ""),
+    occasion:assistantOccasion, paymentMethod:booking.payment||"pix",
+    installments:booking.installments||1, stage:Math.min(booking.step,4),
   };
 }
+
 function applyAssistantDraft(draft) {
   captureGuestDraft();
-  const previous = JSON.stringify(stay),
-    oldStep = booking.step;
-  stay = {
-    arrival: draft.arrival || stay.arrival,
-    departure: draft.departure || stay.departure,
-    adults: draft.adults ?? stay.adults,
-    kids: draft.kids ?? stay.kids,
-    ages: [...draft.ages],
-  };
+  const before=JSON.stringify(stay), oldStep=booking.step;
+  const nextDates={arrival:draft.arrival||stay.arrival,departure:draft.departure||stay.departure};
+  if(nextDates.arrival!==stay.arrival||nextDates.departure!==stay.departure)homeCart.clear();
+  stay={...stay,...nextDates,adults:draft.adults??stay.adults,kids:draft.kids??stay.kids,ages:[...(draft.ages||stay.ages)]};
+  if(before!==JSON.stringify(stay)){
+    homeParty=roomParty(stay);
+    partyChanged=false;
+    roomFeedback="";
+  }
   for (const key of ["first_name", "last_name", "email", "phone", "note"])
-    booking.guest[key] = draft[key] || "";
-  assistantCategoryPreference = draft.categoryPreference || "";
-  assistantOccasion = draft.occasion || "";
-  booking.payment = draft.paymentMethod || "pix";
-  booking.installments = draft.installments || 1;
-  // O catálogo real ainda não cria checkout comercial. Não promover uma
-  // preferência de conversa a quarto selecionado nem usar preços de demonstração.
+    booking.guest[key]=draft[key]||"";
+  assistantCategoryPreference=draft.categoryPreference||"";
+  assistantOccasion=draft.occasion||"";
+  booking.payment=draft.paymentMethod||"pix";
+  booking.installments=draft.installments||1;
   booking.room=null;
-  booking.step=Math.min(draft.stage||0,1);
-  if (validateStay(stay)) booking.step = 0;
+  booking.step=validateStay(stay)?0:Math.min(draft.stage||0,1);
   syncSearch();
-  if (
-    oldStep !== booking.step ||
-    (booking.step === 1 && previous !== JSON.stringify(stay))
-  ) {
+  if(oldStep!==booking.step||(booking.step===1&&before!==JSON.stringify(stay))){
     renderBooking();
     return;
   }
   if ($("#modal-stay-form")) {
-    for (const [id, value] of [
-      ["modal-arrival", stay.arrival],
-      ["modal-departure", stay.departure],
-      ["modal-adults", stay.adults],
-      ["modal-kids", stay.kids],
-    ])
-      $("#" + id).value = value ?? "";
-    if ($$("#child-ages select").length !== stay.kids)
-      $("#child-ages").innerHTML = childAgesHTML();
-    stay.ages.forEach((value, i) => {
-      const el = $("#child-age-" + i);
-      if (el) el.value = value ?? "";
-    });
-    $("#stay-duration").textContent = stayDurationLabel();
+    $("#modal-stay-form").elements.arrival.value=stay.arrival;
+    $("#modal-stay-form").elements.departure.value=stay.departure;
     refreshStayCalendar($("#modal-stay-form"));
   }
   const guestForm = $("#guest-form");

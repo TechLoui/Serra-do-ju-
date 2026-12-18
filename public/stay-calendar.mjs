@@ -1,4 +1,4 @@
-import { addDays, dateLabel, localISO, nightsBetween, parseDate } from "./domain.mjs";
+import { addDays, dateLabel, escapeHTML, localISO, nightsBetween, parseDate } from "./domain.mjs";
 
 const mounts = new WeakMap();
 const monthLabel = new Intl.DateTimeFormat("pt-BR", {
@@ -16,8 +16,8 @@ function shiftMonth(month, delta) {
   return date.toISOString().slice(0, 7);
 }
 
-function draw({ focus = false } = {}) {
-  const { month, start, end, pickingDeparture, activeDay, oldest } = selection;
+function draw({ focus = false, element = calendar, model = selection } = {}) {
+  const { month, start, end, pickingDeparture, activeDay, oldest } = model;
   const first = parseDate(month + "-01");
   const last = addDays(shiftMonth(month, 1) + "-01", -1);
   const latest = pickingDeparture ? addDays(start, 30) : null;
@@ -26,17 +26,20 @@ function draw({ focus = false } = {}) {
   const focusDay = days.includes(activeDay) && dayIsAvailable(activeDay)
     ? activeDay
     : days.find(dayIsAvailable);
-  selection.activeDay = focusDay;
+  model.activeDay = focusDay;
 
-  calendar.querySelector("[data-stay-calendar-month]").textContent = monthLabel.format(first);
-  calendar.querySelector("[data-stay-calendar-prev]").disabled = month <= oldest.slice(0, 7);
-  calendar.querySelector("[data-stay-calendar-next]").disabled = !!latest && month >= latest.slice(0, 7);
-  calendar.querySelector("[data-stay-calendar-restart]").disabled = !pickingDeparture;
-  calendar.querySelector("[role=status]").textContent = pickingDeparture
+  element.querySelector("[data-stay-calendar-month]").textContent = monthLabel.format(first);
+  element.querySelector("[data-stay-calendar-prev]").disabled = month <= oldest.slice(0, 7);
+  element.querySelector("[data-stay-calendar-next]").disabled = !!latest && month >= latest.slice(0, 7);
+  const restart = element.querySelector("[data-stay-calendar-restart]");
+  if (restart) restart.disabled = !pickingDeparture;
+  element.querySelector("[data-stay-calendar-status]").textContent = end && !pickingDeparture
+    ? nightsBetween(start, end) + (nightsBetween(start, end) === 1 ? " noite selecionada" : " noites selecionadas")
+    : pickingDeparture
     ? "Agora escolha o check-out. Check-in em " + dateLabel(start)
     : "Escolha o dia de check-in.";
 
-  calendar.querySelector("[data-stay-calendar-days]").innerHTML =
+  element.querySelector("[data-stay-calendar-days]").innerHTML =
     weekdays.map(day => '<span class="stay-calendar-weekday">' + day + '</span>').join("") +
     '<span aria-hidden="true"></span>'.repeat(first.getUTCDay()) +
     days.map(day => {
@@ -44,13 +47,13 @@ function draw({ focus = false } = {}) {
       const between = !!end && start < day && day < end;
       const description = day === start ? ", check-in" : day === end ? ", check-out" : "";
       return '<button type="button" data-stay-day="' + day + '" class="' +
-        (endpoint ? "is-selected" : between ? "is-between" : "") +
+        (endpoint ? "is-selected" + (end ? (day === start ? " range-start" : " range-end") : "") : between ? "is-between" : "") +
         '" aria-label="' + fullDate.format(parseDate(day)) + description +
         '" aria-pressed="' + endpoint + '" tabindex="' + (day === focusDay ? "0" : "-1") +
         '"' + (dayIsAvailable(day) ? "" : " disabled") + ">" + Number(day.slice(-2)) + "</button>";
     }).join("");
 
-  if (focus && focusDay) calendar.querySelector('[data-stay-day="' + focusDay + '"]').focus();
+  if (focus && focusDay) element.querySelector('[data-stay-day="' + focusDay + '"]').focus({ preventScroll: true });
 }
 
 function moveMonth(delta) {
@@ -86,7 +89,7 @@ function createCalendar() {
       <button type="button" data-stay-calendar-close aria-label="Fechar calendário">×</button>
     </header>
     <div class="price-calendar-content">
-      <p class="stay-calendar-status" role="status"></p>
+      <p class="stay-calendar-status" data-stay-calendar-status role="status"></p>
       <div class="price-calendar-toolbar">
         <button type="button" data-stay-calendar-prev aria-label="Mês anterior">‹</button>
         <strong data-stay-calendar-month></strong>
@@ -126,14 +129,14 @@ function createCalendar() {
   return dialog;
 }
 
-export function mountStayCalendar(form, { onSelect } = {}) {
+export function mountStayCalendar(form, { onSelect, openStep, controls } = {}) {
   if (!form || mounts.has(form) || typeof globalThis.HTMLDialogElement?.prototype.showModal !== "function") return;
   const fields = {
     arrival: form.querySelector('input[type="date"][name="arrival"]'),
     departure: form.querySelector('input[type="date"][name="departure"]'),
   };
   if (!fields.arrival || !fields.departure) return;
-  calendar ??= createCalendar();
+  if (!openStep) calendar ??= createCalendar();
 
   const triggers = Object.entries(fields).map(([name, field]) => {
     const label = name === "arrival" ? "Check-in" : "Check-out";
@@ -141,10 +144,14 @@ export function mountStayCalendar(form, { onSelect } = {}) {
     button.type = "button";
     button.className = "stay-calendar-trigger";
     button.setAttribute("aria-haspopup", "dialog");
-    button.setAttribute("aria-controls", calendar.id);
+    button.setAttribute("aria-controls", controls || calendar.id);
     field.type = "hidden";
     field.after(button);
     button.addEventListener("click", () => {
+      if (openStep) {
+        openStep(name);
+        return;
+      }
       const oldest = fields.arrival.min || localISO();
       const savedArrival = fields.arrival.value;
       const start = parseDate(savedArrival) && savedArrival >= oldest ? savedArrival : "";
@@ -172,4 +179,95 @@ export function mountStayCalendar(form, { onSelect } = {}) {
 
 export function refreshStayCalendar(form) {
   mounts.get(form)?.();
+}
+
+export function inlineStayCalendarMarkup(arrival = "", departure = "") {
+  return `<div class="stay-calendar stay-calendar-inline" data-inline-stay-calendar>
+    <input type="hidden" name="arrival" value="${escapeHTML(arrival)}">
+    <input type="hidden" name="departure" value="${escapeHTML(departure)}">
+    <div class="stay-range-cards">
+      <button type="button" data-stay-edit="arrival"><span>Entrada</span><strong></strong></button>
+      <button type="button" data-stay-edit="departure"><span>Saída</span><strong></strong></button>
+    </div>
+    <div class="stay-range-body">
+      <p class="stay-calendar-status" data-stay-calendar-status role="status"></p>
+      <div class="price-calendar-toolbar">
+        <button type="button" data-stay-calendar-prev aria-label="Mês anterior">‹</button>
+        <strong data-stay-calendar-month aria-live="polite"></strong>
+        <button type="button" data-stay-calendar-next aria-label="Próximo mês">›</button>
+      </div>
+      <div class="price-calendar-grid stay-calendar-grid" data-stay-calendar-days role="group" aria-label="Dias do mês"></div>
+    </div>
+  </div>`;
+}
+
+export function mountInlineStayCalendar(form, { onSelect } = {}) {
+  const element = form?.querySelector("[data-inline-stay-calendar]");
+  if (!element || mounts.has(form)) return;
+  const arrival = form.elements.arrival, departure = form.elements.departure;
+  const oldest = localISO();
+  const initial = () => {
+    const start = parseDate(arrival.value) && arrival.value >= oldest ? arrival.value : "";
+    const end = start && parseDate(departure.value) && departure.value > start ? departure.value : "";
+    const activeDay = end || (start ? addDays(start, 1) : oldest);
+    return { start, end, activeDay, oldest, pickingDeparture: !!start && !end, month: activeDay.slice(0, 7) };
+  };
+  let model = initial();
+  function update(focus = false) {
+    for (const button of element.querySelectorAll("[data-stay-edit]")) {
+      const isArrival = button.dataset.stayEdit === "arrival";
+      const value = isArrival ? model.start : model.end;
+      const active = isArrival ? !model.pickingDeparture && !model.end : model.pickingDeparture;
+      button.disabled = !isArrival && !model.start;
+      button.classList.toggle("is-active", active);
+      button.classList.toggle("is-filled", !!value);
+      button.querySelector("strong").textContent = value ? dateLabel(value) : "Selecionar data";
+    }
+    draw({ element, model, focus });
+  }
+  function commit() {
+    arrival.value = model.start;
+    departure.value = model.end;
+    onSelect?.({ arrival: model.start, departure: model.end });
+  }
+  element.addEventListener("click", event => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    const { stayDay: day, stayEdit: edit } = button.dataset;
+    if (day) {
+      if (model.pickingDeparture && day > model.start) {
+        Object.assign(model, { end: day, pickingDeparture: false, activeDay: day });
+      } else {
+        const next = addDays(day, 1);
+        Object.assign(model, { start: day, end: "", pickingDeparture: true, activeDay: next, month: next.slice(0, 7) });
+      }
+      commit();
+    } else if (edit) {
+      model.pickingDeparture = edit === "departure";
+      if (edit === "arrival") {
+        model.start = "";
+        model.end = "";
+      } else {
+        model.end = "";
+        model.activeDay = addDays(model.start, 1);
+        model.month = model.activeDay.slice(0, 7);
+      }
+      commit();
+    } else {
+      model.month = shiftMonth(model.month, button.hasAttribute("data-stay-calendar-prev") ? -1 : 1);
+    }
+    update(!!day || !!edit);
+  });
+  element.addEventListener("keydown", event => {
+    const day = event.target.dataset.stayDay;
+    const delta = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
+    if (!day || !delta) return;
+    event.preventDefault();
+    const next = addDays(day, delta);
+    if (next < oldest || (model.pickingDeparture && nightsBetween(model.start, next) > 30)) return;
+    Object.assign(model, { activeDay: next, month: next.slice(0, 7) });
+    update(true);
+  });
+  mounts.set(form, () => { model = initial(); update(); });
+  update();
 }

@@ -20,7 +20,7 @@ const draft = {
 const selection = { rooms: Array.from({ length: 2 }, () =>
   ({ adults: 1, kids: 0, ages: [], roomTypeId: 8055, rateplanId: 5088 })) };
 
-function fixture({ lostResponse = false } = {}) {
+function fixture({ lostResponse = false, now = Date.now } = {}) {
   const db = fakeFirestore();
   const payments = createPaymentStore(db);
   const notifications = createNotificationStore(db);
@@ -68,12 +68,12 @@ function fixture({ lostResponse = false } = {}) {
     return { id, reference: request.comment.match(/SJREAL[A-F0-9]{18}/)[0], amountCents: 108000, currency: "BRL", ...gateway };
   } };
   const service = createRealBooking({
-    store: createRealBookingStore(db), payments, catalogue, bookings, cielo, env,
+    store: createRealBookingStore(db, { now }), payments, catalogue, bookings, cielo, env, now,
     readBilling: async () => DEFAULT_INSTALLMENT_POLICY,
     pix: { async create({ amountCents }) {
       pixCount++;
       assert.equal(amountCents, 108000);
-      return { id, pix: "TESTE LOCAL", expiresAt: Date.now() + 1800000 };
+      return { id, pix: "TESTE LOCAL", expiresAt: now() + 1800000 };
     } },
   });
   return {
@@ -147,4 +147,23 @@ test("Se a disponibilidade reaparece, preserva a baixa e aguarda a conferência 
   await f.run();
   assert.equal((await f.service.get(flow.id, "test")).reservationConfirmed, true);
   assert.deepEqual(f.counts(), { pixCount: 1, postings: 1 });
+});
+
+test("Pix vencido deixa de ser exibido e conserva a conciliação se a Cielo informar recebimento", async () => {
+  let time = Date.now();
+  const f = fixture({ now: () => time });
+  const flow = await f.reserve();
+  f.setStock(0);
+  assert.ok((await f.service.generatePix(flow.id, "test")).pix);
+  time += 1800000;
+  const expired = await f.service.get(flow.id, "test");
+  assert.equal(expired.pixExpired, true);
+  assert.equal(expired.pix, null);
+  assert.equal(expired.qrImage, null);
+  await f.notify();
+  await f.run();
+  const paid = await f.service.get(flow.id, "test");
+  assert.equal(paid.paymentReceived, true);
+  assert.equal(paid.pmsPaymentRecorded, true);
+  assert.equal(f.counts().postings, 1);
 });
