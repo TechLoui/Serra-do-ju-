@@ -2,3 +2,67 @@
 .price-calendar-trigger{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;padding:16px 18px;margin:22px 0;border:1px solid #cbd3bd;border-radius:12px;background:#eff2e6;color:#3c4935;font:500 16px/1.4 var(--label,Arial,sans-serif);cursor:pointer;text-align:left;min-height:52px;touch-action:manipulation}.price-calendar-trigger>span:last-child{font-size:23px}.price-calendar-trigger:hover{background:#e6ecd9}.price-calendar-trigger:focus-visible{outline:3px solid #aa925a;outline-offset:3px}
 .price-calendar-modal[open]{display:flex;flex-direction:column;width:min(590px,calc(100vw - 28px));max-width:none;max-height:calc(100dvh - 36px);margin:auto;padding:0;overflow:hidden;background:#f8f8f1;border:1px solid #d6ddca;border-radius:22px;color:#36442e;box-shadow:0 22px 100px #10201555}.price-calendar-modal::backdrop{background:#19251cc2;backdrop-filter:blur(8px)}.price-calendar-modal-header{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:24px 24px 20px;border-bottom:1px solid #dce1d2;flex-shrink:0}.price-calendar-modal-header p{margin:0 0 7px;font:12px/1.4 var(--label,Arial,sans-serif);letter-spacing:.07em;text-transform:uppercase;color:#697253}.price-calendar-modal-header h2{font:400 32px/1.1 var(--display,Seasons,Georgia,serif);margin:0;letter-spacing:-.025em}.price-calendar-modal-header button{width:44px;min-width:44px;height:44px;border:1px solid #cbd4be;border-radius:50%;background:transparent;color:inherit;font-size:26px;cursor:pointer}.price-calendar-modal .price-calendar-content{overflow:auto;overscroll-behavior:contain;padding:20px 24px;min-height:0}.price-calendar-modal-footer{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-shrink:0;border-top:1px solid #dce1d2;padding:16px 24px;background:#eef1e6}.price-calendar-modal-footer span{max-width:25ch;font:13px/1.5 var(--label,Arial,sans-serif);color:#626f54}.price-calendar-modal-footer button{padding:10px 14px;min-height:44px;border:1px solid #bac6ac;border-radius:10px;background:#fffef8;color:#3c4935;font:500 13px/1.4 var(--label,Arial,sans-serif);cursor:pointer}.price-calendar-modal .price-calendar-grid button{min-height:60px}.price-calendar-modal .price-calendar-grid .is-cheapest{box-shadow:inset 0 0 0 1px #95ad7a}.price-calendar-modal :is(button,select):focus-visible{outline:3px solid #aa925a;outline-offset:2px}
 @media(max-width:600px){.price-calendar-modal[open]{width:calc(100vw - 24px);max-height:calc(100dvh - 28px);border-radius:22px}.price-calendar-modal-header{padding:20px 16px 16px;gap:10px}.price-calendar-modal-header h2{font-size:28px}.price-calendar-modal-header p{font-size:10px;max-width:24ch;line-height:1.5}.price-calendar-modal .price-calendar-content{padding:16px 12px}.price-calendar-modal .price-calendar-grid{gap:4px}.price-calendar-modal .price-calendar-grid button{min-height:56px}.price-calendar-modal .price-calendar-grid button>small{font-size:10px}.price-calendar-modal-footer{padding:12px 16px;gap:10px}.price-calendar-modal-footer span{font-size:12px}.price-calendar-modal-footer button{font-size:12px;padding:9px 10px;flex-shrink:0;max-width:145px}.price-calendar-modal .price-calendar-nights{font-size:14px}.price-calendar-modal .price-calendar-nights select{font-size:16px}.price-calendar-modal .price-calendar-status{min-height:0}}
+
+.stay-calendar-trigger {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: #303927;
+  cursor: pointer;
+  font: 500 clamp(15px, 1.5vw, 19px)/1.3 var(--label, Arial, sans-serif);
+  margin: 0;
+  min-height: 36px;
+  padding: 2px 0;
+  text-align: left;
+  width: 100%;
+}
+
+.stay-calendar-trigger:focus-visible {
+  outline: 2px solid #66754f;
+  outline-offset: 3px;
+}
+
+.reservation-panel [data-step="dates"] label:has(.stay-calendar-trigger) {
+  background: #f0f3e8;
+  border: 1px solid #d5dcc8;
+  border-radius: 10px;
+  padding: 9px 12px;
+}
+
+.stay-calendar .stay-calendar-status {
+  color: #3f4e33;
+  font: 600 15px/1.4 var(--label, Arial, sans-serif);
+  margin: 0 0 16px;
+}
+
+.stay-calendar .stay-calendar-grid {
+  margin-top: 12px;
+}
+
+.stay-calendar .stay-calendar-weekday {
+  align-self: center;
+  justify-self: center;
+  font-size: 12px;
+  padding: 4px 0;
+}
+
+.stay-calendar .stay-calendar-grid button {
+  min-height: 42px;
+}
+
+.stay-calendar .stay-calendar-grid .is-selected {
+  background: #405735;
+  border-color: #405735;
+  color: #fffef7;
+  outline: none;
+}
+
+.stay-calendar .stay-calendar-grid .is-between {
+  background: #e5ecd9;
+}
+
+.stay-calendar .price-calendar-modal-footer button:disabled {
+  opacity: .5;
+  cursor: default;
+}

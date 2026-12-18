@@ -10,7 +10,7 @@ import { mountAssistantPanel } from "./assistant-panel.mjs";
 import './scroll-reveals.mjs';
 import { createTestCheckoutUI } from "./checkout-test.mjs";
 import {roomPhotos} from './room-photos.mjs';
-import {availabilityMarkup} from './booking-availability.mjs';
+import {availabilityMarkup} from './booking-availability.mjs?v=20261218-quartos';
 import {
   MAX_ADULTS,
   rooms,
@@ -26,6 +26,7 @@ import {
   escapeHTML as esc,
 } from "./domain.mjs";
 import {priceCalendarMarkup,mountPriceCalendar} from './price-calendar.mjs';
+import { mountStayCalendar, refreshStayCalendar } from "./stay-calendar.mjs";
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 const icon = (name) => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
@@ -110,6 +111,7 @@ function syncSearch() {
     parseDate(stay.arrival) ? stay.arrival : localISO(),
     1,
   );
+  refreshStayCalendar($("#search-form"));
 }
 function readSearch() {
   if(!$("#search-form"))return {...stay,ages:[...stay.ages]};
@@ -122,6 +124,7 @@ function readSearch() {
   };
 }
 syncSearch();
+mountStayCalendar($("#search-form"));
 $("#search-guests")?.addEventListener("click", () => {
   openBooking();
   $('[data-guest-counter] [data-guest-delta="1"]').focus();
@@ -240,6 +243,7 @@ function renderBooking() {
   focusBookingHeading();
   const stayForm = $("#modal-stay-form");
   if (stayForm) {
+    mountStayCalendar(stayForm);
     const captureStay = () => {
       const kids = $("#modal-kids").value === "" ? null : +$("#modal-kids").value;
       stay = {
@@ -507,6 +511,7 @@ bookingDialog.addEventListener('click',async event=>{
     const response=await fetch('/api/booking/continuations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({draft,selection})});
     const value=await response.json();if(!response.ok)throw Error();
     const url=new URL(value.url);if(url.origin!==location.origin||url.pathname!=='/reserva')throw Error();
+    if(button.hasAttribute('data-open-multiple-rooms'))url.searchParams.set('quartos','2');
     location.assign(url.href);
   }catch{toast('Não conseguimos abrir seu planejamento agora. Tente novamente.');button.disabled=false;}
 });
@@ -625,6 +630,7 @@ function applyAssistantDraft(draft) {
       if (el) el.value = value ?? "";
     });
     $("#stay-duration").textContent = stayDurationLabel();
+    refreshStayCalendar($("#modal-stay-form"));
   }
   const guestForm = $("#guest-form");
   if (guestForm)

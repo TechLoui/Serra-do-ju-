@@ -33,5 +33,21 @@ export function createBookingCatalogue({artax,readSite,now=Date.now}){
   }).filter(Boolean);
   return{...view,stay,offers,requiresMultipleRooms:view.categories.length>0&&view.categories.every(c=>stay.adults>c.capacity.adults||stay.kids>c.capacity.kids||stay.adults+stay.kids>c.capacity.total),available:offers.length>0,state:!view.commercialRateplanCount?'awaiting_rates':offers.length?'quote_only':'no_availability',checkedAt:new Date(now()).toISOString()};
  }
- return{catalogue,availability};
+ async function availabilityByRoom(stay, rooms) {
+  const base = await catalogue();
+  const queries = new Map();
+  const results = await Promise.all(rooms.map(({adults,kids,ages}) => {
+   const party = {adults,kids,ages:[...ages].sort((a,b)=>a-b)};
+   const key = JSON.stringify(party);
+   if(!queries.has(key)) queries.set(key,availability({arrival:stay.arrival,departure:stay.departure,...party},{catalogueView:base}));
+   return queries.get(key);
+  }));
+  const categories = base.categories.map(category => {
+   const pictures = results.flatMap(result => result.categories.find(item => item.id === category.id)?.photos || []);
+   const photos = [...new Map(pictures.map(photo => [photo.src, photo])).values()].slice(0,30);
+   return {...category,photos,photo:photos[0]||null};
+  });
+  return {...base,categories,roomOffers:results.map(result=>result.offers),offers:[],available:results.every(result=>result.available),state:!base.commercialRateplanCount?'awaiting_rates':results.every(result=>result.available)?'quote_only':'no_availability'};
+ }
+ return{catalogue,availability,availabilityByRoom};
 }

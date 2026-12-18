@@ -1,3 +1,177 @@
+/* Ganchos de reserva e destaque para as datas da estadia. */
+#public-site .booking-bar {
+  grid-template-columns: minmax(130px, .9fr) minmax(0, 2.35fr) minmax(125px, 1fr) minmax(156px, 1fr);
+  border: 1px solid #dce0d0;
+  border-top: 3px solid #777b56;
+  border-radius: 0 0 24px 24px;
+  box-shadow: 0 18px 42px #28331c19;
+}
+
+.booking-intro > div {
+  display: grid;
+  gap: 6px;
+}
+
+.booking-intro strong {
+  font: 600 clamp(19px, 2vw, 25px)/1.1 var(--display);
+}
+
+.booking-intro span {
+  color: #515747;
+  font: 500 13px/1.35 var(--label);
+}
+
+.booking-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 6px;
+  border: 1px solid #c9d0b7;
+  border-radius: 15px;
+  background: #e9eddf;
+}
+
+#public-site .booking-dates label,
+#booking-dialog .stay-date-grid .field,
+.reservation-panel [data-step="dates"] label:has(input[type="date"]) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 8px 11px;
+  border: 1px solid #d5dcc8;
+  border-radius: 10px;
+  background: #fffef9;
+}
+
+#public-site .booking-dates label:focus-within,
+#booking-dialog .stay-date-grid .field:focus-within,
+.reservation-panel [data-step="dates"] label:has(input[type="date"]):focus-within {
+  border-color: #5e694b;
+  outline: 2px solid #899274;
+  outline-offset: 1px;
+}
+
+#public-site .booking-dates .label {
+  color: #404936;
+  font: 600 12px/1.25 var(--label);
+  letter-spacing: .075em;
+}
+
+#public-site .booking-dates input,
+#booking-dialog .stay-date-grid .field input[type="date"],
+.reservation-panel [data-step="dates"] input[type="date"] {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #303927;
+  font: 500 clamp(16px, 1.5vw, 20px)/1.3 var(--label);
+}
+
+#public-site .booking-dates input:focus-visible,
+#booking-dialog .stay-date-grid .field input[type="date"]:focus-visible,
+.reservation-panel [data-step="dates"] input[type="date"]:focus-visible {
+  outline: none;
+}
+
+#booking-dialog .stay-date-grid {
+  padding: 7px;
+  border: 1px solid #c9d0b7;
+  border-radius: 15px;
+  background: #e9eddf;
+}
+
+#booking-dialog .stay-date-grid .field > svg {
+  display: none;
+}
+
+.section-booking-actions, .experience-hook {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+}
+
+.experience-hook {
+  justify-content: center;
+}
+
+.section-reserve {
+  display: inline-flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #6f7b5d;
+  border-radius: 99px;
+  background: #f1f3e8;
+  color: #343d2b;
+  font: 600 14px/1.35 var(--label);
+  text-align: left;
+}
+
+.section-reserve:hover,
+.section-reserve:focus-visible {
+  background: #3c4832;
+  color: #fffef8;
+}
+
+.section-reserve-light {
+  background: #f8f7ec;
+  border-color: #f8f7ec;
+}
+
+body:not(.hero-in-view):not(.menu-open):not(:has(dialog[open])) #public-site .booking-float {
+  bottom: calc(var(--reservation-clearance, 24px) + env(safe-area-inset-bottom, 0px));
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+#public-site .booking-float .booking-orb {
+  width: clamp(64px, 7vw, 78px);
+  height: clamp(64px, 7vw, 78px);
+  gap: 4px;
+  border: 2px solid #efe9d8;
+  background: #465239;
+  color: #fffef7;
+  box-shadow: 0 8px 22px #26321d45, 0 0 0 3px #505d3f2b;
+}
+
+#public-site .booking-float .booking-orb > span {
+  font: 600 11px/1.25 var(--label);
+}
+
+@media (max-width: 1100px) {
+  #public-site .booking-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #public-site .booking-bar > :is(.booking-intro, .booking-dates, .booking-party, .button) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 600px) {
+  .experience-hook {
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 360px) {
+  #public-site .booking-dates label {
+    padding-inline: 7px;
+  }
+}
+
 /* Card de reserva: moldura visível, navegação fixa e conteúdo com rolagem própria. */
 @media(max-width:900px){
   body:has(#booking-dialog[open]){overflow:hidden}

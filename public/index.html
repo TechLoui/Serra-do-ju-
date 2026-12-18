@@ -45,13 +45,13 @@
     <link rel="stylesheet" href="typography.css" />
     <link rel="stylesheet" href="mobile.css" />
     <link rel="stylesheet" href="hero-layout.css" />
-    <script type="module" src="app.mjs"></script>
+    <script type="module" src="app.mjs?v=20261218-quartos"></script>
     <script type="module" src="motion.mjs"></script>
     <script type="module" src="pages.mjs"></script>
     <script type="module" src="experience.mjs?v=20261210-hero-original"></script>
     <script type="module" src="site-content.mjs"></script>
-  <link rel="stylesheet" href="/room-photos.css">
-<link rel="stylesheet" href="/price-calendar.css"><link rel="stylesheet" href="/guest-counter.css"><link rel="stylesheet" href="/booking-mobile.css"></head>
+  <link rel="stylesheet" href="/room-photos.css?v=20261218-quartos">
+<link rel="stylesheet" href="/price-calendar.css?v=20261218-intervalo"><link rel="stylesheet" href="/guest-counter.css"><link rel="stylesheet" href="/booking-mobile.css?v=20261217-reservas"></head>
   <body class="hero-in-view">
     <a class="skip" href="#conteudo">Ir para o conteúdo</a>
     <svg
@@ -247,29 +247,18 @@
           <form class="booking-bar" id="search-form">
             <div class="booking-intro">
               <svg><use href="#i-calendar" /></svg
-              ><span
-                >Escolha os dias.<br />
-                A gente prepara o resto.</span
-              >
+              ><div><strong>Planeje sua estadia</strong><span>Consulte datas e valores</span></div>
             </div>
-            <label
-              ><span class="label">Chegada</span
-              ><input
-                id="arrival"
-                name="arrival"
-                type="date"
-                required
-                aria-label="Data de chegada"
-            /></label>
-            <label
-              ><span class="label">Partida</span
-              ><input
-                id="departure"
-                name="departure"
-                type="date"
-                required
-                aria-label="Data de partida"
-            /></label>
+            <div class="booking-dates" role="group" aria-label="Datas da estadia">
+              <label>
+                <span class="label">Check-in</span>
+                <input id="arrival" name="arrival" type="date" required aria-label="Data de chegada" />
+              </label>
+              <label>
+                <span class="label">Check-out</span>
+                <input id="departure" name="departure" type="date" required aria-label="Data de partida" />
+              </label>
+            </div>
             <div class="guest-field booking-party">
               <span class="label" id="search-guests-title">Quem vem?</span
               ><input
@@ -489,9 +478,12 @@
                 Texturas, luz natural e aquele aconchego<br />de quem preparou
                 tudo para receber você.
               </p>
-              <a class="text-link" href="/acomodacoes"
-                >Encontre sua acomodação ↗</a
-              >
+              <div class="section-booking-actions">
+                <a class="text-link" href="/acomodacoes">Ver acomodações ↗</a>
+                <button class="section-reserve" type="button" data-book aria-haspopup="dialog">
+                  Consultar disponibilidade <span aria-hidden="true">↗</span>
+                </button>
+              </div>
             </div>
           </div>
           <div class="room-grid">
@@ -639,6 +631,9 @@
           <a class="text-link light" href="/experiencias"
             >Descubra os dias que esperam por você ↗</a
           >
+          <button class="section-reserve section-reserve-light" type="button" data-book aria-haspopup="dialog">
+            Planejar uma estadia <span aria-hidden="true">↗</span>
+          </button>
         </div>
         <section class="sunset-section" data-scroll-reveal>
           <img
@@ -709,7 +704,12 @@
               <p class="eyebrow">Um pouquinho de nós</p>
               <h2>Antes de chegar, <em>já pode sentir.</em></h2>
             </div>
-            <a class="text-link" href="/galeria">Explore fotos e filmes ↗</a>
+            <div class="section-booking-actions">
+              <a class="text-link" href="/galeria">Explore fotos e filmes ↗</a>
+              <button class="section-reserve" type="button" data-book aria-haspopup="dialog">
+                Escolher minhas datas <span aria-hidden="true">↗</span>
+              </button>
+            </div>
           </div>
           <div class="gallery-strip">
             <button data-gallery="1" aria-label="Ampliar foto da varanda">
@@ -872,14 +872,13 @@
       </main>
       <button
         class="booking-float"
+        type="button"
         data-book
-        aria-label="Abrir reserva"
+        aria-label="Reservar hospedagem"
         aria-haspopup="dialog"
         aria-controls="booking-dialog"
       >
-        <span class="booking-float-label"
-          >Sua pausa começa aqui.<small>Escolha suas datas</small></span
-        ><span class="booking-orb"
+        <span class="booking-orb"
           ><svg aria-hidden="true"><use href="#i-calendar" /></svg
           ><span>Reservar</span></span
         >

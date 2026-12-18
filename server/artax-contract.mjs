@@ -2,6 +2,7 @@
 // Construtores não criam reservas nem habilitam o checkout.
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { validateStay } from "../public/domain.mjs";
+import { groupSelectedRooms, validateRoomSelection } from "./booking-room-selection.mjs";
 export const ARTAX_BASE = "https://artaxnet.com/pms-api/v1";
 const businessToday = () =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(
@@ -46,15 +47,25 @@ export function artaxBookingPayload(
   { today = businessToday() } = {},
 ) {
   const period = checkedStay(stay, today);
-  if (
+  if (!selection?.rooms &&
     ![selection?.roomTypeId, selection?.rateplanId].every(
       (value) => Number.isSafeInteger(value) && value > 0,
     )
   )
     throw new Error("ARTAX_INVALID_SELECTION");
-  // A UI atual reserva uma unidade. Não multiplicar a composição sem mapeamento por unidade.
   if (selection.quantity !== undefined && selection.quantity !== 1)
     throw new Error("ARTAX_MULTI_UNIT_MAPPING_REQUIRED");
+  let rateplanId = selection.rateplanId;
+  let roomUnits = { [String(selection.roomTypeId)]: {
+    quantity: 1, adults: period.adults, kids: period.kids, ages: period.ages,
+  } };
+  if (selection.rooms) {
+    validateRoomSelection(selection, stay);
+    const groups = groupSelectedRooms(selection.rooms);
+    rateplanId = groups[0].rateplanId;
+    roomUnits = Object.fromEntries(groups.map(({ roomTypeId, quantity, adults, kids, ages }) =>
+      [String(roomTypeId), { quantity, adults, kids, ages }]));
+  }
   const holder = {
     first_name: String(guest?.first_name || "").trim(),
     type: guest?.type || "guest",
@@ -96,16 +107,9 @@ export function artaxBookingPayload(
   const payload = {
     arrival_date: period.arrival_date,
     departure_date: period.departure_date,
-    rateplan_id: selection.rateplanId,
+    rateplan_id: rateplanId,
     guest: holder,
-    room_units: {
-      [String(selection.roomTypeId)]: {
-        quantity: 1,
-        adults: period.adults,
-        kids: period.kids,
-        ages: period.ages,
-      },
-    },
+    room_units: roomUnits,
   };
   // Sem preço vindo do navegador: a API utiliza o tarifário da propriedade.
   if (comment?.trim()) payload.comment = comment.trim().slice(0, 500);

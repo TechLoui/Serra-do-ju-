@@ -6,6 +6,9 @@ import {DEFAULT_INSTALLMENT_POLICY} from '../public/installments.mjs';
 import {businessToday} from '../server/assistant-domain.mjs';import {addDays} from '../public/domain.mjs';
 import http from 'node:http';import {once} from 'node:events';
 import {createContinuationStore,createBookingContinuation,createContinuationRoutes} from '../server/booking-continuation.mjs';
+import {artaxBookingPayload} from '../server/artax-contract.mjs';
+import {resizeRooms,collectRoomParty,groupOptions} from '../public/booking-rooms.mjs';
+import {roomPhotosMarkup} from '../public/room-photos.mjs';
 const draft={arrival:addDays(businessToday(),2),departure:addDays(businessToday(),4),adults:2,kids:1,ages:[1],first_name:'Pessoa',last_name:'de Teste',email:'teste@example.com',phone:'62900000000',paymentMethod:'pix'};
 const owner='visitor-a',selection={roomTypeId:8055,rateplanId:5088},document='12345678909';
 function fixture({limit='500'}={}){const db=fakeFirestore();let price=500,available=true,createCount=0,pixCount=0,reference='',mismatch=false,uncertain=false,status=12,pixAmount=null;const catalogue={availability:async()=>({categories:[{id:'8055',units:[{id:'40615'}]}],offers:available?[{...selection,categoryId:'8055',amountCents:price,availableUnits:1,name:'Quarto confortável',rateplanName:'Teste',cancellationPolicy:'Cancelamento mediante consulta',prepaymentPolicy:'Pagamento integral'}]:[]})};
@@ -19,6 +22,80 @@ test('Divergência no Artax ou criação incerta bloqueiam Pix e repetição aut
 test('Cotações concorrentes para a última unidade não criam uma segunda reserva',async()=>{const f=fixture(),a=await f.quote(),b=await f.quote();await f.service.reserve(a.id,owner,{acceptedTerms:true});await assert.rejects(f.service.reserve(b.id,owner,{acceptedTerms:true}),{code:'BOOKING_INVENTORY_BUSY'});assert.equal(f.counts().createCount,1);});
 
 test('Cartão não homologado não registra hospedagem por chamada direta',async()=>{const f=fixture(),q=await f.service.quote({draft:{...draft,paymentMethod:'credit'},selection,document,owner});await assert.rejects(f.service.reserve(q.id,owner,{acceptedTerms:true}),{code:'BOOKING_CARD_NOT_READY'});assert.deepEqual(f.counts(),{createCount:0,pixCount:0});});
+
+test('Vários quartos conservam a ocupação, geram uma reserva Artax e cobram o total verificado', async () => {
+  const db = fakeFirestore();
+  const stay = { ...draft, adults: 2, kids: 0, ages: [] };
+  const rooms = resizeRooms([stay], 2);
+  collectRoomParty(stay, rooms);
+  assert.deepEqual(rooms.map(room => ({ ...room })), [1, 1].map(adults => ({
+    adults, kids: 0, ages: [], roomTypeId: null, rateplanId: null,
+  })));
+  const selected = { rooms: rooms.map(room => ({ ...room, ...selection })) };
+  const category = { id: '8055', units: [{ id: '40615' }, { id: '40616' }], name: 'Confortável' };
+  let availableUnits = 1;
+  let booked = 0;
+  let charged = 0;
+  let currentReference;
+  let secondUnit = 40615;
+  let time = Date.now();
+  const now = () => time;
+  const catalogue = {
+    availabilityByRoom: async () => {
+      const rate = { ...selection, categoryId: category.id, amountCents: 54000, availableUnits, name: category.name, rateplanName: 'Padrão' };
+      return { categories: [category], offers: [], roomOffers: [[rate], [rate]] };
+    },
+  };
+  const service = createRealBooking({
+    store: createRealBookingStore(db, { now }), payments: createPaymentStore(db, { now }), catalogue, now,
+    readBilling: async () => DEFAULT_INSTALLMENT_POLICY,
+    env: { BOOKING_REAL_ENABLED: 'true', CIELO_MERCHANT_ID: 'fixture', CIELO_MERCHANT_KEY: 'fixture' },
+    bookings: {
+      async create(input) {
+        booked++;
+        currentReference = input.reference;
+        const payload = artaxBookingPayload({ ...input, guest: { first_name: input.guest.name } });
+        assert.deepEqual(payload.room_units, { 8055: { quantity: 2, adults: 1, kids: 0, ages: [] } });
+        return 1234;
+      },
+      async detail() {
+        return { booking_id: 1234, checkin: stay.arrival, checkout: stay.departure, total_reservation: 1080,
+          total_paid: 0, holder_guest: { name: 'Pessoa de Teste' }, comment: currentReference,
+          rooms: [{ unit_id: 40615 }, { unit_id: secondUnit }] };
+      },
+    },
+    pix: { async create({ amountCents }) {
+      charged = amountCents;
+      return { id: '11111111-1111-4111-8111-111111111111', pix: 'mock-payment-payload', expiresAt: now() + 1800000 };
+    } },
+  });
+  const quote = chosen => service.quote({ draft: stay, selection: chosen, document, owner });
+  await assert.rejects(quote({ rooms }), { code: 'BOOKING_ROOMS_INCOMPLETE' });
+  await assert.rejects(quote({ rooms: [selected.rooms[0], { ...selected.rooms[1], rateplanId: 5099 }] }), { code: 'BOOKING_ROOM_RATEPLAN_MISMATCH' });
+  await assert.rejects(quote(selected), { code: 'BOOKING_INVENTORY_BUSY' });
+  assert.equal(booked, 0);
+  availableUnits = 2;
+  const rejected = await quote(selected);
+  assert.equal((await service.reserve(rejected.id, owner, { acceptedTerms: true })).state, 'booking_review');
+  await service.generatePix(rejected.id, owner);
+  assert.equal(charged, 0);
+  // A divergência segura as duas unidades durante a janela da tentativa anterior.
+  const concurrent = await quote(selected);
+  await assert.rejects(service.reserve(concurrent.id, owner, { acceptedTerms: true }), { code: 'BOOKING_INVENTORY_BUSY' });
+  time += 310000;
+  secondUnit = 40616;
+  const approved = await quote(selected);
+  assert.equal(approved.amountCents, 108000);
+  assert.equal(approved.offer.rooms.length, 2);
+  assert.equal(approved.offer.units, undefined);
+  assert.equal((await service.reserve(approved.id, owner, { acceptedTerms: true })).state, 'booking_registered');
+  assert.equal((await service.generatePix(approved.id, owner)).state, 'pix_ready');
+  assert.equal(charged, 108000);
+  assert.equal(booked, 2);
+  assert.ok(groupOptions({ availability: await catalogue.availabilityByRoom(), selection: selected, offer: approved.offer }).includes('2 de 2 quartos selecionados'));
+  assert.equal(roomPhotosMarkup(category), '');
+  assert.match(roomPhotosMarkup({ ...category, photos: [1, 2].map(id => ({ src: 'https://images.example/' + id, alt: 'Quarto' })) }), /Ver todas as 2 fotos/);
+});
 
 test('HTTP continua o planejamento até Pix e recebimento, exige consentimento e isola sessões',async()=>{
  const f=fixture(),service=createBookingContinuation({store:createContinuationStore(f.db),catalogue:f.catalogue,readBilling:async()=>DEFAULT_INSTALLMENT_POLICY,realBooking:f.service,origin:'https://serra.example'});
