@@ -2,6 +2,7 @@ import { addDays, parseDate } from "../public/domain.mjs";
 
 export const emptyPromotions = () => ({ revision: 0, items: [] });
 export const MAX_PROMOTIONS = 30;
+const promotionMethods = new Set(["all", "pix", "credit"]);
 
 export function validatePromotions(value) {
   const invalid = () => { throw Object.assign(new Error("INVALID_PROMOTION"), { status: 400 }); };
@@ -13,6 +14,7 @@ export function validatePromotions(value) {
         typeof rule.name !== "string" || !rule.name.trim() || rule.name.length > 80 ||
         typeof rule.active !== "boolean" || !Number.isSafeInteger(rule.discountBps) ||
         rule.discountBps < 1 || rule.discountBps > 9999 ||
+        (rule.paymentMethod !== undefined && !promotionMethods.has(rule.paymentMethod)) ||
         !parseDate(rule.start) || !parseDate(rule.end) || rule.start > rule.end ||
         !Array.isArray(rule.weekdays) || !rule.weekdays.length || rule.weekdays.length > 7 ||
         rule.weekdays.some(day => !Number.isInteger(day) || day < 0 || day > 6) ||
@@ -21,15 +23,17 @@ export function validatePromotions(value) {
     ids.add(rule.id);
     return {
       id: rule.id, name: rule.name.trim(), active: rule.active, discountBps: rule.discountBps,
-      start: rule.start, end: rule.end, weekdays: [...new Set(rule.weekdays)].sort(),
+      start: rule.start, end: rule.end, paymentMethod: rule.paymentMethod ?? "all",
+      weekdays: [...new Set(rule.weekdays)].sort(),
       exceptions: [...new Set(rule.exceptions)].sort(),
     };
   });
   return { revision: value.revision, items };
 }
 
-function periodsForStay(stay, settings) {
-  const rules = settings.items.filter(rule => rule.active && rule.start < stay.departure && rule.end >= stay.arrival);
+function periodsForStay(stay, settings, paymentMethod) {
+  const rules = settings.items.filter(rule => rule.active && rule.start < stay.departure && rule.end >= stay.arrival &&
+    (!rule.paymentMethod || rule.paymentMethod === "all" || rule.paymentMethod === paymentMethod));
   if (!rules.length) return [];
   const periods = [];
   for (let day = stay.arrival; day < stay.departure; day = addDays(day, 1)) {
@@ -49,9 +53,9 @@ export function artaxAmount(value) {
   return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
 }
 
-export async function applySitePromotions({ offers, stay, settings, readAvailability, fresh }) {
+export async function applySitePromotions({ offers, stay, settings, readAvailability, fresh, paymentMethod }) {
   if (!offers.length || !settings?.items?.length) return offers;
-  const periods = periodsForStay(stay, settings);
+  const periods = periodsForStay(stay, settings, paymentMethod);
   if (!periods.length) return offers;
   const totals = [];
   if (periods.length > 1) {

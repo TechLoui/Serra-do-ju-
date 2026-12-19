@@ -1,5 +1,5 @@
 import { billingMarkup, updateBillingPreview } from "./admin-billing.mjs";
-import { newPromotion, promotionsMarkup } from "./admin-promotions.mjs";
+import { newPromotion, promotionsMarkup } from "./admin-promotions.mjs?v=promocoes-pagamento";
 import { organizeEditor, mergeUploadedMedia } from "./admin-editor-flow.mjs";
 import { createAdminFlow } from "./admin-flow.mjs";
 import {

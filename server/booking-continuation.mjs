@@ -44,13 +44,13 @@ export function createBookingContinuation({store,catalogue,readBilling,realBooki
   claim:access=>store.claim(access),
   async status(sessionId){const record=await store.latestFlow?.(sessionId);if(!record||!realBooking)return null;const flow=record.flowId?await realBooking.get(record.flowId,record.id):null;return flow?{state:flow.state,pmsBookingId:flow.pmsBookingId,paymentReceived:flow.paymentReceived,amountCents:flow.amountCents,reference:flow.reference}:null;},
   async view(cookie){
-   const record=await store.get(cookie),{draft,selection,couponCode=''}=record;
+   const record=await store.get(cookie),{draft,selection,couponCode='',priceForPayment=false}=record;
    const stay=Object.fromEntries(['arrival','departure','adults','kids','ages'].map(k=>[k,draft[k]]));
    const flow=record.flowId&&realBooking?await realBooking.get(record.flowId,record.id):null,ready=realBooking?.readiness();
    const refused=couponRefused(flow);
    let availability=null,availabilityError=false,couponError=refused?'ARTAX_COUPON_REJECTED':'';
    if((!flow||refused)&&!validateStay(stay)){
-    const options={sitePromotions:record.source==='motor'};
+    const options={sitePromotions:record.source==='motor',paymentMethod:priceForPayment?draft.paymentMethod:undefined};
     try{availability=selection?.rooms?await catalogue.availabilityByRoom(stay,selection.rooms,options):await catalogue.availability(stay,options);}
     catch{availabilityError=true;}
    }
@@ -63,14 +63,15 @@ export function createBookingContinuation({store,catalogue,readBilling,realBooki
     try{offer=await applyBookingCoupon({code:couponCode,stay,selection,offer,readCoupons:catalogue.readCoupons});}
     catch(e){couponError=e.code||'BOOKING_COUPON_UNAVAILABLE';}
    }
-   return{draft,document:record.document||'',birthDate:record.birthDate||'',selection,couponCode,couponError,source:record.source,revision:record.revision,expiresAt:record.expiresAt,availability,availabilityError,offer,flow,billing:validateInstallmentPolicy(await readBilling()),cardCollectionEnabled:!!ready?.cardReady,bookingEnabled:!!ready?.enabled,paymentEnabled:!!ready?.pixReady,maxAmountCents:ready?.maxAmountCents??null,reservationCreated:!!flow?.pmsBookingId};
+   return{draft,document:record.document||'',birthDate:record.birthDate||'',selection,couponCode,couponError,priceForPayment,source:record.source,revision:record.revision,expiresAt:record.expiresAt,availability,availabilityError,offer,flow,billing:validateInstallmentPolicy(await readBilling()),cardCollectionEnabled:!!ready?.cardReady,bookingEnabled:!!ready?.enabled,paymentEnabled:!!ready?.pixReady,maxAmountCents:ready?.maxAmountCents??null,reservationCreated:!!flow?.pmsBookingId};
   },
-  async update(cookie,{draft,selection=null,document='',birthDate,couponCode,revision}){
+  async update(cookie,{draft,selection=null,document='',birthDate,couponCode,priceForPayment,revision}){
    const clean=continuationDraft(draft);
    const record=await store.get(cookie);if(record.flowId&&realBooking){const flow=await realBooking.get(record.flowId,record.id);if(flow.state!=='quoted'&&!couponRefused(flow))throw fail('BOOKING_ALREADY_REGISTERED',409);}
    if(!Number.isSafeInteger(revision)||revision<0||typeof document!=='string'||document.length>25||!/^[\d.\-/ ]*$/.test(document))throw fail('CONTINUATION_INVALID_DRAFT');
+   if(priceForPayment!==undefined&&typeof priceForPayment!=='boolean')throw fail('CONTINUATION_INVALID_DRAFT');
    validateRoomSelection(selection,clean);
-   await store.update(cookie,revision,{draft:clean,selection,document:document.trim(),birthDate:birthDate===undefined?(record.birthDate||''):validateBirthDate(birthDate),couponCode:normalizeCouponCode(couponCode===undefined?record.couponCode:couponCode),flowId:null});return this.view(cookie);
+   await store.update(cookie,revision,{draft:clean,selection,document:document.trim(),birthDate:birthDate===undefined?(record.birthDate||''):validateBirthDate(birthDate),couponCode:normalizeCouponCode(couponCode===undefined?record.couponCode:couponCode),priceForPayment:priceForPayment??record.priceForPayment??false,flowId:null});return this.view(cookie);
   },
   async quote(cookie,{expectedAmountCents}={}){if(!realBooking)throw fail('BOOKING_NOT_ENABLED',503);const record=await store.get(cookie);if(!record.flowId){const flow=await realBooking.quote({draft:record.draft,document:record.document,birthDate:record.birthDate||'',selection:record.selection,owner:record.id,source:record.source,couponCode:record.couponCode,expectedAmountCents});await store.attachFlow(cookie,flow.id,record.revision);}return this.view(cookie);},
   async pay(cookie,{acceptedTerms}){if(!realBooking)throw fail('BOOKING_NOT_ENABLED',503);const record=await store.get(cookie);if(!record.flowId)throw fail('BOOKING_QUOTE_REQUIRED',409);let flow=await realBooking.reserve(record.flowId,record.id,{acceptedTerms});if(flow.state==='booking_registered'&&record.draft.paymentMethod==='pix')flow=await realBooking.generatePix(record.flowId,record.id);return this.view(cookie);},
@@ -104,7 +105,7 @@ export function createContinuationRoutes({continuation,env,readBody,checkOrigin}
    if(path==='/api/booking/continuation'&&req.method==='GET')return json(req,res,200,{...await continuation.view(c),csrf:csrf(c)}),true;
    if(path==='/api/booking/continuation'&&req.method==='PATCH'){
     if(!same(req.headers['x-booking-csrf'],csrf(c||'')))throw fail('INVALID_CSRF',403);
-    const data=await readBody(req,6000);if(Object.keys(data).some(k=>!['draft','selection','document','birthDate','couponCode','revision'].includes(k)))throw fail('CONTINUATION_INVALID_REQUEST');return json(req,res,200,{...await continuation.update(c,data),csrf:csrf(c)}),true;
+    const data=await readBody(req,6000);if(Object.keys(data).some(k=>!['draft','selection','document','birthDate','couponCode','priceForPayment','revision'].includes(k)))throw fail('CONTINUATION_INVALID_REQUEST');return json(req,res,200,{...await continuation.update(c,data),csrf:csrf(c)}),true;
    }
    if(['/api/booking/continuation/quote','/api/booking/continuation/pay','/api/booking/continuation/refresh'].includes(path)&&req.method==='POST'){
     if(!same(req.headers['x-booking-csrf'],csrf(c||'')))throw fail('INVALID_CSRF',403);

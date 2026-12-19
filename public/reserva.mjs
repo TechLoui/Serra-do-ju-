@@ -92,9 +92,9 @@ async function continueWithRooms() {
   }
   stage = 2;
 }
-async function save(couponCode=state.couponCode){
+async function save(couponCode=state.couponCode,priceForPayment=stage===3){
  capture();
- state=await api('','PATCH',{draft:draft(),document:state.document,birthDate:state.birthDate||'',selection:state.selection,revision:state.revision,couponCode});
+ state=await api('','PATCH',{draft:draft(),document:state.document,birthDate:state.birthDate||'',selection:state.selection,revision:state.revision,couponCode,priceForPayment});
 }
 async function action(fn,focusId){if(busy)return;busy=true;error='';root.setAttribute('aria-busy','true');root.insertAdjacentHTML('beforeend','<p id="reservation-busy" role="status">Salvando seu planejamento…</p>');try{await fn();}catch(e){error=({CUSTOMER_BIRTH_DATE_INVALID:'Confira a data de nascimento informada.',BOOKING_GUEST_INCOMPLETE:'Complete nome, sobrenome, e-mail, celular e CPF válido em Seus dados.',BOOKING_NO_AVAILABILITY:'O Artax não retornou oferta para esta estadia. Consulte novamente.',BOOKING_AMOUNT_LIMIT:'O valor ultrapassa o limite de operação configurado pela pousada.',BOOKING_PRICE_CHANGED:'As condições mudaram. Consulte novamente antes de confirmar.',BOOKING_ALREADY_REGISTERED:'A reserva já foi registrada; o planejamento não pode ser alterado nesta etapa.',BOOKING_INVENTORY_BUSY:'Outra reserva está em andamento para esta acomodação. Consulte novamente.',BOOKING_QUOTE_EXPIRED:'A cotação expirou. Consulte novamente.',BOOKING_ROOM_RATEPLAN_MISMATCH:'Escolha o mesmo plano tarifário para todos os quartos.',BOOKING_ROOM_OCCUPANCY_MISMATCH:'Para repetir uma categoria na mesma reserva, use a mesma composição de hóspedes.',BOOKING_ROOMS_INCOMPLETE:'Escolha uma oferta para cada quarto antes de continuar.',BOOKING_ROOM_PARTY_MISMATCH:'Confira como os hóspedes foram distribuídos pelos quartos.'})[e.code]|| (e.code==='CONTINUATION_CONFLICT'?'Seu planejamento foi alterado em outra aba. Recarregue para continuar.':/EXPIRED|SESSION_REQUIRED/.test(e.code||'')?'Este planejamento expirou. Volte ao site ou peça um novo link à Piria.':'Não conseguimos salvar agora. Revise os campos e tente novamente.');}finally{busy=false;root.removeAttribute('aria-busy');render();const heading=(focusId&&document.getElementById(focusId))||root.querySelector('h2');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});heading.scrollIntoView({block:'start',behavior:'instant'});}}}
 function field(name,label,type='text',extra=''){return `<label>${label}<input name="${name}" type="${type}" value="${esc(name==='document'?state.document:name==='birthDate'?state.birthDate||'':state.draft[name]||'')}" ${extra}></label>`;}
@@ -201,7 +201,7 @@ root.addEventListener("submit", event => {
     return;
   }
   void action(async () => {
-    await save();
+    await save(undefined,kind==='guest');
     stage = kind === "dates" ? 1 : 3;
     if (stage === 1) await queryRooms();
   });
@@ -272,7 +272,7 @@ if(button.hasAttribute('data-pay-reservation')){
      if(e.code==='BOOKING_NO_AVAILABILITY'){
        state.selection=null;
        cart.clear();
-       await save();
+       await save(undefined,false);
        stage=1;
        await queryRooms();
        if(!roomSearchError)roomSearchError='A tarifa da seleção anterior mudou. Confira as opções atualizadas.';
@@ -315,7 +315,7 @@ if (button.hasAttribute('data-stage')) {
     return;
   }
   void action(async () => {
-    await save();
+    await save(undefined,next===3);
     stage=next;
     if (stage===1) await queryRooms();
   });
@@ -331,7 +331,7 @@ try {
   state=await api();
   occupancy=roomParty(state.selection?.rooms?.[0] || state.draft);
   cart=restoreRoomCart(state);
-  stage=state.flow||state.draft.paymentMethod==='credit'?3:
+  stage=state.flow||state.priceForPayment||state.draft.paymentMethod==='credit'?3:
     params.get('etapa')==='dados'&&state.offer?2:fromHome&&!dateIssue()?1:state.draft.first_name&&state.offer?2:0;
   if(stage===1) await queryRooms();
 } catch(e) {

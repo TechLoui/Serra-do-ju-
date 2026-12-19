@@ -21,7 +21,7 @@ export function createBookingCatalogue({artax,readSite,readPromotions=emptyPromo
   });
   return{provider:'artax',mode:'read_only',bookingEnabled:false,categories,commercialRateplanCount:bookingPlans(plans).length,checkedAt:new Date(now()).toISOString()};
  }
- async function availability(stay,{catalogueView,fresh=false,sitePromotions=false,promotionSettings}={}){
+ async function availability(stay,{catalogueView,fresh=false,sitePromotions=false,promotionSettings,paymentMethod}={}){
   if(!stay||Object.keys(stay).some(k=>!['arrival','departure','adults','kids','ages'].includes(k))||typeof stay.adults!=='number'||typeof stay.kids!=='number'||validateStay(stay,businessToday()))throw fail('BOOKING_INVALID_STAY',400);
   const [view,data,plans]=await Promise.all([catalogueView?structuredClone(catalogueView):catalogue(),artax.availability(stay,{fresh}),artax.rateplans()]);
   const validPlans=new Set(plans.map(p=>p.id));
@@ -43,18 +43,18 @@ export function createBookingCatalogue({artax,readSite,readPromotions=emptyPromo
    return{id:r.room_type_id+':'+r.rateplan_id,roomTypeId:r.room_type_id,rateplanId:r.rateplan_id,categoryId:category.id,name:category.name,rateplanName:String(r.rateplan_name).trim(),amountCents,currency:'BRL',availableUnits:r.allots,inventoryBefore:stockByCategory.get(r.room_type_id),cancellationPolicy:String(r.cancellation_policy||''),prepaymentPolicy:String(r.prepayment_policy||'')};
   }).filter(Boolean);
   if(sitePromotions&&offers.length)offers=await applySitePromotions({
-   offers,stay,settings:promotionSettings||await readPromotions(),readAvailability:artax.availability,fresh,
+   offers,stay,settings:promotionSettings||await readPromotions(),readAvailability:artax.availability,fresh,paymentMethod,
   });
   return{...view,stay,offers,requiresMultipleRooms:view.categories.length>0&&view.categories.every(c=>stay.adults>c.capacity.adults||stay.kids>c.capacity.kids||stay.adults+stay.kids>c.capacity.total),available:offers.length>0,state:!view.commercialRateplanCount?'awaiting_rates':offers.length?'quote_only':'no_availability',checkedAt:new Date(now()).toISOString()};
  }
- async function availabilityByRoom(stay, rooms, {fresh=false,sitePromotions=false}={}) {
+ async function availabilityByRoom(stay, rooms, {fresh=false,sitePromotions=false,paymentMethod}={}) {
   const base = await catalogue();
   const promotionSettings=sitePromotions?await readPromotions():undefined;
   const queries = new Map();
   const results = await Promise.all(rooms.map(({adults,kids,ages}) => {
    const party = {adults,kids,ages:[...ages].sort((a,b)=>a-b)};
    const key = JSON.stringify(party);
-   if(!queries.has(key)) queries.set(key,availability({arrival:stay.arrival,departure:stay.departure,...party},{catalogueView:base,fresh,sitePromotions,promotionSettings}));
+   if(!queries.has(key)) queries.set(key,availability({arrival:stay.arrival,departure:stay.departure,...party},{catalogueView:base,fresh,sitePromotions,promotionSettings,paymentMethod}));
    return queries.get(key);
   }));
   const categories = base.categories.map(category => {

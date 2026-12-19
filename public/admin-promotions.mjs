@@ -2,9 +2,15 @@ import { checkbox, date, esc, field, icon } from "./admin-ui.mjs";
 
 const weekdays = ["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
 const allDays = weekdays.map((_, index) => index);
+const paymentMethods = [
+  ["all", "Pix e cartão"],
+  ["pix", "Somente Pix"],
+  ["credit", "Somente cartão de crédito"],
+];
 
 export function newPromotion() {
-  return { id: "promo-" + crypto.randomUUID(), name:"", active:false, discountBps:0, start:"", end:"", weekdays:[...allDays], exceptions:[] };
+  return { id: "promo-" + crypto.randomUUID(), name:"", active:false, discountBps:0, start:"", end:"",
+    paymentMethod:"all", weekdays:[...allDays], exceptions:[] };
 }
 
 function promotionCard(rule, index) {
@@ -20,6 +26,9 @@ function promotionCard(rule, index) {
         value="${rule.discountBps ? rule.discountBps/100 : ""}" data-path="${path}.discountBps" data-promo-percent></label>
       ${field("Início do período",path+".start",rule.start,{type:"date"})}
       ${field("Fim do período",path+".end",rule.end,{type:"date"})}
+      <label class="editor-field"><span>Forma de pagamento</span><select data-path="${path}.paymentMethod">
+        ${paymentMethods.map(([value,label]) => `<option value="${value}" ${(rule.paymentMethod??"all")===value?"selected":""}>${label}</option>`).join("")}
+      </select></label>
     </div>
     <fieldset class="promo-weekdays">
       <legend>Dias da semana</legend>
@@ -43,7 +52,7 @@ function promotionCard(rule, index) {
 
 export function promotionsMarkup(settings, savebar) {
   return `<form id="editor-form">
-    <p class="muted-copy">O desconto vale para as diárias elegíveis. Se duas regras coincidirem, vale o maior desconto da diária.</p>
+    <p class="muted-copy">O desconto vale para as diárias e formas de pagamento elegíveis. Se duas regras coincidirem, vale o maior desconto da diária.</p>
     <div class="promo-list">${settings.items.map(promotionCard).join("")}</div>
     <div class="modal-actions"><button type="button" class="secondary-button" data-add ${settings.items.length>=30?"disabled":""}>
       ${icon("plus")} Adicionar promoção</button></div>${savebar}

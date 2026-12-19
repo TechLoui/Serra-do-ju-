@@ -7,6 +7,7 @@ import { businessToday } from "../server/assistant-domain.mjs";
 import { createApp } from "../server/app.mjs";
 import { createArtaxBookingClient } from "../server/artax-booking.mjs";
 import { createBookingCatalogue } from "../server/booking-catalogue.mjs";
+import { createBookingContinuation, createContinuationStore } from "../server/booking-continuation.mjs";
 import { createPaymentStore } from "../server/payment-store.mjs";
 import { createRealBooking, createRealBookingStore } from "../server/real-booking.mjs";
 import { applySitePromotions, validatePromotions } from "../server/site-promotions.mjs";
@@ -41,10 +42,11 @@ function fakeArtax() {
 
 test("Promoções validam período, percentual, dias da semana e exceções", () => {
   for(const invalid of [
-    {discountBps:10000},{weekdays:[]},{weekdays:[7]},{exceptions:[stay.departure]},
+    {discountBps:10000},{weekdays:[]},{weekdays:[7]},{exceptions:[stay.departure]},{paymentMethod:"cash"},
     {end:addDays(stay.arrival,-1)},{start:"2027-02-29"},
   ]) assert.throws(()=>settings({...template,...invalid}),/INVALID_PROMOTION/);
   assert.deepEqual(settings({...template,weekdays:[2,1,2]}).items[0].weekdays,[1,2]);
+  assert.equal(settings(template).items[0].paymentMethod,"all");
 });
 
 test("A regra usa as diárias elegíveis, preserva a exceção e aplica o maior desconto sem somar percentuais", async () => {
@@ -72,6 +74,39 @@ test("O período completo usa a tarifa integral e arredonda apenas ao enviar rea
     settings:settings(template),readAvailability:async()=>assert.fail("não precisa cotar diárias")});
   assert.equal(offer.amountCents,131400);
   assert.equal(offer.discountCents,43699);
+});
+
+test("A busca mostra o desconto comum e o checkout recalcula ao alternar Pix e cartão", async () => {
+  const db=fakeFirestore(),artax=fakeArtax(),readBilling=async()=>DEFAULT_INSTALLMENT_POLICY;
+  const catalogue=createBookingCatalogue({
+    artax, readSite:async()=>({rooms:{items:[]}}),
+    readPromotions:async()=>settings(
+      {...template,discountBps:1000},
+      {...template,id:"promo-pix",discountBps:2000,paymentMethod:"pix"},
+      {...template,id:"promo-card",discountBps:1500,paymentMethod:"credit"},
+    ),
+  });
+  const env={BOOKING_REAL_ENABLED:"true"};
+  const realBooking=createRealBooking({
+    store:createRealBookingStore(db),payments:createPaymentStore(db),env,catalogue,readBilling,bookings:{},
+  });
+  const continuation=createBookingContinuation({
+    store:createContinuationStore(db),catalogue,readBilling,realBooking,origin:"https://serra.example",
+  });
+  const draft={...stay,first_name:"Pessoa",last_name:"de Teste",email:"qa@example.com",phone:"62900000000",paymentMethod:"pix"};
+  const selection={roomTypeId:8055,rateplanId:2};
+  const created=await continuation.create({draft,selection});
+  const session=await continuation.claim(new URL(created.url).hash.slice("#continuar=".length));
+  assert.equal((await catalogue.availability(stay,{sitePromotions:true})).offers[0].amountCents,157500);
+  assert.equal((await continuation.view(session)).offer.amountCents,157500);
+  const pix=await continuation.update(session,{draft,selection,document:"12345678909",revision:0,priceForPayment:true});
+  assert.equal(pix.offer.amountCents,140000);
+  const credit=await continuation.update(session,{
+    draft:{...draft,paymentMethod:"credit"},selection,document:"12345678909",revision:pix.revision,priceForPayment:true,
+  });
+  assert.equal(credit.offer.amountCents,148800);
+  await assert.rejects(continuation.quote(session,{expectedAmountCents:140000}),{code:"BOOKING_PRICE_CHANGED"});
+  assert.equal((await continuation.quote(session,{expectedAmountCents:148800})).flow.amountCents,148800);
 });
 
 test("O painel publica com revisão e a consulta com promoção fica restrita ao motor", async () => {
@@ -108,7 +143,7 @@ test("O painel publica com revisão e a consulta com promoção fica restrita ao
 
 test("Duas unidades compartilham o total promocional correto no Artax e no Pix", async () => {
   const db=fakeFirestore(),artax=fakeArtax();
-  let promotions=settings({...template,exceptions:[addDays(stay.arrival,1)]});
+  let promotions=settings({...template,paymentMethod:"pix",exceptions:[addDays(stay.arrival,1)]});
   const catalogue=createBookingCatalogue({artax,readSite:async()=>({rooms:{items:[]}}),
     readPromotions:async()=>promotions});
   const selected={rooms:Array.from({length:2},()=>({adults:1,kids:0,ages:[],roomTypeId:8055,rateplanId:2}))};
