@@ -49,6 +49,7 @@ const permissions = {
     "rooms",
     "settings",
     "billing",
+    "promotions",
     "faq",
     "audit",
     "assistant",
@@ -110,7 +111,10 @@ export function createApi({
   const csrfKey = randomBytes(32),
     attempts = new Map();
   const checkoutConnections=new Map();
-  const bookingCatalogue=createBookingCatalogue({artax:artaxClient,readSite:()=>publicSiteData(services)});
+  const bookingCatalogue=createBookingCatalogue({
+    artax:artaxClient,readSite:()=>publicSiteData(services),
+    readPromotions:()=>services?.readSection ? services.readSection("promotions") : sectionDefault("promotions"),
+  });
   const priceCalendar=createPriceCalendar({catalogue:bookingCatalogue});
   const artaxAdmin = createArtaxAdmin({ env, artax: artaxClient, journal: services?.artaxWrites, budget: artaxBudget });
   const bookingContinuation=continuation||createBookingContinuation({store:services?.continuationStore,catalogue:bookingCatalogue,readBilling:()=>services?services.readSection('billing'):sectionDefault('billing'),origin:env.APP_ORIGIN||'http://localhost:3000'});
@@ -189,8 +193,9 @@ export function createApi({
           if(pathname.endsWith('/calendar')&&req.method==='POST'){checkOrigin(req);return json(req,res,200,await priceCalendar.prices(await body(req,2000)));}
           if(pathname.endsWith('/availability')&&req.method==='POST'){
             checkOrigin(req);const data=await body(req,2000);
-            if(Object.keys(data).length!==1||!Object.hasOwn(data,'stay'))throw fail(400,'BOOKING_INVALID_REQUEST');
-            return json(req,res,200,await bookingCatalogue.availability(data.stay));
+            if(!Object.hasOwn(data,'stay')||Object.keys(data).some(key=>!['stay','sitePromotions'].includes(key))||
+              (Object.hasOwn(data,'sitePromotions')&&typeof data.sitePromotions!=='boolean'))throw fail(400,'BOOKING_INVALID_REQUEST');
+            return json(req,res,200,await bookingCatalogue.availability(data.stay,{sitePromotions:data.sitePromotions!==false}));
           }
           throw fail(405,'METHOD_NOT_ALLOWED');
         }catch(error){return json(req,res,error.status||503,{error:/^(?:BOOKING_|INVALID_|METHOD_|ARTAX_)/.test(error.code||error.message)?error.code||error.message:'BOOKING_UNAVAILABLE'});}

@@ -1,4 +1,4 @@
-import { createWorkspace } from "./admin-workspace.mjs";
+import { createWorkspace } from "./admin-workspace.mjs?v=promocoes";
 const $ = (selector) => document.querySelector(selector);
 let session, config, workspace, toastTimer;
 const errors = {
@@ -69,6 +69,7 @@ const errors = {
   FORBIDDEN: "Seu perfil não tem permissão para esta ação.",
   INVALID_CONTENT:
     "Revise os campos. Verifique textos obrigatórios, limites, contato e números das unidades.",
+  INVALID_PROMOTION: "Confira o percentual, o período, os dias da semana e as datas de exceção.",
   NOT_FOUND: "Este registro não foi encontrado.",
   PAYLOAD_TOO_LARGE: "O conteúdo ultrapassa o limite desta publicação.",
 };

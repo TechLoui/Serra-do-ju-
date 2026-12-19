@@ -67,16 +67,19 @@ export function groupOffer(selection, availability) {
       roomTypeId: group.roomTypeId,
       quantity: group.quantity,
       availableUnits: item.availableUnits,
+      ...(item.discountCents ? { promotionPrice: item.amountCents * group.quantity / 100 } : {}),
       inventoryBefore: Math.max(...availability.roomOffers[rooms.findIndex(room => room.roomTypeId === group.roomTypeId)]
         .filter(offer => Number(offer.roomTypeId) === group.roomTypeId).map(offer => offer.availableUnits)),
       allowedUnits: allowedUnits.map(unit => String(unit.id)),
     };
   });
   const amountCents = lines.reduce((total, item) => total + item.amountCents, 0);
+  const discountCents = lines.reduce((total, item) => total + (item.discountCents || 0), 0);
   const policy = field => [...new Set(lines.map(line => line[field]).filter(Boolean))].join(" ");
   return {
     name: rooms.length + " acomodações",
     amountCents,
+    ...(discountCents ? { discountCents, baseAmountCents: amountCents + discountCents } : {}),
     currency: "BRL",
     cancellationPolicy: policy("cancellationPolicy"),
     prepaymentPolicy: policy("prepaymentPolicy"),

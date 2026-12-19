@@ -10,7 +10,7 @@ import { mountAssistantPanel } from "./assistant-panel.mjs";
 import './scroll-reveals.mjs';
 import { createTestCheckoutUI } from "./checkout-test.mjs";
 import {roomPhotos} from './room-photos.mjs';
-import { canAddRoom, cartDetails, cartMarkup, readRoomParty, roomParty, roomPickerMarkup } from "./room-picker.mjs?v=20261218-etapas";
+import { canAddRoom, cartDetails, cartMarkup, readRoomParty, roomParty, roomPickerMarkup } from "./room-picker.mjs?v=promocoes";
 import {
   rooms,
   addDays,

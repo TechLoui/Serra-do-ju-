@@ -1,0 +1,151 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { addDays } from "../public/domain.mjs";
+import { DEFAULT_INSTALLMENT_POLICY } from "../public/installments.mjs";
+import { businessToday } from "../server/assistant-domain.mjs";
+import { createApp } from "../server/app.mjs";
+import { createArtaxBookingClient } from "../server/artax-booking.mjs";
+import { createBookingCatalogue } from "../server/booking-catalogue.mjs";
+import { createPaymentStore } from "../server/payment-store.mjs";
+import { createRealBooking, createRealBookingStore } from "../server/real-booking.mjs";
+import { applySitePromotions, validatePromotions } from "../server/site-promotions.mjs";
+import { fakeFirestore } from "./helpers/firestore.mjs";
+import { memoryServices } from "./helpers/memory.mjs";
+
+const allDays = [0,1,2,3,4,5,6];
+const stay = { arrival:addDays(businessToday(),2), departure:addDays(businessToday(),5), adults:1,kids:0,ages:[] };
+const template = {
+  id:"promo-period", name:"Temporada", start:stay.arrival, end:addDays(stay.departure,-1),
+  weekdays:allDays, exceptions:[], discountBps:2500, active:true,
+};
+const settings = (...items) => validatePromotions({ revision:0,items });
+const raw = (price, allots=2) => ({8055:{2:{
+  room_type_id:8055,rateplan_id:2,rateplan_name:"Flexível",price,allots,taxes:[],
+}}});
+function fakeArtax() {
+  let stock=2;
+  const rates = new Map([[stay.arrival,500],[addDays(stay.arrival,1),800],[addDays(stay.arrival,2),450]]);
+  return {
+    setStock: value => { stock=value; },
+    roomTypes:async()=>[{id:8055,name:"Varanda",adults_max:2,kids_max:1,party_max:2,units:[{id:101,name:"Varanda (1)"},{id:102,name:"Varanda (2)"}]}],
+    rateplans:async()=>[{id:2,name:"Flexível"}],
+    async availability({arrival,departure}) {
+      if(!stock)return {};
+      let amount=0;
+      for(let day=arrival;day<departure;day=addDays(day,1))amount+=rates.get(day)||500;
+      return raw(amount,stock);
+    },
+  };
+}
+
+test("Promoções validam período, percentual, dias da semana e exceções", () => {
+  for(const invalid of [
+    {discountBps:10000},{weekdays:[]},{weekdays:[7]},{exceptions:[stay.departure]},
+    {end:addDays(stay.arrival,-1)},{start:"2027-02-29"},
+  ]) assert.throws(()=>settings({...template,...invalid}),/INVALID_PROMOTION/);
+  assert.deepEqual(settings({...template,weekdays:[2,1,2]}).items[0].weekdays,[1,2]);
+});
+
+test("A regra usa as diárias elegíveis, preserva a exceção e aplica o maior desconto sem somar percentuais", async () => {
+  const monday="2027-01-04", tuesday="2027-01-05", wednesday="2027-01-06", thursday="2027-01-07";
+  const dates={...stay,arrival:monday,departure:thursday};
+  const rates=new Map([[monday,500],[tuesday,800],[wednesday,450]]);
+  const rules=settings(
+    {...template,start:monday,end:wednesday,weekdays:[1,2],exceptions:[tuesday]},
+    {...template,id:"promo-extra",start:wednesday,end:thursday,discountBps:1000},
+    {...template,id:"promo-overlap",start:monday,end:monday,discountBps:2000},
+  );
+  const offer={id:"8055:2",amountCents:175000};
+  const readAvailability=({arrival})=>Promise.resolve(raw(rates.get(arrival)));
+  const [discounted]=await applySitePromotions({offers:[offer],stay:dates,settings:rules,readAvailability});
+  assert.equal(discounted.amountCents,158000);
+  assert.equal(discounted.discountCents,17000);
+  const [inconsistent]=await applySitePromotions({
+    offers:[offer],stay:dates,settings:rules,readAvailability:async()=>raw(1),
+  });
+  assert.deepEqual(inconsistent,offer);
+});
+
+test("O período completo usa a tarifa integral e arredonda apenas ao enviar reais inteiros ao Artax", async () => {
+  const [offer]=await applySitePromotions({offers:[{id:"8055:2",amountCents:175099}],stay,
+    settings:settings(template),readAvailability:async()=>assert.fail("não precisa cotar diárias")});
+  assert.equal(offer.amountCents,131400);
+  assert.equal(offer.discountCents,43699);
+});
+
+test("O painel publica com revisão e a consulta com promoção fica restrita ao motor", async () => {
+  const artax=fakeArtax(), services=memoryServices(), env={NODE_ENV:"test"};
+  const server=await createApp({services,artaxClient:artax,env});
+  server.listen(0,"127.0.0.1");
+  await once(server,"listening");
+  const origin="http://127.0.0.1:"+server.address().port;
+  env.APP_ORIGIN=origin;
+  let cookie="",csrf="";
+  const request=(path,method="GET",payload)=>fetch(origin+path,{method,
+    headers:{Origin:origin,Cookie:cookie,"X-CSRF-Token":csrf,"Content-Type":"application/json"},
+    ...(payload===undefined?{}:{body:JSON.stringify(payload)}),
+  });
+  try{
+    assert.equal((await request("/api/admin/promotions")).status,401);
+    const auth=await request("/api/auth/session","POST",{idToken:"test-id-token"});
+    cookie=auth.headers.get("set-cookie").split(";")[0];
+    csrf=(await (await request("/api/auth/session")).json()).csrf;
+    const input=settings(template);
+    assert.equal((await request("/api/admin/promotions","PUT",input)).status,200);
+    assert.equal((await request("/api/admin/promotions","PUT",input)).status,409);
+    const [site,base]=await Promise.all([{}, {sitePromotions:false}].map(async options=>
+      (await request("/api/booking/availability","POST",{stay,...options})).json()));
+    assert.equal(site.offers[0].amountCents,131300);
+    assert.equal(base.offers[0].amountCents,175000);
+    services.user.role="editor";
+    assert.equal((await request("/api/admin/promotions")).status,403);
+  }finally{
+    server.closeAllConnections();
+    await new Promise(resolve=>server.close(resolve));
+  }
+});
+
+test("Duas unidades compartilham o total promocional correto no Artax e no Pix", async () => {
+  const db=fakeFirestore(),artax=fakeArtax();
+  let promotions=settings({...template,exceptions:[addDays(stay.arrival,1)]});
+  const catalogue=createBookingCatalogue({artax,readSite:async()=>({rooms:{items:[]}}),
+    readPromotions:async()=>promotions});
+  const selected={rooms:Array.from({length:2},()=>({adults:1,kids:0,ages:[],roomTypeId:8055,rateplanId:2}))};
+  const draft={...stay,adults:2,first_name:"Pessoa",last_name:"de Teste",email:"qa@example.com",phone:"62900000000",paymentMethod:"pix"};
+  const env={BOOKING_REAL_ENABLED:"true",CIELO_MERCHANT_ID:"test",CIELO_MERCHANT_KEY:"test",ARTAX_PRIVATE_API_KEY:"test"};
+  let booking, pixCents;
+  const client=createArtaxBookingClient({env,fetchImpl:async(url,init)=>{
+    if(url.endsWith("/booking/create")){
+      booking=JSON.parse(init.body);
+      artax.setStock(0);
+      return Response.json({booking_id:90});
+    }
+    return Response.json({booking_id:90,status:1,checkin:stay.arrival,checkout:stay.departure,total_reservation:booking.room_units[8055].price,
+      total_paid:0,holder_guest:{name:"Pessoa de Teste"},comment:booking.comment,rooms:[{unit_id:101},{unit_id:102}]});
+  }});
+  const motor=createRealBooking({
+    store:createRealBookingStore(db),payments:createPaymentStore(db),env,catalogue,
+    bookings:{create:client.create, detail:client.detail},readBilling:async()=>DEFAULT_INSTALLMENT_POLICY,
+    pix:{async create(request){
+      pixCents=request.amountCents;
+      return {id:"11111111-1111-4111-8111-111111111111",pix:"SIMULADO",expiresAt:Date.now()+1800000};
+    }},
+  });
+  const quote=(source,expectedAmountCents)=>motor.quote({source,expectedAmountCents,draft,selection:selected,document:"12345678909",owner:"test"});
+  assert.equal((await quote("whatsapp")).amountCents,350000);
+  await assert.rejects(quote("motor",350000),{code:"BOOKING_PRICE_CHANGED"});
+  const stale=await quote("motor",302600);
+  const activePromotions=promotions;
+  promotions=settings({...template,active:false});
+  await assert.rejects(motor.reserve(stale.id,"test",{acceptedTerms:true}),{code:"BOOKING_PRICE_CHANGED"});
+  assert.equal(booking,undefined);
+  assert.equal(pixCents,undefined);
+  promotions=activePromotions;
+  const flow=await quote("motor",302600);
+  assert.equal(flow.offer.discountCents,47400);
+  assert.equal((await motor.reserve(flow.id,"test",{acceptedTerms:true})).state,"booking_registered");
+  assert.deepEqual(booking.room_units, {8055:{quantity:2,adults:1,kids:0,ages:[],price:3026}});
+  assert.equal((await motor.generatePix(flow.id,"test")).state,"pix_ready");
+  assert.equal(pixCents,302600);
+});

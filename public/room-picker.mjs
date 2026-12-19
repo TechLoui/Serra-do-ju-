@@ -34,13 +34,15 @@ export function restoreRoomCart(state) {
 export function cartDetails(cart) {
   const rooms = [];
   let total = 0;
+  let savings = 0;
   for (const { offer, quantity, party } of cart.values()) {
     for (let index = 0; index < quantity; index++) rooms.push({
       ...party, roomTypeId: Number(offer.roomTypeId), rateplanId: Number(offer.rateplanId),
     });
     total += quantity * offer.amountCents;
+    savings += quantity * (offer.discountCents || 0);
   }
-  return { rooms, total, adults: rooms.reduce((sum, room) => sum + room.adults, 0), kids: rooms.reduce((sum, room) => sum + room.kids, 0) };
+  return { rooms, total, savings, adults: rooms.reduce((sum, room) => sum + room.adults, 0), kids: rooms.reduce((sum, room) => sum + room.kids, 0) };
 }
 
 export function canAddRoom(cart, offer, party) {
@@ -59,6 +61,7 @@ function roomQuantity(offer, cart, data, party) {
   const name = esc(offer.name + " · " + offer.rateplanName);
   return `<div class="booking-room-rate">
     <div><strong>${money(offer.amountCents)}</strong><small>${esc(offer.rateplanName)} · por quarto na estadia</small>
+      ${offer.discountCents ? `<small class="room-promotion"><s aria-label="Tarifa original">${money(offer.baseAmountCents)}</s> · Economia de ${money(offer.discountCents)}</small>` : ""}
       ${selected ? `<small class="room-line-total">${esc(partyLabel(selected.party,true))} por quarto · ${money(offer.amountCents * quantity)}</small>` : ""}</div>
     <div class="room-quantity" role="group" aria-label="Quantidade de ${name}">
       <button type="button" data-cart-delta="-1" data-cart-rate="${esc(offer.id)}" aria-label="Remover quarto de ${name}" ${quantity ? "" : "disabled"}>−</button>
@@ -94,9 +97,10 @@ export function roomPickerMarkup({ data, catalogue, cart, party, error = "" }) {
 }
 
 export function cartMarkup(cart, { actions = false } = {}) {
-  const { rooms, total } = cartDetails(cart);
+  const { rooms, total, savings } = cartDetails(cart);
   return `<div class="room-cart" aria-label="Resumo dos quartos">
     <div class="room-cart-total" role="status"><span>${rooms.length === 1 ? "1 quarto" : rooms.length + " quartos"}</span><strong>${rooms.length ? money(total) : "Total da estadia"}</strong></div>
+    ${savings ? `<small class="room-promotion">Economia total de ${money(savings)}</small>` : ""}
     ${actions ? `<button class="primary" data-continue-cart ${rooms.length ? "" : "disabled"}>Continuar para meus dados ↗</button>`
       : `<ol class="booking-room-breakdown">${[...cart.values()].map(({offer,quantity})=>`<li><span>${quantity} × ${esc(offer.name)}</span><strong>${money(quantity*offer.amountCents)}</strong></li>`).join("")}</ol>`}
   </div>`;

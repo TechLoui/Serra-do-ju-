@@ -104,7 +104,10 @@ export async function createApp({
   const artaxBudget = createArtaxBudget();
   const artax = artaxClient || createArtaxClient({ env, budget: artaxBudget, maxRequestsPerMinute: 90 }),
     piria = piriaClient || createPiriaClient({ env });
-  const catalogue=createBookingCatalogue({artax,readSite:()=>publicSiteData(services)}),readBilling=()=>services?services.readSection('billing'):sectionDefault('billing');
+  const catalogue=createBookingCatalogue({
+    artax,readSite:()=>publicSiteData(services),
+    readPromotions:()=>services?.readSection ? services.readSection("promotions") : sectionDefault("promotions"),
+  }),readBilling=()=>services?services.readSection('billing'):sectionDefault('billing');
   const bookingsClient = createArtaxBookingClient({ env, budget: artaxBudget });
   const realBooking=realBookingService||createRealBooking({store:services?.realBookingStore,payments:services?.paymentStore,customers:services?.customers,catalogue,readBilling,bookings:bookingsClient,pix:createPixClient({env}),cielo:createCieloClient({env}),env});
   const continuation=createBookingContinuation({store:services?.continuationStore,catalogue,readBilling,realBooking,origin:env.APP_ORIGIN||'http://localhost:3000'});

@@ -1,4 +1,5 @@
 import { billingMarkup, updateBillingPreview } from "./admin-billing.mjs";
+import { newPromotion, promotionsMarkup } from "./admin-promotions.mjs";
 import { organizeEditor, mergeUploadedMedia } from "./admin-editor-flow.mjs";
 import { createAdminFlow } from "./admin-flow.mjs";
 import {
@@ -16,7 +17,7 @@ import {
   calendarDay,
   currency,
   downloadCsv,
-} from "./admin-ui.mjs";
+} from "./admin-ui.mjs?v=promocoes";
 import { uploadMarkup, bindUploader, fileSize } from "./admin-upload.mjs";
 import { dashboardMarkup } from "./admin-dashboard.mjs";
 import { mountAdminAssistant } from "./admin-assistant.mjs";
@@ -32,6 +33,7 @@ const editorSections = [
   "settings",
   "faq",
   "billing",
+  "promotions",
 ];
 const roleNames = {
   admin: "Administrador",
@@ -495,10 +497,12 @@ export function createWorkspace({
         faq: "Respostas que acolhem.",
         settings: "Tudo bem combinado.",
         billing: "Cada escolha, bem combinada.",
+        promotions: "Promoções do site",
       }[tab],
       {
         billing:
           "Defina parcelas e juros com clareza. Simule e confira antes de publicar.",
+        promotions: "Configure descontos sobre as tarifas do Artax para as reservas feitas no site.",
         content: "Edite a abertura e acompanhe a prévia antes de publicar.",
         gallery:
           "Escolha o que aparece, organize os ambientes e cuide dos detalhes.",
@@ -516,6 +520,7 @@ export function createWorkspace({
           faq: "/#pousada",
           settings: "/#contato",
           billing: "/#planejar",
+          promotions: "/reserva",
         }[tab] +
         '" class="secondary-button" target="_blank" rel="noopener">' +
         icon("external") +
@@ -532,8 +537,14 @@ export function createWorkspace({
         faq: faqEditor,
         settings: settingsEditor,
         billing: billingEditor,
+        promotions: () => promotionsMarkup(draft, savebar()),
       }[tab]();
     bindEditor();
+    if (tab === "promotions") {
+      editorFlow = null;
+      setDirty();
+      return;
+    }
     if (tab === "rooms") validateRoomFields();
     if (tab === "billing") {
       updateBillingPreview(page, draft);
@@ -565,9 +576,23 @@ export function createWorkspace({
       publish();
     });
     page.oninput = (e) => {
+      if (e.target.matches("[data-promo-weekday]")) {
+        const rule = draft.items[Number(e.target.dataset.promoIndex)];
+        const day = Number(e.target.dataset.promoWeekday);
+        rule.weekdays = e.target.checked ? [...rule.weekdays,day].sort() : rule.weekdays.filter(value=>value!==day);
+        setDirty();
+        return;
+      }
       const input = e.target.closest("[data-path]");
       if (!input) return;
       let value = input.type === "checkbox" ? input.checked : input.value;
+      if (input.hasAttribute("data-promo-percent")) value=Math.round(Number(input.value)*100);
+      if (tab === "promotions" && /\.(start|end)$/.test(input.dataset.path)) {
+        const rule=draft.items[Number(input.dataset.path.split(".")[1])];
+        const dateInput=input.closest(".promo-card").querySelector("[data-promo-exception-input]");
+        dateInput.min=input.dataset.path.endsWith(".start")?value:rule.start;
+        dateInput.max=input.dataset.path.endsWith(".end")?value:rule.end;
+      }
       if (input.dataset.path.endsWith(".units"))
         value = input.value
           .split(/[,;\s]+/)
@@ -903,7 +928,7 @@ export function createWorkspace({
       if (editorSections.includes(tab)) {
         const [value] = await Promise.all([
           api("admin/" + tab),
-          catalogueData(),
+          tab === "promotions" ? null : catalogueData(),
         ]);
         if (token !== request) return;
         edit(value);
@@ -1064,6 +1089,30 @@ export function createWorkspace({
       return;
     }
     if (b.hasAttribute("data-publish")) return publish();
+    if (b.hasAttribute("data-promo-preset")) {
+      const card=b.closest(".promo-card");
+      const rule=draft.items[Number(b.dataset.promoIndex)];
+      rule.weekdays=b.dataset.promoPreset==="all"?[0,1,2,3,4,5,6]:[1,2,3,4,5];
+      for(const input of card.querySelectorAll("[data-promo-weekday]"))
+        input.checked=rule.weekdays.includes(Number(input.dataset.promoWeekday));
+      setDirty();
+      return;
+    }
+    if (b.hasAttribute("data-promo-exception-add")) {
+      const rule=draft.items[Number(b.dataset.promoIndex)];
+      const input=b.closest(".promo-card").querySelector("[data-promo-exception-input]");
+      if(!input.value || !rule.start || !rule.end || !input.reportValidity())
+        return notice("Escolha uma data de exceção dentro do período.");
+      if(!rule.exceptions.includes(input.value)) rule.exceptions=[...rule.exceptions,input.value].sort();
+      renderEditor();
+      return;
+    }
+    if (b.hasAttribute("data-promo-exception-remove")) {
+      const rule=draft.items[Number(b.dataset.promoIndex)];
+      rule.exceptions=rule.exceptions.filter(day=>day!==b.dataset.promoExceptionRemove);
+      renderEditor();
+      return;
+    }
     if (b.hasAttribute("data-discard")) {
       if (await mayLeave()) {
         draft = structuredClone(loaded);
@@ -1086,6 +1135,12 @@ export function createWorkspace({
       });
     }
     if (b.hasAttribute("data-add")) {
+      if (tab === "promotions" && draft.items.length < 30) {
+        draft.items.push(newPromotion());
+        renderEditor();
+        $$(".promo-card input[type=text]",page).at(-1)?.focus();
+        return;
+      }
       if (tab === "rooms" && draft.items.length < 12)
         draft.items.push({
           id: "r-" + crypto.randomUUID(),

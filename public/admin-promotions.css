@@ -1,0 +1,15 @@
+.promo-list { display: grid; gap: 18px; }
+.promo-card .editor-card-head { align-items: center; gap: 12px; margin-bottom: 16px; }
+.promo-card h2 { margin: 0; font-size: 1.25rem; }
+.promo-weekdays { border: 0; margin: 18px 0; padding: 0; min-width: 0; }
+.promo-weekdays legend { font-weight: 700; margin-bottom: 7px; }
+.promo-presets, .promo-checks, .promo-exception-list { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.promo-presets { margin-bottom: 10px; }
+.promo-checks .editor-check { display: flex; align-items: center; margin: 0; }
+.promo-exception { display: grid; grid-template-columns: minmax(0, 190px) auto; align-items: end; justify-content: start; gap: 10px; }
+.promo-exception .editor-field { margin: 0; }
+.promo-exception-list { margin: 10px 0 16px; }
+@media (max-width: 480px) {
+  .promo-exception { grid-template-columns: 1fr; }
+  .promo-card .editor-card-head { flex-wrap: wrap; }
+}

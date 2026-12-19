@@ -43,7 +43,7 @@ const documentTypes = new Set([
   "cnpj",
 ]);
 export function artaxBookingPayload(
-  { stay, guest, selection, requiredGuestFields = [], comment, couponCode },
+  { stay, guest, selection, requiredGuestFields = [], comment, couponCode, categoryPrices = {} },
   { today = businessToday() } = {},
 ) {
   const period = checkedStay(stay, today);
@@ -65,6 +65,11 @@ export function artaxBookingPayload(
     rateplanId = groups[0].rateplanId;
     roomUnits = Object.fromEntries(groups.map(({ roomTypeId, quantity, adults, kids, ages }) =>
       [String(roomTypeId), { quantity, adults, kids, ages }]));
+  }
+  for (const [id, price] of Object.entries(categoryPrices)) {
+    if (!Object.hasOwn(roomUnits, id) || !Number.isSafeInteger(price) || price <= 0)
+      throw new Error("ARTAX_INVALID_BOOKING_PRICE");
+    roomUnits[id].price = price;
   }
   const holder = {
     first_name: String(guest?.first_name || "").trim(),
@@ -111,7 +116,7 @@ export function artaxBookingPayload(
     guest: holder,
     room_units: roomUnits,
   };
-  // Sem preço vindo do navegador: a API utiliza o tarifário da propriedade.
+  // Fora das categorias com promoção calculada no servidor, o Artax usa o tarifário.
   if (comment?.trim()) payload.comment = comment.trim().slice(0, 500);
   if (couponCode?.trim()) {
     const code = couponCode.trim().toUpperCase();

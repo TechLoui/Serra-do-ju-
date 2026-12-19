@@ -47,7 +47,8 @@ export function createBookingContinuation({store,catalogue,readBilling,realBooki
    const flow=record.flowId&&realBooking?await realBooking.get(record.flowId,record.id):null,ready=realBooking?.readiness();
    let availability=null,availabilityError=false;
    if(!flow&&!validateStay(stay)){
-    try{availability=selection?.rooms?await catalogue.availabilityByRoom(stay,selection.rooms):await catalogue.availability(stay);}
+    const options={sitePromotions:record.source==='motor'};
+    try{availability=selection?.rooms?await catalogue.availabilityByRoom(stay,selection.rooms,options):await catalogue.availability(stay,options);}
     catch{availabilityError=true;}
    }
    let offer=flow?.offer||availability?.offers.find(o=>String(o.roomTypeId)===String(selection?.roomTypeId)&&String(o.rateplanId)===String(selection?.rateplanId))||null;
@@ -64,7 +65,7 @@ export function createBookingContinuation({store,catalogue,readBilling,realBooki
    validateRoomSelection(selection,clean);
    await store.update(cookie,revision,{draft:clean,selection,document:document.trim(),birthDate:birthDate===undefined?(record.birthDate||''):validateBirthDate(birthDate),flowId:null});return this.view(cookie);
   },
-  async quote(cookie){if(!realBooking)throw fail('BOOKING_NOT_ENABLED',503);const record=await store.get(cookie);if(!record.flowId){const flow=await realBooking.quote({draft:record.draft,document:record.document,birthDate:record.birthDate||'',selection:record.selection,owner:record.id,source:record.source});await store.attachFlow(cookie,flow.id,record.revision);}return this.view(cookie);},
+  async quote(cookie,{expectedAmountCents}={}){if(!realBooking)throw fail('BOOKING_NOT_ENABLED',503);const record=await store.get(cookie);if(!record.flowId){const flow=await realBooking.quote({draft:record.draft,document:record.document,birthDate:record.birthDate||'',selection:record.selection,owner:record.id,source:record.source,expectedAmountCents});await store.attachFlow(cookie,flow.id,record.revision);}return this.view(cookie);},
   async pay(cookie,{acceptedTerms}){if(!realBooking)throw fail('BOOKING_NOT_ENABLED',503);const record=await store.get(cookie);if(!record.flowId)throw fail('BOOKING_QUOTE_REQUIRED',409);let flow=await realBooking.reserve(record.flowId,record.id,{acceptedTerms});if(flow.state==='booking_registered'&&record.draft.paymentMethod==='pix')flow=await realBooking.generatePix(record.flowId,record.id);return this.view(cookie);},
   async refresh(cookie){const record=await store.get(cookie);if(record.flowId&&realBooking)await realBooking.refresh(record.flowId,record.id);return this.view(cookie);},
  };
@@ -100,8 +101,11 @@ export function createContinuationRoutes({continuation,env,readBody,checkOrigin}
    }
    if(['/api/booking/continuation/quote','/api/booking/continuation/pay','/api/booking/continuation/refresh'].includes(path)&&req.method==='POST'){
     if(!same(req.headers['x-booking-csrf'],csrf(c||'')))throw fail('INVALID_CSRF',403);
-    const data=await readBody(req,1000);if(Object.keys(data).some(k=>path.endsWith('/pay')?k!=='acceptedTerms':true))throw fail('CONTINUATION_INVALID_REQUEST');
-    const result=path.endsWith('/quote')?await continuation.quote(c):path.endsWith('/pay')?await continuation.pay(c,data):await continuation.refresh(c);
+    const data=await readBody(req,1000);
+    const allowed=path.endsWith('/pay')?['acceptedTerms']:path.endsWith('/quote')?['expectedAmountCents']:[];
+    if(Object.keys(data).some(key=>!allowed.includes(key))||
+      (Object.hasOwn(data,'expectedAmountCents')&&(!Number.isSafeInteger(data.expectedAmountCents)||data.expectedAmountCents<1)))throw fail('CONTINUATION_INVALID_REQUEST');
+    const result=path.endsWith('/quote')?await continuation.quote(c,data):path.endsWith('/pay')?await continuation.pay(c,data):await continuation.refresh(c);
     res.setHeader('Set-Cookie',`${name}=${c}; Path=/; HttpOnly; SameSite=Strict; Max-Age=7200${secure?'; Secure':''}`);
     return json(req,res,200,{...result,csrf:csrf(c)}),true;
    }

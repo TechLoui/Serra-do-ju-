@@ -79,6 +79,8 @@
 .room-quantity button:focus-visible { outline-offset: -4px; }
 .room-quantity button:disabled { opacity: .5; cursor: default; }
 .room-line-total { color: #526344; font-weight: 650; }
+.room-promotion { color: #465e38; font-weight: 650; }
+.room-promotion s { font-weight: 400; }
 .room-cart-total { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; }
 .room-cart-total strong { font-size: 1.12rem; }
 .room-picker-actions { justify-content: space-between; }

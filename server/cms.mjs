@@ -1,4 +1,5 @@
 import { validateInstallmentPolicy } from "../public/installments.mjs";
+import { emptyPromotions, validatePromotions } from "./site-promotions.mjs";
 import { readFile } from "node:fs/promises";
 const [defaults, manifest, films] = await Promise.all(
   ["site-defaults.json", "gallery.json", "videos.json"].map(async (file) =>
@@ -14,6 +15,7 @@ export const sections = [
   "settings",
   "faq",
   "billing",
+  "promotions",
 ];
 export const sectionLabels = {
   content: "Abertura do site",
@@ -22,6 +24,7 @@ export const sectionLabels = {
   settings: "Informações da pousada",
   billing: "Parcelamento",
   faq: "Perguntas frequentes",
+  promotions: "Promoções",
 };
 export const mediaCatalog = [
   ...[
@@ -92,6 +95,7 @@ export function catalogMaps(assets = []) {
 }
 export function sectionDefault(section, assets = []) {
   if (!sections.includes(section)) throw new Error("INVALID_SECTION");
+  if (section === "promotions") return emptyPromotions();
   const value = structuredClone(
     section === "gallery" ? defaultGallery : defaults[section],
   );
@@ -157,6 +161,7 @@ function unique(values) {
   if (new Set(values).size !== values.length) invalid();
 }
 export function validateSection(section, value, assets = []) {
+  if (section === "promotions") return validatePromotions(value);
   if (!value || !Number.isSafeInteger(value.revision) || value.revision < 0)
     invalid();
   const revision = value.revision;
