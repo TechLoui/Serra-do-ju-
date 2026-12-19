@@ -12,18 +12,28 @@ export function validatePromotions(value) {
   const items = value.items.map(rule => {
     if (!rule || typeof rule.id !== "string" || !/^promo-[a-z0-9-]{1,50}$/.test(rule.id) || ids.has(rule.id) ||
         typeof rule.name !== "string" || !rule.name.trim() || rule.name.length > 80 ||
-        typeof rule.active !== "boolean" || !Number.isSafeInteger(rule.discountBps) ||
-        rule.discountBps < 1 || rule.discountBps > 9999 ||
+        typeof rule.active !== "boolean" ||
         (rule.paymentMethod !== undefined && !promotionMethods.has(rule.paymentMethod)) ||
-        !parseDate(rule.start) || !parseDate(rule.end) || rule.start > rule.end ||
+        !parseDate(rule.start) || !parseDate(rule.end) || rule.start > rule.end) invalid();
+    ids.add(rule.id);
+    const common = {
+      id: rule.id, name: rule.name.trim(), active: rule.active,
+      start: rule.start, end: rule.end, paymentMethod: rule.paymentMethod ?? "all",
+    };
+    if (rule.type === "fixed") {
+      if (rule.start === rule.end || !Number.isSafeInteger(rule.roomTypeId) || rule.roomTypeId < 1 ||
+          !Number.isSafeInteger(rule.fixedAmountCents) || rule.fixedAmountCents < 100 ||
+          rule.fixedAmountCents > 100000000 || rule.fixedAmountCents % 100 !== 0) invalid();
+      return { ...common, type: "fixed", roomTypeId: rule.roomTypeId, fixedAmountCents: rule.fixedAmountCents };
+    }
+    if ((rule.type !== undefined && rule.type !== "percentage") ||
+        !Number.isSafeInteger(rule.discountBps) || rule.discountBps < 1 || rule.discountBps > 9999 ||
         !Array.isArray(rule.weekdays) || !rule.weekdays.length || rule.weekdays.length > 7 ||
         rule.weekdays.some(day => !Number.isInteger(day) || day < 0 || day > 6) ||
         !Array.isArray(rule.exceptions) || rule.exceptions.length > 366 ||
         rule.exceptions.some(day => !parseDate(day) || day < rule.start || day > rule.end)) invalid();
-    ids.add(rule.id);
     return {
-      id: rule.id, name: rule.name.trim(), active: rule.active, discountBps: rule.discountBps,
-      start: rule.start, end: rule.end, paymentMethod: rule.paymentMethod ?? "all",
+      ...common, discountBps: rule.discountBps,
       weekdays: [...new Set(rule.weekdays)].sort(),
       exceptions: [...new Set(rule.exceptions)].sort(),
     };
@@ -31,9 +41,7 @@ export function validatePromotions(value) {
   return { revision: value.revision, items };
 }
 
-function periodsForStay(stay, settings, paymentMethod) {
-  const rules = settings.items.filter(rule => rule.active && rule.start < stay.departure && rule.end >= stay.arrival &&
-    (!rule.paymentMethod || rule.paymentMethod === "all" || rule.paymentMethod === paymentMethod));
+function periodsForStay(stay, rules) {
   if (!rules.length) return [];
   const periods = [];
   for (let day = stay.arrival; day < stay.departure; day = addDays(day, 1)) {
@@ -55,8 +63,17 @@ export function artaxAmount(value) {
 
 export async function applySitePromotions({ offers, stay, settings, readAvailability, fresh, paymentMethod }) {
   if (!offers.length || !settings?.items?.length) return offers;
-  const periods = periodsForStay(stay, settings, paymentMethod);
-  if (!periods.length) return offers;
+  const rules = settings.items.filter(rule => rule.active && rule.start < stay.departure && rule.end >= stay.arrival &&
+    (!rule.paymentMethod || rule.paymentMethod === "all" || rule.paymentMethod === paymentMethod));
+  const periods = periodsForStay(stay, rules.filter(rule => rule.type !== "fixed"));
+  const fixedPrices = new Map();
+  for (const rule of rules) {
+    if (rule.type === "fixed" && rule.start === stay.arrival && rule.end === stay.departure) {
+      const cheaper = Math.min(rule.fixedAmountCents, fixedPrices.get(rule.roomTypeId) ?? Infinity);
+      fixedPrices.set(rule.roomTypeId, cheaper);
+    }
+  }
+  if (!periods.length && !fixedPrices.size) return offers;
   const totals = [];
   if (periods.length > 1) {
     for (const {arrival, departure} of periods) {
@@ -67,13 +84,16 @@ export async function applySitePromotions({ offers, stay, settings, readAvailabi
     }
   }
   return offers.map(offer => {
-    const amounts = totals.length ? totals.map(values => values.get(offer.id)) : [offer.amountCents];
-    if (amounts.some(value => !Number.isSafeInteger(value) || value <= 0) ||
-        amounts.reduce((sum, value) => sum + value, 0) !== offer.amountCents) return offer;
-    const final = amounts.reduce((sum, value, index) => sum + value * (10000 - periods[index].bps), 0);
-    // O Artax recebe preços de categoria em reais inteiros. Arredondar para cima
-    // conserva o limite do desconto configurado e produz o mesmo total no Pix.
-    const amountCents = Math.ceil(final / 1000000) * 100;
+    let amountCents = Math.min(offer.amountCents, fixedPrices.get(offer.roomTypeId) ?? Infinity);
+    if (periods.length) {
+      const amounts = totals.length ? totals.map(values => values.get(offer.id)) : [offer.amountCents];
+      if (amounts.every(value => Number.isSafeInteger(value) && value > 0) &&
+          amounts.reduce((sum, value) => sum + value, 0) === offer.amountCents) {
+        const final = amounts.reduce((sum, value, index) => sum + value * (10000 - periods[index].bps), 0);
+        // O Artax aceita um preço de categoria em reais inteiros.
+        amountCents = Math.min(amountCents, Math.ceil(final / 1000000) * 100);
+      }
+    }
     if (amountCents >= offer.amountCents) return offer;
     return { ...offer, amountCents, baseAmountCents: offer.amountCents, discountCents: offer.amountCents - amountCents };
   });

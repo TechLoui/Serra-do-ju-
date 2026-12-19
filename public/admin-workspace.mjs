@@ -1,5 +1,5 @@
 import { billingMarkup, updateBillingPreview } from "./admin-billing.mjs";
-import { newPromotion, promotionsMarkup } from "./admin-promotions.mjs?v=promocoes-pagamento";
+import { newPromotion, promotionsMarkup } from "./admin-promotions.mjs?v=promocoes-valor-fixo";
 import { organizeEditor, mergeUploadedMedia } from "./admin-editor-flow.mjs";
 import { createAdminFlow } from "./admin-flow.mjs";
 import {
@@ -75,6 +75,7 @@ export function createWorkspace({
     dirty = false,
     request = 0,
     catalogue,
+    promotionCategories = [],
     records = [],
     filtered = [],
     selected = new Set(),
@@ -542,7 +543,7 @@ export function createWorkspace({
         faq: faqEditor,
         settings: settingsEditor,
         billing: billingEditor,
-        promotions: () => promotionsMarkup(draft, savebar()),
+        promotions: () => promotionsMarkup(draft, savebar(), promotionCategories),
       }[tab]();
     bindEditor();
     if (tab === "promotions") {
@@ -591,12 +592,23 @@ export function createWorkspace({
       const input = e.target.closest("[data-path]");
       if (!input) return;
       let value = input.type === "checkbox" ? input.checked : input.value;
-      if (input.hasAttribute("data-promo-percent")) value=Math.round(Number(input.value)*100);
+      if (input.hasAttribute("data-promo-percent") || input.hasAttribute("data-promo-price")) value=Math.round(Number(input.value)*100);
+      if (input.hasAttribute("data-promo-category")) value=Number(input.value);
+      if (input.hasAttribute("data-promo-type")) {
+        const index=Number(input.dataset.path.split(".")[1]);
+        const rule=draft.items[index];
+        Object.assign(rule,{type:value,weekdays:rule.weekdays??[0,1,2,3,4,5,6],exceptions:rule.exceptions??[]});
+        renderEditor();
+        $(`.promo-card [data-path="items.${index}.type"]`,page)?.focus();
+        return;
+      }
       if (tab === "promotions" && /\.(start|end)$/.test(input.dataset.path)) {
         const rule=draft.items[Number(input.dataset.path.split(".")[1])];
         const dateInput=input.closest(".promo-card").querySelector("[data-promo-exception-input]");
-        dateInput.min=input.dataset.path.endsWith(".start")?value:rule.start;
-        dateInput.max=input.dataset.path.endsWith(".end")?value:rule.end;
+        if(dateInput){
+          dateInput.min=input.dataset.path.endsWith(".start")?value:rule.start;
+          dateInput.max=input.dataset.path.endsWith(".end")?value:rule.end;
+        }
       }
       if (input.dataset.path.endsWith(".units"))
         value = input.value
@@ -931,11 +943,12 @@ export function createWorkspace({
       '<div class="workspace-loading" role="status"><span></span>Preparando seu espaço…</div>';
     try {
       if (editorSections.includes(tab)) {
-        const [value] = await Promise.all([
+        const [value, bookingCatalogue] = await Promise.all([
           api("admin/" + tab),
-          tab === "promotions" ? null : catalogueData(),
+          tab === "promotions" ? api("booking/catalogue").catch(() => null) : catalogueData(),
         ]);
         if (token !== request) return;
+        if (tab === "promotions") promotionCategories = bookingCatalogue?.categories || [];
         edit(value);
         renderEditor();
       } else if (tab === "overview") {

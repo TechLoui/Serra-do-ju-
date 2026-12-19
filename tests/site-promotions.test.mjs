@@ -76,6 +76,24 @@ test("O período completo usa a tarifa integral e arredonda apenas ao enviar rea
   assert.equal(offer.discountCents,43699);
 });
 
+test("Valor fixo só é oferecido para o quarto, as datas exatas e o pagamento configurados", async () => {
+  const rule={...template,type:"fixed",roomTypeId:8055,fixedAmountCents:500,start:stay.arrival,end:stay.departure,paymentMethod:"credit"};
+  const offers=[{id:"8055:2",roomTypeId:8055,amountCents:46500},{id:"8056:2",roomTypeId:8056,amountCents:54000}];
+  const quote=(paymentMethod, dates=stay, available=offers)=>applySitePromotions({
+    offers:available, stay:dates, settings:settings(rule), paymentMethod,
+    readAvailability:async()=>assert.fail("O preço fixo usa apenas a disponibilidade do período"),
+  });
+  const [promo,other]=await quote("credit");
+  assert.equal(promo.amountCents,500);
+  assert.equal(promo.discountCents,46000);
+  assert.deepEqual(other,offers[1]);
+  assert.deepEqual(await quote("pix"),offers);
+  assert.deepEqual(await quote(undefined),offers);
+  assert.deepEqual(await quote("credit",{...stay,departure:addDays(stay.departure,1)}),offers);
+  assert.deepEqual(await quote("credit",stay,[]),[]);
+  assert.throws(()=>settings({...rule,fixedAmountCents:505}),/INVALID_PROMOTION/);
+});
+
 test("A busca mostra o desconto comum e o checkout recalcula ao alternar Pix e cartão", async () => {
   const db=fakeFirestore(),artax=fakeArtax(),readBilling=async()=>DEFAULT_INSTALLMENT_POLICY;
   const catalogue=createBookingCatalogue({
