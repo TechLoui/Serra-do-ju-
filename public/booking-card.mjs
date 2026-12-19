@@ -8,7 +8,7 @@ const fail = code => Object.assign(new Error(code), { code });
 export function cardFields(plan) {
   return `<fieldset class="booking-card-fields form-grid" data-card-fields>
     <legend>Dados do cartão</legend>
-    <label class="full">Nome impresso no cartão<input class="bp-sop-cardholdername" autocomplete="cc-name" maxlength="80" required></label>
+    <label class="full">Nome impresso no cartão<input class="bp-sop-cardholdername" autocomplete="cc-name" maxlength="64" required></label>
     <label class="full">Número do cartão<input class="bp-sop-cardnumber bpmpi_cardnumber" inputmode="numeric" autocomplete="cc-number" maxlength="23" pattern="[0-9 ]{13,23}" required></label>
     <label>Validade<input class="bp-sop-cardexpirationdate" autocomplete="cc-exp" inputmode="numeric" placeholder="MM/AAAA" maxlength="7" required></label>
     <label>Código de segurança<input class="bp-sop-cardcvv bp-sop-cardcvvc" type="password" inputmode="numeric" autocomplete="cc-csc" maxlength="4" pattern="[0-9]{3,4}" required></label>
@@ -23,7 +23,7 @@ export function cardFields(plan) {
     </div>
   </fieldset>
   <p class="booking-card-total"><strong>${money(plan.totalCents)}</strong> no cartão · ${plan.installments}x${plan.hasInterest?` · ${money(plan.interestCents)} de juros`:''}</p>
-  <label class="reservation-accept"><input type="checkbox" id="reservation-terms">Conferi meus dados, o valor e as condições. Quero pagar com cartão.</label>
+  <label class="reservation-accept"><input type="checkbox" id="reservation-terms" required>Conferi meus dados, o valor e as condições. Quero pagar com cartão.</label>
   <div class="actions"><button type="button" class="primary" data-pay-card>Pagar ${money(plan.totalCents)} ↗</button></div>`;
 }
 
@@ -125,6 +125,8 @@ export async function authorizeCardInBrowser(container,session,draft,documentNum
 
     if(typeof window.bpSop_silentOrderPost!=='function')await loadScript(sopScript);
     if(typeof window.bpSop_silentOrderPost!=='function')throw fail('CIELO_CARD_SCRIPT_FAILED');
+    const holder=container.querySelector('.bp-sop-cardholdername');
+    holder.value=holder.value.normalize('NFD').replace(/\p{Diacritic}/gu,'').replace(/[^a-zA-Z ]/g,' ').replace(/\s+/g,' ').trim();
     status('Protegendo os dados do cartão…');
     const token=await withTimeout(new Promise((resolve,reject)=>window.bpSop_silentOrderPost({
       accessToken:session.sopToken,environment:'production',language:'PT',

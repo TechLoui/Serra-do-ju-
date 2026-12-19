@@ -144,13 +144,14 @@ export function createRealBooking({store,payments,customers,catalogue,bookings,p
   ['CIELO_MERCHANT_ID','CIELO_MERCHANT_KEY','CIELO_SOP_CLIENT_ID','CIELO_SOP_CLIENT_SECRET',
    'CIELO_3DS_CLIENT_ID','CIELO_3DS_CLIENT_SECRET','CIELO_ESTABLISHMENT_CODE','CIELO_MERCHANT_NAME','CIELO_MCC'].every(k=>env[k]?.trim()));
  const amexEstablishmentCode=/^\d{10}$/.test(env.CIELO_AMEX_ESTABLISHMENT_CODE||'')?env.CIELO_AMEX_ESTABLISHMENT_CODE:null;
- function allowsCard(offer,stay) {
+ function allowsCard(offer,stay,selection) {
   if(!cardReady || !offer) return false;
   const test = env.BOOKING_CARD_TEST_STAY;
   if(!test) return true;
   const [arrival,departure,roomTypeId,cents] = test.split(',');
+  const units=offer.units??selection?.rooms?.map(room=>({roomTypeId:room.roomTypeId,quantity:1}))??roomUnits(offer);
   return stay.arrival===arrival && stay.departure===departure && offer.amountCents===Number(cents) &&
-   roomUnits(offer).length===1 && roomUnits(offer).every(room=>room.quantity===1&&String(room.roomTypeId)===roomTypeId);
+   units.length===1 && units.every(room=>room.quantity===1&&String(room.roomTypeId)===roomTypeId);
  }
  async function currentOffer(flow) {
   const offer=await fresh(flow.stay,flow.selection,flow.source,flow.method,flow.offer.couponCode);
@@ -168,7 +169,9 @@ export function createRealBooking({store,payments,customers,catalogue,bookings,p
   });
   const registered=await store.update(flow.id,flow.owner,{pmsBookingId,state:'booking_verifying'});
   await payments.update(flow.reference,{pmsId:pmsBookingId});
-  verify(await bookings.detail(pmsBookingId),registered);
+  const detail=await bookings.detail(pmsBookingId);
+  verify(detail,registered);
+  if(flow.method==='credit'&&![1,2].includes(Number(detail.status)))throw fail('ARTAX_BOOKING_NOT_ACTIVE');
   return store.update(flow.id,flow.owner,{state:'booking_registered',pmsVerified:true});
  }
  async function observe(flow) {

@@ -278,7 +278,7 @@ if(button.hasAttribute('data-pay-card')){
  const container=root.querySelector('[data-card-fields]');
  if(!container||!validCardFields(container))return;
  if(root.querySelector('#reservation-terms')?.checked!==true){
-  root.querySelector('#reservation-terms')?.focus();
+  root.querySelector('#reservation-terms')?.reportValidity();
   return;
  }
  const expectedAmountCents=state.offer.amountCents;

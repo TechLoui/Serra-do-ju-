@@ -77,7 +77,7 @@ export function createBookingContinuation({store,catalogue,readBilling,realBooki
     try{offer=await applyBookingCoupon({code:couponCode,stay,selection,offer,readCoupons:catalogue.readCoupons});}
     catch(e){couponError=e.code||'BOOKING_COUPON_UNAVAILABLE';}
    }
-   return{draft,document:record.document||'',birthDate:record.birthDate||'',selection,couponCode,couponError,priceForPayment,source:record.source,revision:record.revision,expiresAt:record.expiresAt,availability,availabilityError,offer,flow,billing:validateInstallmentPolicy(await readBilling()),cardCollectionEnabled:record.source!=='simulation'&&!!ready?.enabled&&!!ready.cardReady&&(realBooking.allowsCard?.(offer,stay)??true),bookingEnabled:!!ready?.enabled,paymentEnabled:!!ready?.pixReady,maxAmountCents:ready?.maxAmountCents??null,reservationCreated:!!flow?.pmsBookingId};
+   return{draft,document:record.document||'',birthDate:record.birthDate||'',selection,couponCode,couponError,priceForPayment,source:record.source,revision:record.revision,expiresAt:record.expiresAt,availability,availabilityError,offer,flow,billing:validateInstallmentPolicy(await readBilling()),cardCollectionEnabled:record.source!=='simulation'&&!!ready?.enabled&&!!ready.cardReady&&(realBooking.allowsCard?.(offer,stay,selection)??true),bookingEnabled:!!ready?.enabled,paymentEnabled:!!ready?.pixReady,maxAmountCents:ready?.maxAmountCents??null,reservationCreated:!!flow?.pmsBookingId};
   },
   async update(cookie,{draft,selection=null,document='',birthDate,couponCode,priceForPayment,revision}){
    const clean=continuationDraft(draft);

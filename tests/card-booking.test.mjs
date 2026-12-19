@@ -139,6 +139,14 @@ test('Rejeita sessão antiga e campos de cartão sem tentar autorização',async
   assert.deepEqual(f.calls,[]);
 });
 
+test('Oferta pública agrupada permite o teste somente para uma unidade da categoria de R$ 5',()=>{
+  const f=fixture({testStay:[draft.arrival,draft.departure,8055,500].join(',')});
+  const publicOffer={amountCents:500,rooms:[{name:'Quarto Conforto'}]};
+  assert.equal(f.realBooking.allowsCard(publicOffer,draft,{rooms:[selection]}),true);
+  assert.equal(f.realBooking.allowsCard(publicOffer,draft,{rooms:[selection,selection]}),false);
+  assert.equal(f.realBooking.allowsCard(publicOffer,draft,{rooms:[{...selection,roomTypeId:8054}]}),false);
+});
+
 test('Somente a página do motor permite scripts e frames da Cielo',async()=>{
   const app=await createApp({services:null,env:{BOOKING_CARD_ENABLED:'true'}});
   app.listen(0,'127.0.0.1');await once(app,'listening');
