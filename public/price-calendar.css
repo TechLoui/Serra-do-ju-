@@ -66,3 +66,83 @@
   opacity: .5;
   cursor: default;
 }
+
+.price-calendar-status:empty {
+  display: none;
+}
+
+.price-calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  list-style: none;
+  margin: 12px 0 14px;
+  padding: 0;
+  font-size: 12px;
+}
+
+.price-calendar-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.price-calendar-legend li span {
+  width: 13px;
+  height: 13px;
+  border: 1px solid var(--price-border);
+  border-radius: 4px;
+  background: var(--price-background);
+}
+
+.price-calendar-modal .is-cheapest {
+  --price-background: #d9ecd4;
+  --price-border: #8cb082;
+  --price-ink: #214c23;
+}
+
+.price-calendar-modal .is-highest {
+  --price-background: #fff0bf;
+  --price-border: #cbab55;
+  --price-ink: #604306;
+}
+
+.price-calendar-modal .is-neutral {
+  --price-background: #edece7;
+  --price-border: #d5d4cb;
+  --price-ink: #474942;
+}
+
+.price-calendar-modal .is-unavailable {
+  --price-background: #e9e7e1;
+  --price-border: #d1cec5;
+  --price-ink: #53514a;
+  --price-slash: linear-gradient(to top right, transparent 48%, #7e7769 49%, #7e7769 51%, transparent 52%);
+}
+
+.price-calendar-modal button[data-calendar-date] {
+  position: relative;
+  background: var(--price-background);
+  border-color: var(--price-border);
+  color: var(--price-ink);
+}
+
+.price-calendar-modal button[data-calendar-date].is-unavailable {
+  opacity: 1;
+}
+
+.price-calendar-legend span.is-unavailable {
+  background-image: var(--price-slash);
+}
+
+.price-calendar-modal button[data-calendar-date].is-unavailable::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  background-image: var(--price-slash);
+  pointer-events: none;
+}
+
+.price-calendar-modal button[data-calendar-date].is-unavailable > span {
+  position: relative;
+}

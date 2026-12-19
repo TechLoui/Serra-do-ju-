@@ -4,7 +4,7 @@ import { installmentOptions, installmentLabel } from "./installments.mjs";
 import { roomPhotos } from "./room-photos.mjs?v=20261218-quartos";
 import { openPhotoPreview } from "./photo-preview.mjs";
 import { inlineStayCalendarMarkup, mountInlineStayCalendar } from "./stay-calendar.mjs?v=20261218-etapas";
-import { priceCalendarMarkup, mountPriceCalendar } from "./price-calendar.mjs";
+import { priceCalendarMarkup, mountPriceCalendar } from "./price-calendar.mjs?v=calendario-cores";
 import { collectRoomParty, roomBreakdown } from "./booking-rooms.mjs?v=20261218-quartos";
 import { canAddRoom, cartDetails, cartMarkup, restoreRoomCart, readRoomParty, roomParty, roomPickerMarkup } from "./room-picker.mjs?v=promocoes";
 const root=document.querySelector('#reservation');

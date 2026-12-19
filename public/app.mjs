@@ -25,7 +25,7 @@ import {
   escapeHTML as esc,
 } from "./domain.mjs";
 import { inlineStayCalendarMarkup, mountInlineStayCalendar, mountStayCalendar, refreshStayCalendar } from "./stay-calendar.mjs?v=20261218-etapas";
-import { priceCalendarMarkup, mountPriceCalendar } from "./price-calendar.mjs";
+import { priceCalendarMarkup, mountPriceCalendar } from "./price-calendar.mjs?v=calendario-cores";
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 const icon = (name) => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
