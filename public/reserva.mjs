@@ -8,6 +8,7 @@ import { priceCalendarMarkup, mountPriceCalendar } from "./price-calendar.mjs?v=
 import { collectRoomParty, roomBreakdown } from "./booking-rooms.mjs?v=20261218-quartos";
 import { canAddRoom, cartDetails, cartMarkup, restoreRoomCart, readRoomParty, roomParty, roomPickerMarkup } from "./room-picker.mjs?v=promocoes";
 import { authorizeCardInBrowser, cardFields, validCardFields } from './booking-card.mjs';
+import { bookingConfirmationStatus, bookingSuccessMarkup } from './booking-success.mjs';
 const root=document.querySelector('#reservation');
 let state,csrf,stage=0,busy=false,error='',polling=false;
 let cart=new Map(),roomsData=null,occupancy=roomParty({}),roomSearchError='';
@@ -109,7 +110,16 @@ async function save(couponCode=state.couponCode,priceForPayment=stage===3){
  capture();
  state=await api('','PATCH',{draft:draft(),document:state.document,birthDate:state.birthDate||'',selection:state.selection,revision:state.revision,couponCode,priceForPayment});
 }
-async function action(fn,focusId){if(busy)return;busy=true;error='';root.setAttribute('aria-busy','true');root.insertAdjacentHTML('beforeend','<p id="reservation-busy" role="status">Salvando seu planejamento…</p>');try{await fn();}catch(e){error=cardErrors[e.code]||({CUSTOMER_BIRTH_DATE_INVALID:'Confira a data de nascimento informada.',BOOKING_GUEST_INCOMPLETE:'Complete nome, sobrenome, e-mail, celular e CPF válido em Seus dados.',BOOKING_NO_AVAILABILITY:'O Artax não retornou oferta para esta estadia. Consulte novamente.',BOOKING_AMOUNT_LIMIT:'O valor ultrapassa o limite de operação configurado pela pousada.',BOOKING_PRICE_CHANGED:'As condições mudaram. Consulte novamente antes de confirmar.',BOOKING_ALREADY_REGISTERED:'A reserva já foi registrada; o planejamento não pode ser alterado nesta etapa.',BOOKING_INVENTORY_BUSY:'Outra reserva está em andamento para esta acomodação. Consulte novamente.',BOOKING_QUOTE_EXPIRED:'A cotação expirou. Consulte novamente.',BOOKING_ROOM_RATEPLAN_MISMATCH:'Escolha o mesmo plano tarifário para todos os quartos.',BOOKING_ROOM_OCCUPANCY_MISMATCH:'Para repetir uma categoria na mesma reserva, use a mesma composição de hóspedes.',BOOKING_ROOMS_INCOMPLETE:'Escolha uma oferta para cada quarto antes de continuar.',BOOKING_ROOM_PARTY_MISMATCH:'Confira como os hóspedes foram distribuídos pelos quartos.'})[e.code]|| (e.code==='CONTINUATION_CONFLICT'?'Seu planejamento foi alterado em outra aba. Recarregue para continuar.':/EXPIRED|SESSION_REQUIRED/.test(e.code||'')?'Este planejamento expirou. Volte ao site ou peça um novo link à Piria.':'Não conseguimos salvar agora. Revise os campos e tente novamente.');}finally{busy=false;root.removeAttribute('aria-busy');render();const heading=(focusId&&document.getElementById(focusId))||root.querySelector('h2');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});heading.scrollIntoView({block:'start',behavior:'instant'});}}}
+function focusReservation(focusId) {
+  const confirmation = root.querySelector('.booking-confirmation');
+  const heading = confirmation?.querySelector('h1') || (focusId && document.getElementById(focusId)) || root.querySelector('h2');
+  if (!heading) return;
+  heading.tabIndex = -1;
+  heading.focus({ preventScroll: true });
+  (confirmation || heading).scrollIntoView({ block: 'start', behavior: 'instant' });
+}
+
+async function action(fn,focusId){if(busy)return;busy=true;error='';root.setAttribute('aria-busy','true');root.insertAdjacentHTML('beforeend','<p id="reservation-busy" role="status">Salvando seu planejamento…</p>');try{await fn();}catch(e){error=cardErrors[e.code]||({CUSTOMER_BIRTH_DATE_INVALID:'Confira a data de nascimento informada.',BOOKING_GUEST_INCOMPLETE:'Complete nome, sobrenome, e-mail, celular e CPF válido em Seus dados.',BOOKING_NO_AVAILABILITY:'O Artax não retornou oferta para esta estadia. Consulte novamente.',BOOKING_AMOUNT_LIMIT:'O valor ultrapassa o limite de operação configurado pela pousada.',BOOKING_PRICE_CHANGED:'As condições mudaram. Consulte novamente antes de confirmar.',BOOKING_ALREADY_REGISTERED:'A reserva já foi registrada; o planejamento não pode ser alterado nesta etapa.',BOOKING_INVENTORY_BUSY:'Outra reserva está em andamento para esta acomodação. Consulte novamente.',BOOKING_QUOTE_EXPIRED:'A cotação expirou. Consulte novamente.',BOOKING_ROOM_RATEPLAN_MISMATCH:'Escolha o mesmo plano tarifário para todos os quartos.',BOOKING_ROOM_OCCUPANCY_MISMATCH:'Para repetir uma categoria na mesma reserva, use a mesma composição de hóspedes.',BOOKING_ROOMS_INCOMPLETE:'Escolha uma oferta para cada quarto antes de continuar.',BOOKING_ROOM_PARTY_MISMATCH:'Confira como os hóspedes foram distribuídos pelos quartos.'})[e.code]|| (e.code==='CONTINUATION_CONFLICT'?'Seu planejamento foi alterado em outra aba. Recarregue para continuar.':/EXPIRED|SESSION_REQUIRED/.test(e.code||'')?'Este planejamento expirou. Volte ao site ou peça um novo link à Piria.':'Não conseguimos salvar agora. Revise os campos e tente novamente.');}finally{busy=false;root.removeAttribute('aria-busy');render();focusReservation(focusId);}}
 function field(name,label,type='text',extra=''){return `<label>${label}<input name="${name}" type="${type}" value="${esc(name==='document'?state.document:name==='birthDate'?state.birthDate||'':state.draft[name]||'')}" ${extra}></label>`;}
 function summary() {
   const d = state.draft;
@@ -159,14 +169,7 @@ function couponMarkup(offer) {
 }
 function payment(){
  const d=state.draft,f=state.flow,offer=state.offer;
- const method=f?.paymentMethod==='credit'?'Pagamento no cartão':'Pix';
- const summary=f?.paymentReceived
-  ? f.reservationConfirmed
-    ? '<h2>Reserva confirmada.</h2><p class="notice" role="status">'+method+' confirmado. Sua hospedagem está reservada no Artax.</p>'
-    : '<h2>Pagamento recebido.</h2><p class="notice" role="status">'+(f.pmsPaymentRecorded
-      ? 'O pagamento já consta na reserva. A pousada ainda precisa confirmar a hospedagem.'
-      : 'A Cielo confirmou seu pagamento. Estamos conferindo o lançamento junto à pousada.')+'</p><button class="secondary" data-refresh-payment>Atualizar situação</button>'
-  : f?.pixExpired
+ const summary=f?.pixExpired
     ? '<h2>Prazo do Pix encerrado.</h2><p class="notice">Se você pagou perto do vencimento, confira a confirmação antes de tentar novamente.</p><div class="actions"><button class="secondary" data-refresh-payment>Conferir pagamento</button><a class="secondary" href="https://wa.me/5562991716468">Falar com a pousada ↗</a></div>'
     : f?.pix?'<h2>Seu Pix está pronto.</h2><p>Aguardando a confirmação automática do pagamento.</p>':'<h2>Confira e conclua sua reserva.</h2>';
  const details=f&&!couponRejected()?'<p><strong>Referência:</strong> '+esc(f.reference)+(f.pmsBookingId?' · <strong>Reserva Artax:</strong> '+esc(String(f.pmsBookingId)):'')+'</p>':'';
@@ -188,7 +191,17 @@ function payment(){
  (offer&&state.bookingEnabled&&!state.couponError?(d.paymentMethod==='pix'?'<label class="reservation-accept"><input type="checkbox" id="reservation-terms">Conferi meus dados, a acomodação, o valor total e as condições. Quero registrar a reserva e gerar o Pix.</label><div class="actions"><button class="primary" data-pay-reservation>Confirmar reserva e gerar Pix ↗</button></div>':card):'')+
  '<div class="actions"><button class="secondary" data-stage="1">Revisar acomodação</button><button class="secondary" data-stage="2">Revisar meus dados</button><a class="secondary" href="https://wa.me/5562991716468" target="_blank" rel="noopener">Falar com a pousada ↗</a></div></div>');
 }
-function render(){if(!state){root.innerHTML=`<div class="reservation-panel"><h1>Seu próximo encontro.</h1><p>${esc(error||'Comece seu planejamento ou abra o link enviado pela Piria para recuperar os dados já informados.')}</p><button class="primary" data-start>Planejar minha estadia ↗</button></div>`;return;}root.innerHTML=`<div class="reservation-heading"><p class="eyebrow">Serra do Juá · Sua estadia</p><h1>O descanso começa aqui.</h1></div><div class="reservation-layout"><section class="reservation-panel"><nav class="reservation-steps" aria-label="Etapas da reserva">${['Datas','Quartos','Seus dados','Pagamento'].map((label,i)=>`<button data-stage="${i}" ${stage===i?'aria-current="step"':''}>${i+1}. ${label}</button>`).join('')}</nav>${error?`<p class="reservation-error" role="alert">${esc(error)}</p>`:''}${[dates,categories,guest,payment][stage]()}</section>${summary()}</div>`;mountGuestCounters(root);
+function render(){
+  if (!state) {
+    root.innerHTML=`<div class="reservation-panel"><h1>Seu próximo encontro.</h1><p>${esc(error||'Comece seu planejamento ou abra o link enviado pela Piria para recuperar os dados já informados.')}</p><button class="primary" data-start>Planejar minha estadia ↗</button></div>`;
+    return;
+  }
+  if (bookingConfirmationStatus(state.flow)) {
+    root.innerHTML = bookingSuccessMarkup(state, { animate: !root.querySelector('.booking-confirmation'), error });
+    return;
+  }
+  root.innerHTML=`<div class="reservation-heading"><p class="eyebrow">Serra do Juá · Sua estadia</p><h1>O descanso começa aqui.</h1></div><div class="reservation-layout"><section class="reservation-panel"><nav class="reservation-steps" aria-label="Etapas da reserva">${['Datas','Quartos','Seus dados','Pagamento'].map((label,i)=>`<button data-stage="${i}" ${stage===i?'aria-current="step"':''}>${i+1}. ${label}</button>`).join('')}</nav>${error?`<p class="reservation-error" role="alert">${esc(error)}</p>`:''}${[dates,categories,guest,payment][stage]()}</section>${summary()}</div>`;
+  mountGuestCounters(root);
   mountInlineStayCalendar(root.querySelector('form[data-step="dates"]'), { onSelect: bookingDates });
   mountPriceCalendar(root, {
     readStay: () => ({ ...state.draft, ...occupancy }),
@@ -387,4 +400,30 @@ try {
 }
 render();
 
-setInterval(async()=>{if(!state?.flow?.paymentId||state.flow.reservationConfirmed||state.flow.state==='card_declined'||busy||polling||document.hidden)return;polling=true;try{state=await api('/refresh','POST',{});render();}catch{}finally{polling=false;}},5000);
+async function refreshPaymentStatus() {
+  const previous = state;
+  const flow = previous?.flow;
+  if (!flow?.paymentId || bookingConfirmationStatus(flow) === 'confirmed' || flow.state === 'card_declined' || busy || polling || document.hidden) return;
+  polling = true;
+  try {
+    const next = await api('/refresh', 'POST', {}).catch(() => api());
+    if (state !== previous || busy || !next.flow) return;
+    state = next;
+    const oldStatus = bookingConfirmationStatus(flow);
+    const newStatus = bookingConfirmationStatus(next.flow);
+    const changed = oldStatus !== newStatus || ['state', 'pixExpired', 'pix', 'pmsBookingId', 'lastError']
+      .some(key => flow[key] !== next.flow[key]);
+    if (changed) {
+      error = '';
+      render();
+      if (newStatus && (!oldStatus || newStatus === 'confirmed')) focusReservation();
+    }
+  } catch {
+    // A próxima consulta pode recuperar a atualização já registrada pelo webhook.
+  } finally {
+    polling = false;
+  }
+}
+
+setInterval(refreshPaymentStatus, 5000);
+document.addEventListener('visibilitychange', refreshPaymentStatus);
