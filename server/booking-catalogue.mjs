@@ -75,5 +75,5 @@ export function createBookingCatalogue({artax,readSite,readPromotions=emptyPromo
   };
   return (await Promise.all(units.map(check))).every(Boolean);
  }
- return{catalogue,availability,availabilityByRoom,inventoryReserved,readPromotions};
+ return{catalogue,availability,availabilityByRoom,inventoryReserved,readPromotions,readCoupons:artax.coupons};
 }

@@ -264,10 +264,15 @@ export function createArtaxAdmin({ env, artax, journal, budget, fetchImpl = fetc
     async coupons(filters) {
       const arrival = filters.get("arrival"), departure = filters.get("departure");
       if ((arrival || departure) && (!parseDate(arrival) || !parseDate(departure) || arrival >= departure)) throw invalid();
-      const query = arrival ? "?" + new URLSearchParams({ available: "1", arrival_date: arrival, departure_date: departure }) : "";
+      const query = arrival ? "?" + new URLSearchParams({ available: "true", arrival_date: arrival, departure_date: departure }) : "";
       const data = await get("/coupons" + query);
-      return { records: array(data.coupons).map(({ code, discount_type, discount_value, room_types, rateplans }) =>
-        ({ code, type: discount_type, value: discount_value, roomTypes: room_types || [], rateplans: rateplans || [] })) };
+      const names = values => (values || []).map(value => value?.name || String(value?.id ?? value));
+      return { records: array(data.coupons).map(coupon => ({
+        code: coupon.code, type: coupon.discount_type, value: coupon.discount_value, quantity: coupon.quantity ?? null,
+        startsAt: coupon.starts_at ?? null, expiresAt: coupon.expire_at ?? null,
+        periodStart: coupon.period_start ?? null, periodEnd: coupon.period_end ?? null,
+        roomTypes: names(coupon.room_types), rateplans: names(coupon.rateplans),
+      })) };
     },
     async createCoupon(input, user) {
       if (!sameKeys(input, ["requestId", "name", "coupon", "quantity", "document", "documentType", "roomTypes", "rateplans", "type", "value"]) ||

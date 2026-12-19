@@ -10,6 +10,18 @@ import { canAddRoom, cartDetails, cartMarkup, restoreRoomCart, readRoomParty, ro
 const root=document.querySelector('#reservation');
 let state,csrf,stage=0,busy=false,error='',polling=false;
 let cart=new Map(),roomsData=null,occupancy=roomParty({}),roomSearchError='';
+const couponMessages={
+ BOOKING_COUPON_FORMAT:'Use até 8 letras ou números.',
+ BOOKING_COUPON_INVALID:'Cupom indisponível para este período. Confira o código ou tente outro.',
+ BOOKING_COUPON_RESTRICTED:'Este cupom não cobre todos os quartos ou a tarifa selecionada.',
+ BOOKING_COUPON_AMOUNT:'Este cupom não pode ser aplicado ao valor desta estadia.',
+ BOOKING_COUPON_PROMOTION_BETTER:'A promoção do site já oferece um preço menor para esta estadia.',
+ BOOKING_COUPON_UNAVAILABLE:'A consulta de cupons está indisponível. Tente aplicar novamente.',
+ ARTAX_INVALID_RESPONSE:'A consulta de cupons está indisponível. Tente aplicar novamente.',
+ ARTAX_COUPON_REJECTED:'O Artax recusou o cupom para esta reserva. Confira o código e os dados do titular.',
+};
+const couponRejected=()=>state?.couponError==='ARTAX_COUPON_REJECTED';
+const bookingStarted=()=>state?.flow&&state.flow.state!=='quoted'&&!couponRejected();
 const fields=['arrival','departure','adults','kids','ages','first_name','last_name','email','phone','note','categoryPreference','occasion','paymentMethod','installments'];
 const draft=()=>Object.fromEntries(fields.map(k=>[k,state.draft[k]]));
 async function api(path='',method='GET',data){
@@ -17,7 +29,7 @@ async function api(path='',method='GET',data){
  const result=await response.json();if(!response.ok){const e=Error(result.error);e.code=result.error;throw e;}if(result.csrf)csrf=result.csrf;return result;
 }
 function capture() {
-  const form = root.querySelector('form:not([data-step="room-search"])');
+  const form = root.querySelector('form[data-step="dates"],form[data-step="guest"],form[data-step="installments"]');
   if (!form || !state) return;
   for (const [key, value] of new FormData(form)) {
     if (key === 'document') state.document = value;
@@ -73,14 +85,17 @@ async function continueWithRooms() {
     return;
   }
   cart = restoreRoomCart(state);
-  if(state.offer.amountCents!==total){
+  if((state.offer.priceBeforeCouponCents??state.offer.amountCents)!==total){
     await queryRooms();
     if(!roomSearchError) roomSearchError='O total mudou. Confira os valores atualizados para continuar.';
     return;
   }
   stage = 2;
 }
-async function save(){capture();state=await api('','PATCH',{draft:draft(),document:state.document,birthDate:state.birthDate||'',selection:state.selection,revision:state.revision});}
+async function save(couponCode=state.couponCode){
+ capture();
+ state=await api('','PATCH',{draft:draft(),document:state.document,birthDate:state.birthDate||'',selection:state.selection,revision:state.revision,couponCode});
+}
 async function action(fn,focusId){if(busy)return;busy=true;error='';root.setAttribute('aria-busy','true');root.insertAdjacentHTML('beforeend','<p id="reservation-busy" role="status">Salvando seu planejamento…</p>');try{await fn();}catch(e){error=({CUSTOMER_BIRTH_DATE_INVALID:'Confira a data de nascimento informada.',BOOKING_GUEST_INCOMPLETE:'Complete nome, sobrenome, e-mail, celular e CPF válido em Seus dados.',BOOKING_NO_AVAILABILITY:'O Artax não retornou oferta para esta estadia. Consulte novamente.',BOOKING_AMOUNT_LIMIT:'O valor ultrapassa o limite de operação configurado pela pousada.',BOOKING_PRICE_CHANGED:'As condições mudaram. Consulte novamente antes de confirmar.',BOOKING_ALREADY_REGISTERED:'A reserva já foi registrada; o planejamento não pode ser alterado nesta etapa.',BOOKING_INVENTORY_BUSY:'Outra reserva está em andamento para esta acomodação. Consulte novamente.',BOOKING_QUOTE_EXPIRED:'A cotação expirou. Consulte novamente.',BOOKING_ROOM_RATEPLAN_MISMATCH:'Escolha o mesmo plano tarifário para todos os quartos.',BOOKING_ROOM_OCCUPANCY_MISMATCH:'Para repetir uma categoria na mesma reserva, use a mesma composição de hóspedes.',BOOKING_ROOMS_INCOMPLETE:'Escolha uma oferta para cada quarto antes de continuar.',BOOKING_ROOM_PARTY_MISMATCH:'Confira como os hóspedes foram distribuídos pelos quartos.'})[e.code]|| (e.code==='CONTINUATION_CONFLICT'?'Seu planejamento foi alterado em outra aba. Recarregue para continuar.':/EXPIRED|SESSION_REQUIRED/.test(e.code||'')?'Este planejamento expirou. Volte ao site ou peça um novo link à Piria.':'Não conseguimos salvar agora. Revise os campos e tente novamente.');}finally{busy=false;root.removeAttribute('aria-busy');render();const heading=(focusId&&document.getElementById(focusId))||root.querySelector('h2');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});heading.scrollIntoView({block:'start',behavior:'instant'});}}}
 function field(name,label,type='text',extra=''){return `<label>${label}<input name="${name}" type="${type}" value="${esc(name==='document'?state.document:name==='birthDate'?state.birthDate||'':state.draft[name]||'')}" ${extra}></label>`;}
 function summary() {
@@ -96,7 +111,7 @@ function summary() {
     <div><dt>Hóspedes</dt><dd>${esc(partyLabel(d,true))}</dd></div>
     <div><dt>Acomodação</dt><dd>${esc(category?.name || state.offer?.name || state.flow?.offer?.name || 'A escolher')}</dd></div>
     <div><dt>Total da estadia</dt><dd>${state.offer ? money(state.offer.amountCents) : 'A confirmar na consulta'}</dd></div></dl>
-    ${state.offer?.discountCents ? `<p class="room-promotion">Economia de ${money(state.offer.discountCents)} no site</p>` : ""}${roomBreakdown(state.offer)}</aside>`;
+    ${state.offer?.discountCents ? `<p class="room-promotion">Economia de ${money(state.offer.discountCents)} ${state.offer.couponCode ? "com cupom" : "na promoção do site"}</p>` : ""}${roomBreakdown(state.offer)}</aside>`;
 }
 
 function refreshSummary() {
@@ -116,6 +131,19 @@ function categories() {
     `<div class="actions room-picker-actions"><button class="secondary" data-stage="0">Alterar datas</button>${cartMarkup(cart,{actions:true})}</div>`;
 }
 function guest(){return `<h2>Como podemos chamar você?</h2><p>Os dados que você informou já estão aqui. Complete apenas o que falta.</p><form data-step="guest"><div class="form-grid">${field('first_name','Nome','text','autocomplete="given-name" maxlength="80" required')}${field('last_name','Sobrenome','text','autocomplete="family-name" maxlength="100" required')}${field('email','E-mail','email','autocomplete="email" maxlength="150" required')}${field('phone','Celular com DDD','tel','autocomplete="tel" maxlength="20" required')}${field('document','CPF do titular','text','inputmode="numeric" autocomplete="off" maxlength="25" required')}${field('birthDate','Data de nascimento (opcional)','date','autocomplete="bday" min="1900-01-01" max="'+localISO()+'" aria-describedby="birthday-purpose"')}<label>Como prefere pagar?<select name="paymentMethod"><option value="pix" ${state.draft.paymentMethod==='pix'?'selected':''}>Pix</option><option value="credit" ${state.draft.paymentMethod==='credit'?'selected':''}>Cartão de crédito</option></select></label></div><p class="muted">O CPF fica neste formulário e não é enviado à conversa da Piria.</p><p id="birthday-purpose" class="muted">Se você informar a data de nascimento, a pousada poderá lembrar do seu aniversário.</p><div class="actions"><button type="button" class="secondary" data-stage="1">Acomodações</button><button class="primary" ${busy?'disabled':''}>Ir para pagamento ↗</button></div></form>`;}
+function couponMarkup(offer) {
+ const message=state.couponError?(couponMessages[state.couponError]||couponMessages.BOOKING_COUPON_UNAVAILABLE):'';
+ if(offer.couponCode&&!message)return `<div class="notice" id="booking-coupon" role="status">
+   <p>Cupom <strong>${esc(offer.couponCode)}</strong> aplicado. Economia de <strong>${money(offer.discountCents)}</strong>.</p>
+   <button class="secondary" type="button" data-remove-coupon>Remover cupom</button>
+ </div>`;
+ return `<form id="booking-coupon" data-step="coupon">
+   <label>Cupom de desconto<input name="couponCode" value="${esc(state.couponCode||'')}" maxlength="8" pattern="[A-Za-z0-9]{1,8}" autocomplete="off" autocapitalize="characters" required></label>
+   ${message?`<p role="alert" class="reservation-error">${esc(message)}</p>`:''}
+   <div class="actions"><button type="submit" class="secondary">Aplicar cupom</button>
+   ${state.couponCode?'<button type="button" class="secondary" data-remove-coupon>Remover cupom</button>':''}</div>
+ </form>`;
+}
 function payment(){
  const d=state.draft,f=state.flow,offer=state.offer;
  const summary=f?.paymentReceived
@@ -127,19 +155,19 @@ function payment(){
   : f?.pixExpired
     ? '<h2>Prazo do Pix encerrado.</h2><p class="notice">Se você pagou perto do vencimento, confira a confirmação antes de tentar novamente.</p><div class="actions"><button class="secondary" data-refresh-payment>Conferir pagamento</button><a class="secondary" href="https://wa.me/5562991716468">Falar com a pousada ↗</a></div>'
     : f?.pix?'<h2>Seu Pix está pronto.</h2><p>Aguardando a confirmação automática do pagamento.</p>':'<h2>Confira e conclua sua reserva.</h2>';
- const details=f?'<p><strong>Referência:</strong> '+esc(f.reference)+(f.pmsBookingId?' · <strong>Reserva Artax:</strong> '+esc(String(f.pmsBookingId)):'')+'</p>':'';
+ const details=f&&!couponRejected()?'<p><strong>Referência:</strong> '+esc(f.reference)+(f.pmsBookingId?' · <strong>Reserva Artax:</strong> '+esc(String(f.pmsBookingId)):'')+'</p>':'';
  const pix=f?.pix&&!f.paymentReceived?'<img class="reservation-pix" src="'+esc(f.qrImage)+'" width="260" height="260" alt="QR Code do Pix"><label>Pix copia e cola<textarea readonly rows="4">'+esc(f.pix)+'</textarea></label><div class="actions"><button class="primary" data-copy-pix>Copiar código Pix</button><button class="secondary" data-refresh-payment>Conferir pagamento</button></div><p class="muted">Após pagar, esta tela atualiza automaticamente. Não gere outro pagamento.</p>':'';
  const awaitingPix=f?.state==='booking_registered'&&!f.paymentId;
  const error=awaitingPix&&f.lastError
   ? '<p class="notice">A pré-reserva está no Artax. Estamos conferindo as acomodações para liberar o Pix.</p><div class="actions"><button class="primary" data-retry-pix>Tentar gerar Pix ↗</button></div>'
-  : f?.lastError?'<p class="reservation-error">A equipe precisa conferir esta etapa da reserva ('+esc(f.lastError)+').</p>':'';
- const active=!!f&&f.state!=='quoted';
+  : f?.lastError&&!couponRejected()?'<p class="reservation-error">A equipe precisa conferir esta etapa da reserva ('+esc(f.lastError)+').</p>':'';
+ const active=bookingStarted();
  const options=offer&&d.paymentMethod==='credit'?installmentOptions(offer.amountCents,state.billing):[];
  return summary+details+error+pix+(active?'':
  '<p>Os dados que você já informou acompanham esta etapa.</p><div class="payment-choice"><button data-payment="pix" aria-pressed="'+(d.paymentMethod==='pix')+'">Pix</button><button data-payment="credit" aria-pressed="'+(d.paymentMethod==='credit')+'">Cartão de crédito</button></div><div class="card-stage">'+
- (offer?'<h3>'+esc(offer.name)+'</h3>'+roomBreakdown(offer)+'<p><strong>'+money(offer.amountCents)+'</strong> · total da estadia</p>'+(offer.discountCents?'<p>Economia de <strong>'+money(offer.discountCents)+'</strong> com a promoção do site.</p>':'')+'<p>O Pix será emitido pelo valor integral acima.</p><p>'+esc(offer.cancellationPolicy||'Confira as condições com a pousada antes de confirmar.')+'</p><p>'+esc(offer.prepaymentPolicy||'Pagamento integral da reserva por Pix.')+'</p>':'<p class="notice">O Artax não retornou uma oferta para as datas e hóspedes informados. Altere o período ou fale com a equipe para liberar uma tarifa no sistema.</p>')+
+ (offer?'<h3>'+esc(offer.name)+'</h3>'+roomBreakdown(offer)+'<p><strong>'+money(offer.amountCents)+'</strong> · total da estadia</p>'+(offer.discountCents&&!offer.couponCode?'<p>Economia de <strong>'+money(offer.discountCents)+'</strong> com a promoção do site.</p>':'')+couponMarkup(offer)+'<p>'+esc(offer.cancellationPolicy||'Confira as condições com a pousada antes de confirmar.')+'</p><p>'+esc(offer.prepaymentPolicy||'Pagamento integral da reserva por Pix.')+'</p>':'<p class="notice">O Artax não retornou uma oferta para as datas e hóspedes informados. Altere o período ou fale com a equipe para liberar uma tarifa no sistema.</p>')+
  (options.length?'<form data-step="installments"><label>Parcelamento<select name="installments">'+options.map(p=>'<option value="'+p.installments+'" '+(d.installments===p.installments?'selected':'')+'>'+esc(installmentLabel(p))+'</option>').join('')+'</select></label></form>':'')+
- (offer&&state.bookingEnabled?(d.paymentMethod==='pix'?'<label class="reservation-accept"><input type="checkbox" id="reservation-terms">Conferi meus dados, a acomodação, o valor total e as condições. Quero registrar a reserva e gerar o Pix.</label><div class="actions"><button class="primary" data-pay-reservation>Confirmar reserva e gerar Pix ↗</button></div>':'<p class="notice">A autenticação de cartão da Cielo está indisponível. Seu preenchimento está preservado. Você pode concluir por Pix ou falar com a pousada.</p>'):'')+
+ (offer&&state.bookingEnabled&&!state.couponError?(d.paymentMethod==='pix'?'<label class="reservation-accept"><input type="checkbox" id="reservation-terms">Conferi meus dados, a acomodação, o valor total e as condições. Quero registrar a reserva e gerar o Pix.</label><div class="actions"><button class="primary" data-pay-reservation>Confirmar reserva e gerar Pix ↗</button></div>':'<p class="notice">A autenticação de cartão da Cielo está indisponível. Seu preenchimento está preservado. Você pode concluir por Pix ou falar com a pousada.</p>'):'')+
  '<div class="actions"><button class="secondary" data-stage="1">Revisar acomodação</button><button class="secondary" data-stage="2">Revisar meus dados</button><a class="secondary" href="https://wa.me/5562991716468" target="_blank" rel="noopener">Falar com a pousada ↗</a></div></div>');
 }
 function render(){if(!state){root.innerHTML=`<div class="reservation-panel"><h1>Seu próximo encontro.</h1><p>${esc(error||'Comece seu planejamento ou abra o link enviado pela Piria para recuperar os dados já informados.')}</p><button class="primary" data-start>Planejar minha estadia ↗</button></div>`;return;}root.innerHTML=`<div class="reservation-heading"><p class="eyebrow">Serra do Juá · Sua estadia</p><h1>O descanso começa aqui.</h1></div><div class="reservation-layout"><section class="reservation-panel"><nav class="reservation-steps" aria-label="Etapas da reserva">${['Datas','Quartos','Seus dados','Pagamento'].map((label,i)=>`<button data-stage="${i}" ${stage===i?'aria-current="step"':''}>${i+1}. ${label}</button>`).join('')}</nav>${error?`<p class="reservation-error" role="alert">${esc(error)}</p>`:''}${[dates,categories,guest,payment][stage]()}</section>${summary()}</div>`;mountGuestCounters(root);
@@ -154,6 +182,11 @@ root.addEventListener("submit", event => {
   event.preventDefault();
   if (!state || busy) return;
   const kind = event.target.dataset.step;
+  if (kind === "coupon") {
+    const code = new FormData(event.target).get("couponCode");
+    void action(() => save(code), "booking-coupon");
+    return;
+  }
   if (kind === "room-search") {
     occupancy=readRoomParty(root.querySelector('[data-step="room-search"]'));
     void action(queryRooms);
@@ -222,6 +255,7 @@ root.addEventListener('click', event => {
 if(button.hasAttribute('data-copy-pix')){void navigator.clipboard.writeText(state.flow.pix).then(()=>{button.textContent='Código copiado ✓';});return;}
 if(button.hasAttribute('data-refresh-payment')){void action(async()=>{state=await api('/refresh','POST',{});});return;}
 if(button.hasAttribute('data-retry-pix')){void action(async()=>{state=await api('/pay','POST',{acceptedTerms:true});});return;}
+if(button.hasAttribute('data-remove-coupon')){void action(()=>save(''),'booking-coupon');return;}
 if(button.hasAttribute('data-pay-reservation')){
  const accepted=root.querySelector('#reservation-terms')?.checked===true;
  if(!accepted){error='Confira e aceite as condições antes de confirmar.';render();return;}
@@ -235,9 +269,13 @@ if(button.hasAttribute('data-pay-reservation')){
      }
      state=await api('/pay','POST',{acceptedTerms:true});
    }catch(e){
-     if(e.code==='BOOKING_PRICE_CHANGED'){
+     if(e.code==='BOOKING_PRICE_CHANGED'||couponMessages[e.code]){
        await save();
        if(!state.offer)stage=1;
+     }
+     if(couponMessages[e.code]){
+       state.couponError=e.code;
+       return;
      }
      throw e;
    }
@@ -259,7 +297,7 @@ if (button.hasAttribute('data-start')) {
 }
 if (button.hasAttribute('data-stage')) {
   const next = Number(button.dataset.stage);
-  if (stage===next || (state.flow && state.flow.state!=='quoted')) return;
+  if (stage===next || bookingStarted()) return;
   capture();
   if (next>=1 && dateIssue()) {error=dateIssue();render();return;}
   if (next>=2 && stage<=1) {

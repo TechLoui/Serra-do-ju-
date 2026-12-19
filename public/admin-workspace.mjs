@@ -17,12 +17,12 @@ import {
   calendarDay,
   currency,
   downloadCsv,
-} from "./admin-ui.mjs?v=promocoes";
+} from "./admin-ui.mjs?v=cupons";
 import { uploadMarkup, bindUploader, fileSize } from "./admin-upload.mjs";
 import { dashboardMarkup } from "./admin-dashboard.mjs";
 import { mountAdminAssistant } from "./admin-assistant.mjs";
 import { mountAdminCustomers } from "./admin-customers.mjs";
-import { mountAdminArtax } from "./admin-artax.mjs";
+import { mountAdminArtax } from "./admin-artax.mjs?v=cupons";
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 const names = Object.fromEntries(tabList.map(([id, label]) => [id, label]));
@@ -64,8 +64,10 @@ export function createWorkspace({
   let artaxBooking = session.permissions.includes("artax")
     ? /^#artax\/reserva\/(\d{1,15})$/.exec(location.hash)?.[1]
     : undefined;
+  const canManageCoupons = session.permissions.includes("artax") && ["admin", "operator"].includes(session.user.role);
+  const canOpen = id => id === "coupons" ? canManageCoupons : session.permissions.includes(id);
   const initialTab = artaxBooking ? "artax" : location.hash.slice(1);
-  let tab = session.permissions.includes(initialTab)
+  let tab = canOpen(initialTab)
     ? initialTab
     : session.permissions[0];
   let loaded,
@@ -524,7 +526,10 @@ export function createWorkspace({
         }[tab] +
         '" class="secondary-button" target="_blank" rel="noopener">' +
         icon("external") +
-        "Ver no site</a>",
+        "Ver no site</a>" +
+        (tab === "promotions" && canManageCoupons
+          ? '<button type="button" class="secondary-button" data-tab="coupons">' + icon("coupons") + "Cupons Artax</button>"
+          : ""),
     );
   }
   function renderEditor() {
@@ -963,9 +968,9 @@ export function createWorkspace({
             },
           );
         filterRecords();
-      } else if (tab === "artax") {
+      } else if (tab === "artax" || tab === "coupons") {
         artaxWorkspace = mountAdminArtax({
-          root: page, api, modal, notice, expired, role: session.user.role, initialBooking: artaxBooking,
+          root: page, api, modal, notice, expired, role: session.user.role, initialBooking: artaxBooking, couponOnly: tab === "coupons",
         });
         artaxBooking = undefined;
       } else if (tab === "customers") {
@@ -1026,7 +1031,7 @@ export function createWorkspace({
       $("#admin-menu-toggle").focus();
   }
   async function navigate(id, bookingId) {
-    if (!session.permissions.includes(id) || id === tab) return;
+    if (!canOpen(id) || id === tab) return;
     if (!(await mayLeave())) return;
     tab = id;
     artaxBooking = bookingId;
@@ -1285,7 +1290,7 @@ export function createWorkspace({
   };
   window.addEventListener("resize", resize);
   $("#admin-nav").innerHTML = tabList
-    .filter(([id]) => session.permissions.includes(id))
+    .filter(([id]) => canOpen(id))
     .map(
       ([id, label, group], i, array) =>
         (i === 0 || array[i - 1][2] !== group

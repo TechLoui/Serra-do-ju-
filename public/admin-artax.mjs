@@ -34,7 +34,7 @@ function pager(value) {
   return `<nav class="table-footer artax-pagination" aria-label="Páginas de resultados"><span>${count} ${count === 1 ? "registro" : "registros"}</span><div>${button("Anterior", `data-artax-page="${value.page - 1}" ${value.page <= 1 ? "disabled" : ""}`)}<span>Página ${value.page || 1} de ${Math.max(1, value.pages || 1)}</span>${button("Próxima", `data-artax-page="${value.page + 1}" ${value.page >= value.pages || !value.pages ? "disabled" : ""}`)}</div></nav>`;
 }
 
-export function mountAdminArtax({ root, api, modal, notice, expired, role, initialBooking }) {
+export function mountAdminArtax({ root, api, modal, notice, expired, role, initialBooking, couponOnly = false }) {
   const ops = role !== "finance", financial = role !== "operator";
   const tabs = [["bookings", "Reservas"],
     ...(ops ? [["availability", "Disponibilidade"], ["catalog", "Categorias e tarifas"], ["housekeeping", "Governança"], ["coupons", "Cupons"]] : []),
@@ -42,16 +42,17 @@ export function mountAdminArtax({ root, api, modal, notice, expired, role, initi
     ...(role === "admin" ? [["history", "Histórico"]] : []),
   ];
   const call = (resource, options) => api("admin/artax/" + resource, options);
-  let active = true, current = "bookings", page = 1, version = 0, currentUnits = [], catalogue;
+  let active = true, current = couponOnly ? "coupons" : "bookings", page = 1, version = 0, currentUnits = [], catalogue;
   let shownTab = "", bookingVersion = 0;
   const filterValues = new Map();
   const request = (resource, value, method = "POST") => call(resource, { method, body: JSON.stringify(value) });
   const getCatalog = async () => catalogue ||= await call("catalog");
 
   const icons = { bookings: "bookings", availability: "search", catalog: "rooms", housekeeping: "check", coupons: "content", finance: "payments", history: "audit" };
-  root.innerHTML = artaxHeading() + `
+  const couponHeading = '<div class="workspace-heading"><div><h1>Cupons Artax</h1><p>Cadastre códigos de desconto e consulte os cupons disponíveis para cada período.</p></div></div>';
+  root.innerHTML = (couponOnly ? couponHeading : artaxHeading() + `
     <nav class="artax-nav" aria-label="Áreas do Artax">${tabs.map(([id, label]) =>
-      `<button type="button" data-artax-tab="${id}" aria-pressed="${id === current}">${icon(icons[id])}<span>${label}</span></button>`).join("")}</nav>
+      `<button type="button" data-artax-tab="${id}" aria-pressed="${id === current}">${icon(icons[id])}<span>${label}</span></button>`).join("")}</nav>`) + `
     <section class="workspace-panel artax-panel">
       <div data-artax-controls></div>
       <div data-artax-output aria-live="polite"></div>
@@ -100,8 +101,8 @@ export function mountAdminArtax({ root, api, modal, notice, expired, role, initi
         select("Categoria", "room_type", option("", "Todas"), "data-artax-category-filter") + submit("Filtrar"));
     if (current === "finance") controls.innerHTML = '<div class="artax-bar"><h2>Cadastros financeiros</h2></div>';
     if (current === "history") controls.innerHTML = '<div class="artax-bar"><h2>Alterações enviadas ao Artax</h2></div>';
-    if (current === "coupons") controls.innerHTML = `<div class="artax-bar"><h2>Cupons</h2>${button("Criar cupom", "data-artax-coupon")}</div>` + form(
-      field("Chegada", "arrival", "date") + field("Saída", "departure", "date") + submit("Ver cupons para o período"),
+    if (current === "coupons") controls.innerHTML = `<div class="artax-bar"><h2>Cupons cadastrados</h2><button type="button" class="button" data-artax-coupon>${icon("plus")} Criar cupom</button></div>` + form(
+      field("Chegada", "arrival", "date") + field("Saída", "departure", "date") + submit("Consultar por período") + button("Ver todos", "data-artax-clear-coupon-filter"),
     );
     if (current === "bookings") {
       const saved = filterValues.get(current);
@@ -175,9 +176,12 @@ export function mountAdminArtax({ root, api, modal, notice, expired, role, initi
       } else if (tab === "coupons") {
         const result = await call("coupons?" + new URLSearchParams(filters));
         if (!valid()) return;
-        output.innerHTML = result.records.length ? table(["Código", "Desconto", "Categorias", "Tarifas"], result.records.map((coupon) => [
-          esc(coupon.code), esc(coupon.type === "percentage" ? coupon.value + "%" : coupon.value ?? "—"),
-          esc(coupon.roomTypes.length ? coupon.roomTypes.join(", ") : "Todas"), esc(coupon.rateplans.length ? coupon.rateplans.join(", ") : "Todas"),
+        const period = (start, end) => [start && date(start), end && date(end)].filter(Boolean).join(" a ") || "—";
+        output.innerHTML = result.records.length ? table(["Código", "Desconto", "Quantidade", "Vigência", "Datas da estadia", "Categorias e tarifas"], result.records.map((coupon) => [
+          "<strong>" + esc(coupon.code) + "</strong>", coupon.type === "percentage" ? esc(coupon.value + "%") : currency(Math.round(Number(coupon.value) * 100)),
+          esc(coupon.quantity ?? "—"),
+          esc(period(coupon.startsAt, coupon.expiresAt)), esc(period(coupon.periodStart, coupon.periodEnd)),
+          esc(coupon.roomTypes.join(", ") || "Todas as categorias") + "<br>" + esc(coupon.rateplans.join(", ") || "Todos os planos"),
         ])) : empty("Nenhum cupom retornado", "Cupons válidos para a consulta aparecem aqui.");
       } else if (tab === "finance") {
         const result = await call("finance");
@@ -201,10 +205,10 @@ export function mountAdminArtax({ root, api, modal, notice, expired, role, initi
         ])) : empty("Nenhuma alteração registrada", "As ações realizadas neste painel aparecem aqui.");
       }
       shownTab = tab;
-      if (tab !== "history") freshness.textContent = "Consultado às " + time();
+      if (freshness && tab !== "history") freshness.textContent = "Consultado às " + time();
     } catch (error) {
       if (!valid()) return;
-      if (tab !== "history") freshness.textContent = "Consulta indisponível";
+      if (freshness && tab !== "history") freshness.textContent = "Consulta indisponível";
       output.innerHTML = empty("Não foi possível concluir a consulta", inlineMessage(error) || "", button("Tentar novamente", "data-artax-reload"));
     } finally {
       if (valid()) output.removeAttribute("aria-busy");
@@ -653,6 +657,7 @@ export function mountAdminArtax({ root, api, modal, notice, expired, role, initi
     else if (item.artaxClose) { const unit = selectedUnit(item.artaxClose); if (unit) housekeepingOrder(unit); }
     else if ("artaxNew" in item) { void handle(newBooking); }
     else if ("artaxCoupon" in item) { void handle(coupon); }
+    else if ("artaxClearCouponFilter" in item) { el(controls, ".artax-filters").reset(); void load(); }
     else if ("artaxBulk" in item) { bulkStatus(); }
     else if ("artaxOrder" in item) { housekeepingOrder(); }
     else if ("artaxReload" in item) { void load(); }

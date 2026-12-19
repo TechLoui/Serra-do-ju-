@@ -83,8 +83,8 @@ export function groupOffer(selection, availability) {
     currency: "BRL",
     cancellationPolicy: policy("cancellationPolicy"),
     prepaymentPolicy: policy("prepaymentPolicy"),
-    rooms: lines.map(({ name, amountCents, rateplanName, cancellationPolicy, prepaymentPolicy }) =>
-      ({ name, amountCents, rateplanName, cancellationPolicy, prepaymentPolicy })),
+    rooms: lines.map(({ name, amountCents, baseAmountCents, rateplanName, cancellationPolicy, prepaymentPolicy }) =>
+      ({ name, amountCents, rateplanName, cancellationPolicy, prepaymentPolicy, ...(baseAmountCents ? { baseAmountCents } : {}) })),
     units,
   };
 }

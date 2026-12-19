@@ -86,8 +86,10 @@ export function createArtaxClient({
         data[field] === null
       )
         throw fail("ARTAX_INVALID_RESPONSE");
+      if (field === "coupons" && !Array.isArray(data[field]))
+        throw fail("ARTAX_INVALID_RESPONSE");
       if (
-        field !== "rooms" &&
+        (field === "room_types" || field === "rateplans") &&
         (!Array.isArray(data[field]) ||
           data[field].length > 1000 ||
           data[field].some(
@@ -115,6 +117,10 @@ export function createArtaxClient({
   return {
     roomTypes: () => get("/room-types", "room_types", 60000),
     rateplans: () => get("/rateplans", "rateplans", 60000),
+    coupons: ({ arrival, departure }, { fresh = false } = {}) => get(
+      "/coupons?" + new URLSearchParams({ available: "true", arrival_date: arrival, departure_date: departure }),
+      "coupons", 8000, fresh,
+    ),
     availability: (stay, { fresh = false, ...options } = {}) =>
       get(
         availabilityPath + artaxAvailabilityParams(stay, options),

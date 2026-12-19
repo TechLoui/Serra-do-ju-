@@ -23,7 +23,7 @@ function fixture() {
       assert.equal(new URL(url).origin, "https://artaxnet.com");
       assert.equal(options.redirect, "error");
       const body = options.body instanceof FormData ? options.body : options.body && JSON.parse(options.body);
-      calls.push({ path, method: options.method, body });
+      calls.push({ path, method: options.method, body, query: new URL(url).search });
       if (path === "/booking/100") return Response.json({
         booking_id: 100, status: 2, adults: 2, kids: 0, rooms: [{ unit_id: "12345", name: "UH 1" }],
         total_reservation: 530.75, total_paid: 0, holder_guest: { name: "Pessoa de Teste" },
@@ -31,6 +31,11 @@ function fixture() {
       if (path === "/booking/create") return Response.json({ booking_id: 100 });
       if (path.endsWith("/web-check-in")) return Response.json({ booking_id: 100, webcheckin_at: "2027-01-03 10:00:00" });
       if (path.endsWith("/upload-file")) return Response.json({ booking_id: 100, attached_count: 1, file_ids: [10] });
+      if (path === "/coupons" && options.method === "GET") return Response.json({ coupons: [{
+        code: "SERRA10", discount_type: "percentage", discount_value: 10, quantity: 5,
+        starts_at: "2027-01-01", expire_at: "2027-02-28", period_start: "2027-02-01", period_end: "2027-02-28",
+        room_types: [{ id: 14, name: "Varanda" }], rateplans: [{ id: 20, name: "Básico" }],
+      }] });
       if (path === "/coupons") return Response.json({ code: "SERRA10" });
       if (path === "/payment-methods") return Response.json({ payment_methods: [{ id: 6, name: "Pix", type: "in" }] });
       if (path === "/cost-centers") return Response.json({ cost_centers: [{ id: 9, name: "Hospedagem" }] });
@@ -55,6 +60,17 @@ test("pré-reserva preserva ocupação por categoria e só envia cada intenção
   await assert.rejects(client.createBooking({ ...input, comment: "Diferente" }, actor), { code: "ARTAX_ADMIN_REQUEST_CONFLICT" });
   assert.equal(calls.length, 1);
   assert.deepEqual(calls[0].body.room_units, { 14: { price: 530, quantity: 1, adults: 2, kids: 1, ages: [0] } });
+});
+
+test("lista cupons do Artax com a validade e os nomes das restrições", async () => {
+  const { client, calls } = fixture();
+  const result = await client.coupons(new URLSearchParams({ arrival: "2027-02-08", departure: "2027-02-09" }));
+  assert.equal(calls[0].query, "?available=true&arrival_date=2027-02-08&departure_date=2027-02-09");
+  assert.deepEqual(result.records, [{
+    code: "SERRA10", type: "percentage", value: 10, quantity: 5,
+    startsAt: "2027-01-01", expiresAt: "2027-02-28", periodStart: "2027-02-01", periodEnd: "2027-02-28",
+    roomTypes: ["Varanda"], rateplans: ["Básico"],
+  }]);
 });
 
 test("lança o pagamento em reais com vencimento e meio permitido", async () => {
