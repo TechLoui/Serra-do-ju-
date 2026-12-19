@@ -54,6 +54,10 @@ const headers = {
   "Content-Security-Policy":
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self'; font-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'",
 };
+const cardCheckoutCsp = headers['Content-Security-Policy']
+  .replace("script-src 'self'", "script-src 'self' https://mpi.braspag.com.br https://www.pagador.com.br https://*.cardinaltrusted.com https://*.cardinalcommerce.com")
+  .replace("connect-src 'self'", "connect-src 'self' https://www.pagador.com.br https://transaction.cieloecommerce.cielo.com.br https://*.cardinaltrusted.com https://*.cardinalcommerce.com")
+  + '; frame-src https://mpi.braspag.com.br https://*.cardinaltrusted.com https://*.cardinalcommerce.com';
 
 function send(
   req,
@@ -110,7 +114,7 @@ export async function createApp({
   }),readBilling=()=>services?services.readSection('billing'):sectionDefault('billing');
   const bookingsClient = createArtaxBookingClient({ env, budget: artaxBudget });
   const realBooking=realBookingService||createRealBooking({store:services?.realBookingStore,payments:services?.paymentStore,customers:services?.customers,catalogue,readBilling,bookings:bookingsClient,pix:createPixClient({env}),cielo:createCieloClient({env}),env});
-  const continuation=createBookingContinuation({store:services?.continuationStore,catalogue,readBilling,realBooking,origin:env.APP_ORIGIN||'http://localhost:3000'});
+  const continuation=createBookingContinuation({store:services?.continuationStore,catalogue,readBilling,realBooking,origin:env.BOOKING_PUBLIC_ORIGIN||env.APP_ORIGIN||'http://localhost:3000'});
   const chatBooking=createChatBooking({store:services?.chatBookingStore,realBooking,catalogue,sendNotice:piria.sendBookingNotice?value=>piria.sendBookingNotice(value):null});
   const assistant = services?.assistantStore
     ? createAssistant({
@@ -286,6 +290,12 @@ export async function createApp({
         return;
       }
       let content = await readFile(resolved);
+      const proxiedCheckout=pathname==='/reserva'&&req.headers['x-serra-checkout-proxy']==='hostinger';
+      if(proxiedCheckout){
+        content=Buffer.from(content.toString('utf8')
+          .replace('src="/reserva.mjs','src="/__serra_checkout/reserva.mjs')
+          .replace('href="/reserva.css','href="/__serra_checkout/reserva.css'));
+      }
       if (path.basename(resolved) === "index.html") {
         if(pageNames[pathname]){
           content=Buffer.from(content.toString('utf8').replace('<body class="hero-in-view">','<body class="inner-page">').replace(/<title>[\s\S]*?<\/title>/,`<title>${pageNames[pathname]} · Serra do Juá | Pirenópolis</title>`).replace(/<link\b(?=[^>]*rel="preload")(?=[^>]*as="image")[^>]*>/g,'').replace(/<main id="conteudo">[\s\S]*?<\/main>/,`<main id="conteudo"><div id="page-content">${renderPage(pathname)}</div></main>`));
@@ -314,7 +324,8 @@ export async function createApp({
         const posters=deliveredVideos['hero-pool']?.posters;
         if(isHome&&posters)content=Buffer.from(content.toString('utf8').replaceAll('assets/hero/desktop.webp',posters.desktop.src).replaceAll('assets/hero/mobile.webp',posters.compact.src));
       }
-      await sendStatic(req,res,content,type,headers,{'Cache-Control':cachePolicy(pathname,type,env.NODE_ENV==='production'),...(path.basename(resolved)==='index.html'?{Vary:'Accept-Encoding, Sec-CH-UA-Mobile, User-Agent, Save-Data'}:{})});
+      const allowCardScripts=pathname==='/reserva'&&env.BOOKING_CARD_ENABLED==='true';
+      await sendStatic(req,res,content,type,headers,{'Cache-Control':cachePolicy(pathname,type,env.NODE_ENV==='production'),...(allowCardScripts?{'Content-Security-Policy':cardCheckoutCsp}:{}),...(pathname==='/reserva'?{Vary:'Accept-Encoding, X-Serra-Checkout-Proxy'}:{}),...(path.basename(resolved)==='index.html'?{Vary:'Accept-Encoding, Sec-CH-UA-Mobile, User-Agent, Save-Data'}:{})});
     } catch {
       // Não inclui caminhos internos, payloads ou dados de visitantes nos logs.
       console.error("Falha ao servir uma requisição.");

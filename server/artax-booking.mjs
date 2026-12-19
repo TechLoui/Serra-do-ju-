@@ -29,10 +29,12 @@ export function createArtaxBookingClient({env=process.env,fetchImpl=fetch,budget
     },
     async detail(id) {if(!Number.isSafeInteger(id)||id<1)throw fail("ARTAX_INVALID_BOOKING_ID");return request("/booking/"+id);},
     async paymentMethods(){const data=await request('/payment-methods');if(!Array.isArray(data.payment_methods))throw fail('ARTAX_INVALID_PAYMENT_METHODS');return data.payment_methods;},
-    async addPayment({bookingId,methodId,amountCents,dueDate,reference,paymentId}){
+    async addPayment({bookingId,methodId,amountCents,dueDate,reference,paymentId,method='pix',installments=1}){
       if(!Number.isSafeInteger(bookingId)||bookingId<1||!Number.isSafeInteger(methodId)||methodId<1||!Number.isSafeInteger(amountCents)||amountCents<1||!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)||!/^SJ(?:TEST|REAL)[A-F0-9]{18}$/.test(reference)||!isPaymentId(paymentId))throw fail('ARTAX_INVALID_PAYMENT');
-      let data;try{data=await request('/booking/'+bookingId+'/payments',{payments:[{payment_method_id:methodId,gross_amount:amountCents/100,installments:1,due_date:dueDate,obs:'Pix Cielo '+paymentId+' | '+reference,confirmed:true}]});}catch(e){throw fail(e.code==='ARTAX_BOOKING_REJECTED'?'ARTAX_PAYMENT_REJECTED':'ARTAX_PAYMENT_UNCERTAIN',e.httpStatus,{fields:e.fields||[]});}
-      if(!Array.isArray(data.bills)||data.bills.length!==1||!Number.isSafeInteger(data.bills[0].bill_id)||data.bills[0].bill_id<1||Math.round(Number(data.bills[0].gross_amount)*100)!==amountCents||Number(data.bills[0].installments)!==1)throw fail('ARTAX_PAYMENT_UNCERTAIN');
+      if(!['pix','credit'].includes(method)||!Number.isSafeInteger(installments)||installments<1||installments>12||method==='pix'&&installments!==1)throw fail('ARTAX_INVALID_PAYMENT');
+      const description=method==='credit'?'Crédito Cielo':'Pix Cielo';
+      let data;try{data=await request('/booking/'+bookingId+'/payments',{payments:[{payment_method_id:methodId,gross_amount:amountCents/100,installments,due_date:dueDate,obs:description+' '+paymentId+' | '+reference,confirmed:true}]});}catch(e){throw fail(e.code==='ARTAX_BOOKING_REJECTED'?'ARTAX_PAYMENT_REJECTED':'ARTAX_PAYMENT_UNCERTAIN',e.httpStatus,{fields:e.fields||[]});}
+      if(!Array.isArray(data.bills)||data.bills.length!==1||!Number.isSafeInteger(data.bills[0].bill_id)||data.bills[0].bill_id<1||Math.round(Number(data.bills[0].gross_amount)*100)!==amountCents||Number(data.bills[0].installments)!==installments)throw fail('ARTAX_PAYMENT_UNCERTAIN');
       return {billId:data.bills[0].bill_id};
     },
   };

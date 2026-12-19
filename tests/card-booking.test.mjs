@@ -1,0 +1,152 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createApp } from '../server/app.mjs';
+import { createCieloClient } from '../server/cielo-client.mjs';
+import { createRealBooking, createRealBookingStore } from '../server/real-booking.mjs';
+import { createPaymentStore } from '../server/payment-store.mjs';
+import { fakeFirestore } from './helpers/firestore.mjs';
+import { DEFAULT_INSTALLMENT_POLICY, installmentPlan } from '../public/installments.mjs';
+import { addDays } from '../public/domain.mjs';
+import { businessToday } from '../server/assistant-domain.mjs';
+import { once } from 'node:events';
+
+const paymentId = '11111111-1111-4111-8111-111111111111';
+const token = '22222222-2222-4222-8222-222222222222';
+const authorization = { token, brand: 'Visa', cavv: 'cielotest=', eci: '05', version: '2.2.0' };
+const document = '12345678909';
+const owner = 'visitor';
+const selection = { roomTypeId: 8055, rateplanId: 5091 };
+const draft = {
+  arrival: addDays(businessToday(),2), departure: addDays(businessToday(),3), adults: 1, kids:0, ages:[],
+  first_name:'Pessoa',last_name:'de Teste',email:'test@example.com',phone:'62999990000',paymentMethod:'credit',
+};
+const env = {
+  BOOKING_REAL_ENABLED:'true', BOOKING_CARD_ENABLED:'true', CIELO_MERCHANT_ID:'mock-id', CIELO_MERCHANT_KEY:'mock-key',
+  CIELO_SOP_CLIENT_ID:'mock-sop-id',CIELO_SOP_CLIENT_SECRET:'mock-sop-key',
+  CIELO_3DS_CLIENT_ID:'mock-3ds-id',CIELO_3DS_CLIENT_SECRET:'mock-3ds-key',
+  CIELO_ESTABLISHMENT_CODE:'1234567890',CIELO_MERCHANT_NAME:'Pousada Teste',CIELO_MCC:'7011',
+};
+
+function fixture({ status=1, eci='05', reserveInventory=true, loseCaptureResponse=false, amountCents=500,
+                   installments=1, enabled=true, testStay='' }={}) {
+  const db=fakeFirestore(),calls=[];
+  let reference, gatewayStatus=status, cardTotal, posted=0;
+  const billing={ ...DEFAULT_INSTALLMENT_POLICY, interestEnabled:true, interestFrom:2, monthlyInterestBps:250 };
+  const plan=installmentPlan(amountCents,installments,billing);
+  const payments=createPaymentStore(db);
+  const cielo=createCieloClient({env,async fetchImpl(url,options){
+    if(url.includes('/oauth2/token'))return Response.json({ access_token:'sop-auth-fixture' });
+    if(url.includes('/post/api/public/v2/accesstoken'))return Response.json({ MerchantId:env.CIELO_MERCHANT_ID,AccessToken:'sop-session-fixture' });
+    if(url.includes('/v2/auth/token'))return Response.json({ access_token:'mpi-session-fixture' });
+    if(url.endsWith('/1/sales')&&options.method==='POST'){
+      calls.push('authorize');
+      const {MerchantOrderId,Payment}=JSON.parse(options.body);
+      reference=MerchantOrderId;
+      cardTotal=Payment.Amount;
+      assert.equal(Payment.Amount,plan.totalCents);
+      assert.equal(Payment.Installments,installments);
+      assert.equal(Payment.Authenticate,true);
+      assert.equal(Payment.Capture,false);
+      assert.deepEqual(Payment.CreditCard,{ PaymentToken:token,Brand:'Visa' });
+      assert.deepEqual(Payment.ExternalAuthentication,{ Cavv:authorization.cavv,Eci:'5',Version:'2.2.0' });
+      return Response.json({MerchantOrderId,Payment:{Amount:cardTotal,PaymentId:paymentId,Type:'CreditCard',Status:status,Eci:eci}});
+    }
+    if(url.endsWith('/capture')) {
+      calls.push('capture');gatewayStatus=2;
+      if(loseCaptureResponse)throw Error('resposta perdida');
+      return Response.json({Status:2});
+    }
+    if(url.endsWith('/void')) {calls.push('void');gatewayStatus=10;return Response.json({Status:10});}
+    assert.ok(url.endsWith('/1/sales/'+paymentId));
+    return Response.json({MerchantOrderId:reference,Payment:{PaymentId:paymentId,Amount:cardTotal,Status:gatewayStatus,
+      ...(gatewayStatus===2?{CapturedAmount:cardTotal}:{})}});
+  }});
+  const realBooking=createRealBooking({
+    store:createRealBookingStore(db),payments,cielo,readBilling:async()=>billing,
+    env:{...env,BOOKING_CARD_ENABLED:String(enabled),BOOKING_CARD_TEST_STAY:testStay},
+    catalogue:{
+      availability:async()=>({ categories:[{id:'8055',units:[{id:'40615'}]}],offers:[{
+        ...selection,categoryId:'8055',amountCents,availableUnits:1,name:'Quarto Conforto',rateplanName:'NET',
+      }] }),
+      inventoryReserved:async()=>reserveInventory,
+    },
+    bookings:{
+      async paymentMethods(){return [{id:8968,name:'Crédito Visa',type:'in'}];},
+      async create(booking){calls.push('book');assert.equal(booking.reference,reference);return 1234;},
+      async detail(){return {booking_id:1234,checkin:draft.arrival,checkout:draft.departure,total_reservation:amountCents/100,
+        total_paid:posted/100,status:posted?2:1,holder_guest:{name:'Pessoa de Teste'},rooms:[{unit_id:40615}],comment:reference};},
+      async addPayment(posting){
+        calls.push('settle');
+        assert.equal(posting.methodId,8968);
+        assert.equal(posting.method,'credit');
+        assert.equal(posting.installments,installments);
+        assert.equal(posting.amountCents,amountCents);
+        posted+=posting.amountCents;
+        return {billId:555};
+      },
+    },
+  });
+  return {db,realBooking,calls,plan,quote:()=>realBooking.quote({draft,selection,document,owner,source:'motor'})};
+}
+
+test('Cartão captura uma única vez após reservar e baixa no Artax o principal sem os juros',async()=>{
+  const f=fixture({amountCents:54000,installments:3,loseCaptureResponse:true});
+  const q=await f.quote(),session=await f.realBooking.cardSession(q.id,owner,3);
+  assert.deepEqual(session.plan,f.plan);
+  assert.equal(session.sopToken,'sop-session-fixture');
+  assert.equal(session.mpiToken,'mpi-session-fixture');
+  const payload={acceptedTerms:true,sessionId:session.id,authorization};
+  await Promise.all([f.realBooking.payCredit(q.id,owner,payload),f.realBooking.payCredit(q.id,owner,payload)]);
+  const paid=await f.realBooking.refresh(q.id,owner);
+  assert.deepEqual(f.calls,['authorize','book','capture','settle']);
+  assert.equal(paid.amountCents,54000);
+  assert.equal(paid.paymentAmountCents,f.plan.totalCents);
+  assert.equal(paid.reservationConfirmed,true);
+  assert.equal(paid.inventoryReserved,true);
+  assert.equal(paid.paymentReceived,true);
+  const stored=JSON.stringify([...f.db.records.values()]);
+  for(const privateField of [token,authorization.cavv,session.sopToken,session.mpiToken])assert.ok(!stored.includes(privateField));
+});
+
+test('Recusa e 3DS não aceito não reservam quarto nem capturam pagamento',async()=>{
+  for(const [configuration,expected] of [[{status:3},['authorize']],[{eci:'07'},['authorize','void']]]){
+    const f=fixture(configuration),q=await f.quote(),session=await f.realBooking.cardSession(q.id,owner,1);
+    const flow=await f.realBooking.payCredit(q.id,owner,{acceptedTerms:true,sessionId:session.id,authorization});
+    assert.deepEqual(f.calls,expected);
+    assert.equal(flow.state,'card_declined');
+    assert.equal(flow.paymentReceived,false);
+    assert.equal(flow.pmsBookingId,null);
+    assert.ok([...f.db.records.values()].filter(r=>r.holders).every(r=>r.holders.length===0));
+  }
+});
+
+test('Bloqueia a captura quando o estoque não baixa e impede cartão fora da oferta configurada',async()=>{
+  const f=fixture({reserveInventory:false}),q=await f.quote(),session=await f.realBooking.cardSession(q.id,owner,1);
+  const flow=await f.realBooking.payCredit(q.id,owner,{acceptedTerms:true,sessionId:session.id,authorization});
+  assert.deepEqual(f.calls,['authorize','book','void']);
+  assert.equal(flow.state,'card_review');
+  assert.equal(flow.lastError,'ARTAX_INVENTORY_NOT_VERIFIED');
+  const limited=fixture({testStay:[draft.arrival,draft.departure,8055,499].join(',')});
+  await assert.rejects(limited.realBooking.cardSession((await limited.quote()).id,owner,1),{code:'BOOKING_CARD_NOT_READY'});
+});
+
+test('Rejeita sessão antiga e campos de cartão sem tentar autorização',async()=>{
+  const f=fixture(),q=await f.quote(),old=await f.realBooking.cardSession(q.id,owner,1);
+  const refreshed=await f.realBooking.cardSession(q.id,owner,1);
+  await assert.rejects(f.realBooking.payCredit(q.id,owner,{ acceptedTerms:true,sessionId:old.id,authorization }),{code:'BOOKING_CARD_SESSION_EXPIRED'});
+  await assert.rejects(f.realBooking.payCredit(q.id,owner,{ acceptedTerms:true,sessionId:refreshed.id,
+    authorization:{...authorization,cardNumber:'dummy'} }),{message:'CIELO_CARD_AUTHENTICATION_INVALID'});
+  assert.deepEqual(f.calls,[]);
+});
+
+test('Somente a página do motor permite scripts e frames da Cielo',async()=>{
+  const app=await createApp({services:null,env:{BOOKING_CARD_ENABLED:'true'}});
+  app.listen(0,'127.0.0.1');await once(app,'listening');
+  try {
+    const origin='http://127.0.0.1:'+app.address().port;
+    const csp=async path=>(await fetch(origin+path)).headers.get('content-security-policy');
+    assert.match(await csp('/reserva'),/frame-src https:\/\/mpi\.braspag\.com\.br/);
+    assert.match(await csp('/reserva'),/script-src 'self' https:\/\/mpi\.braspag\.com\.br https:\/\/www\.pagador\.com\.br/);
+    assert.doesNotMatch(await csp('/admin'),/braspag\.com\.br|pagador\.com\.br/);
+  } finally { app.closeAllConnections(); await new Promise(resolve=>app.close(resolve)); }
+});

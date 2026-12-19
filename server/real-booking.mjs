@@ -8,6 +8,8 @@ import {groupOffer,publicRoomOffer,validateRoomSelection} from './booking-room-s
 import {createBookingSettlement} from './booking-settlement.mjs';
 import {promotionCategoryPrices} from './site-promotions.mjs';
 import {applyBookingCoupon,normalizeCouponCode} from './booking-coupons.mjs';
+import {installmentPlan} from '../public/installments.mjs';
+import {validateCardAuthorization} from './cielo-client.mjs';
 const fail=(code,status=409)=>Object.assign(Error(code),{code,status});
 const fold=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toLowerCase();
 const uuid=v=>typeof v==='string'&&/^[a-f0-9-]{36}$/.test(v);
@@ -15,7 +17,19 @@ const roomUnits = offer => offer.units || [{roomTypeId:offer.roomTypeId,quantity
 export function createRealBookingStore(db,{now=Date.now}={}){
  const ref=id=>{if(!uuid(id))throw fail('BOOKING_NOT_FOUND',404);return db.doc('realBookingFlows/'+id);};
  const owned=(r,owner)=>{if(!r||r.owner!==owner)throw fail('BOOKING_NOT_FOUND',404);return r;};
- const project=(tx,flow)=>{if(!flow.pmsBookingId)return;const row={id:flow.reference,guestName:flow.guest.name,guestEmail:flow.guest.email,guestPhone:flow.guest.phone,category:flow.offer.name,arrival:flow.stay.arrival,departure:flow.stay.departure,adults:flow.stay.adults,kids:flow.stay.kids,amountCents:flow.offer.amountCents,method:flow.method,source:flow.source,pmsId:flow.pmsBookingId,paymentId:flow.paymentId||null,createdAt:new Date(flow.createdAt).toISOString(),updatedAt:new Date(now()).toISOString(),state:flow.paymentReceived?'paid':'payment_pending',syncState:flow.pmsSettlementError|| (flow.pmsPaymentRecorded?'artax_payment_recorded':flow.paymentReceived?'awaiting_pms':flow.state)};tx.set(db.doc('bookings/'+flow.reference),{...row,state:flow.reservationConfirmed?'confirmed':'pending',registrationState:flow.reservationConfirmed?'confirmed':'registered'});if(flow.paymentId)tx.set(db.doc('payments/'+flow.reference),row);};
+ const project=(tx,flow)=>{
+  if(!flow.pmsBookingId&&!flow.paymentId&&flow.state!=='card_review')return;
+  const row={id:flow.reference,guestName:flow.guest.name,guestEmail:flow.guest.email,guestPhone:flow.guest.phone,
+   category:flow.offer.name,arrival:flow.stay.arrival,departure:flow.stay.departure,adults:flow.stay.adults,kids:flow.stay.kids,
+   amountCents:flow.offer.amountCents,method:flow.method,source:flow.source,pmsId:flow.pmsBookingId||null,paymentId:flow.paymentId||null,
+   createdAt:new Date(flow.createdAt).toISOString(),updatedAt:new Date(now()).toISOString(),
+   syncState:flow.pmsSettlementError||(flow.pmsPaymentRecorded?'artax_payment_recorded':flow.paymentReceived?'awaiting_pms':flow.state)};
+  if(flow.pmsBookingId)tx.set(db.doc('bookings/'+flow.reference),{...row,state:flow.reservationConfirmed?'confirmed':'pending',registrationState:flow.reservationConfirmed?'confirmed':'registered'});
+  if(flow.paymentId||flow.state==='card_review')tx.set(db.doc('payments/'+flow.reference),{
+   ...row,amountCents:flow.paymentAmountCents??row.amountCents,
+   state:flow.paymentReceived?'paid':flow.state==='card_declined'?'payment_failed':'payment_pending',
+  });
+ };
  return{
   async create(value,owner){const id=value.id||randomUUID(),record={...value,id,owner,reference:'SJREAL'+randomBytes(9).toString('hex').toUpperCase(),state:'quoted',createdAt:now(),updatedAt:now()};await ref(id).create(record);return record;},
   async get(id,owner){return owned((await ref(id).get()).data(),owner);},
@@ -23,7 +37,7 @@ export function createRealBookingStore(db,{now=Date.now}={}){
    if (!uuid(payment.quoteId)) return null;
    const flow = (await ref(payment.quoteId).get()).data();
    return flow?.pmsVerified && flow.paymentId === payment.paymentId && flow.reference === payment.reference &&
-    flow.pmsBookingId === payment.pmsId && flow.offer.amountCents === payment.paymentAmountCents ? flow : null;
+    flow.pmsBookingId === payment.pmsId && (flow.paymentAmountCents ?? flow.offer.amountCents) === payment.paymentAmountCents ? flow : null;
   },
   async claimSettlement(id, owner) {
    return db.runTransaction(async tx => {
@@ -42,13 +56,15 @@ export function createRealBookingStore(db,{now=Date.now}={}){
     project(tx, updated);
    });
   },
-  async claim(id,owner,from,next,patch={}){
+  async claim(id,owner,from,next,patch={},sessionId){
    return db.runTransaction(async tx=>{
     const r=ref(id),current=owned((await tx.get(r)).data(),owner);
     if(!from.includes(current.state))return{run:false,flow:current};
     if(current.state==='quoted'&&current.expiresAt<=now())throw fail('BOOKING_QUOTE_EXPIRED');
+    if(sessionId && (current.cardSession?.id !== sessionId || current.cardSession.expiresAt <= now()))
+     throw fail('BOOKING_CARD_SESSION_EXPIRED');
     const flow={...current,...patch,state:next,updatedAt:now()}, guards=[];
-    if(next==='booking_creating'){
+    if(next==='booking_creating'||next==='card_authorizing'){
      for(const unit of roomUnits(flow.offer)){
       for(let day=flow.stay.arrival;day<flow.stay.departure;day=addDays(day,1)){
        const guard=db.doc('realBookingGuards/'+unit.roomTypeId+'_'+day);
@@ -66,7 +82,7 @@ export function createRealBookingStore(db,{now=Date.now}={}){
    });
   },
   async update(id,owner,patch){return db.runTransaction(async tx=>{const r=ref(id),current=owned((await tx.get(r)).data(),owner),flow={...current,...patch,updatedAt:now()};tx.set(r,flow);project(tx,flow);return flow;});},
-  async rejectCoupon(id, owner) {
+  async release(id, owner, changes) {
    return db.runTransaction(async tx => {
     const record = ref(id), flow = owned((await tx.get(record)).data(), owner);
     const guards = [];
@@ -78,10 +94,14 @@ export function createRealBookingStore(db,{now=Date.now}={}){
      }
     }
     for (const { guard, holders } of guards) tx.set(guard, { holders });
-    const rejected = { ...flow, state: 'booking_failed', lastError: 'ARTAX_COUPON_REJECTED', updatedAt: now() };
+    const rejected = { ...flow, ...changes, updatedAt: now() };
     tx.set(record, rejected);
+    project(tx, rejected);
     return rejected;
    });
+  },
+  async rejectCoupon(id, owner) {
+   return this.release(id, owner, { state: 'booking_failed', lastError: 'ARTAX_COUPON_REJECTED' });
   },
  };
 }
@@ -120,6 +140,47 @@ export function createRealBooking({store,payments,customers,catalogue,bookings,p
  }
  const settlement = store && payments && bookings.addPayment && bookings.paymentMethods
   ? createBookingSettlement({ store, payments, bookings, catalogue, verify, env }) : null;
+ const cardReady = Boolean(env.BOOKING_CARD_ENABLED === 'true' && settlement && cielo?.authorizeCredit &&
+  ['CIELO_MERCHANT_ID','CIELO_MERCHANT_KEY','CIELO_SOP_CLIENT_ID','CIELO_SOP_CLIENT_SECRET',
+   'CIELO_3DS_CLIENT_ID','CIELO_3DS_CLIENT_SECRET','CIELO_ESTABLISHMENT_CODE','CIELO_MERCHANT_NAME','CIELO_MCC'].every(k=>env[k]?.trim()));
+ const amexEstablishmentCode=/^\d{10}$/.test(env.CIELO_AMEX_ESTABLISHMENT_CODE||'')?env.CIELO_AMEX_ESTABLISHMENT_CODE:null;
+ function allowsCard(offer,stay) {
+  if(!cardReady || !offer) return false;
+  const test = env.BOOKING_CARD_TEST_STAY;
+  if(!test) return true;
+  const [arrival,departure,roomTypeId,cents] = test.split(',');
+  return stay.arrival===arrival && stay.departure===departure && offer.amountCents===Number(cents) &&
+   roomUnits(offer).length===1 && roomUnits(offer).every(room=>room.quantity===1&&String(room.roomTypeId)===roomTypeId);
+ }
+ async function currentOffer(flow) {
+  const offer=await fresh(flow.stay,flow.selection,flow.source,flow.method,flow.offer.couponCode);
+  if(offer.amountCents!==flow.offer.amountCents||offer.cancellationPolicy!==flow.offer.cancellationPolicy||
+     offer.prepaymentPolicy!==flow.offer.prepaymentPolicy||JSON.stringify(offer.rooms||null)!==JSON.stringify(flow.offer.rooms||null))
+   throw fail('BOOKING_PRICE_CHANGED');
+  return offer;
+ }
+ async function register(flow) {
+  const {couponCode}=flow.offer;
+  const pmsBookingId=await bookings.create({
+   stay:flow.stay,selection:flow.selection,guest:flow.guest,reference:flow.reference,
+   ...(couponCode?{couponCode}:{categoryPrices:promotionCategoryPrices(flow.offer)}),
+   comment:'Reserva online Serra do Juá. Referência '+flow.reference,
+  });
+  const registered=await store.update(flow.id,flow.owner,{pmsBookingId,state:'booking_verifying'});
+  await payments.update(flow.reference,{pmsId:pmsBookingId});
+  verify(await bookings.detail(pmsBookingId),registered);
+  return store.update(flow.id,flow.owner,{state:'booking_registered',pmsVerified:true});
+ }
+ async function observe(flow) {
+  const payment=await cielo.query(flow.paymentId);
+  if(payment.reference!==flow.reference||payment.amountCents!==(flow.paymentAmountCents ?? flow.offer.amountCents)||payment.currency!=='BRL')
+   throw fail('BOOKING_PAYMENT_MISMATCH');
+  const observation=await payments.observePayment(payment);
+  if(observation.syncState==='awaiting_pms') {
+   try{await settlement?.synchronize(payment.id);}catch{/* O webhook pode consultar a confirmação novamente. */}
+  }
+  return payment;
+ }
  async function rememberGuest(flow) {
    if (!customers || !flow.pmsVerified || flow.customerSaved || flow.source === 'simulation') return;
    const {name, email, phone} = flow.guest;
@@ -130,25 +191,107 @@ export function createRealBooking({store,payments,customers,catalogue,bookings,p
      // A consulta seguinte repete o cadastro sem duplicar a reserva ou a cobrança.
    }
  }
- async function view(flow){await rememberGuest(flow);const payment=flow.paymentId?await payments.findPayment(flow.paymentId):null;const received=payment?.gatewayStatus===2&&payment?.paymentAmountCents===flow.offer.amountCents&&payment?.syncState!=='manual_review';if(payment&&payment.gatewayStatus!==undefined&&(flow.observedStatus!==payment.gatewayStatus||flow.paymentReceived!==received))await store.update(flow.id,flow.owner,{observedStatus:payment.gatewayStatus,paymentReceived:received});const pixExpired=!received&&Number.isFinite(flow.pixExpiresAt)&&flow.pixExpiresAt<=now();return{id:flow.id,state:flow.state,reference:flow.reference,stay:flow.stay,offer:publicRoomOffer(flow.offer),pmsBookingId:flow.pmsBookingId||null,amountCents:flow.offer.amountCents,paymentId:flow.paymentId||null,paymentMethod:flow.method,gatewayStatus:payment?.gatewayStatus??null,paymentReceived:received,reservationConfirmed:flow.reservationConfirmed===true,pmsPaymentRecorded:flow.pmsPaymentRecorded===true,inventoryReserved:flow.inventoryReserved===true,observedAt:payment?.observedAt||null,pixExpired,pix:pixExpired?null:flow.pix||null,qrImage:flow.pix&&!pixExpired?await QRCode.toDataURL(flow.pix,{width:360,margin:2}):null,pixExpiresAt:flow.pixExpiresAt||null,lastError:flow.lastError||null};}
+ async function view(flow){await rememberGuest(flow);const payment=flow.paymentId?await payments.findPayment(flow.paymentId):null;const total=flow.paymentAmountCents??flow.offer.amountCents;const received=payment?.gatewayStatus===2&&payment?.paymentAmountCents===total&&payment?.syncState!=='manual_review';if(payment&&payment.gatewayStatus!==undefined&&(flow.observedStatus!==payment.gatewayStatus||flow.paymentReceived!==received))await store.update(flow.id,flow.owner,{observedStatus:payment.gatewayStatus,paymentReceived:received});const pixExpired=!received&&Number.isFinite(flow.pixExpiresAt)&&flow.pixExpiresAt<=now();return{id:flow.id,state:flow.state,reference:flow.reference,stay:flow.stay,offer:publicRoomOffer(flow.offer),pmsBookingId:flow.pmsBookingId||null,amountCents:flow.offer.amountCents,paymentAmountCents:total,paymentId:flow.paymentId||null,paymentMethod:flow.method,gatewayStatus:payment?.gatewayStatus??null,paymentReceived:received,reservationConfirmed:flow.reservationConfirmed===true,pmsPaymentRecorded:flow.pmsPaymentRecorded===true,inventoryReserved:flow.inventoryReserved===true,observedAt:payment?.observedAt??null,pixExpired,pix:pixExpired?null:flow.pix||null,qrImage:flow.pix&&!pixExpired?await QRCode.toDataURL(flow.pix,{width:360,margin:2}):null,pixExpiresAt:flow.pixExpiresAt||null,lastError:flow.lastError||null};}
  return{
-  readiness(){return{enabled:env.BOOKING_REAL_ENABLED==='true'&&!!store&&!!payments,pixReady:!!env.CIELO_MERCHANT_ID&&!!env.CIELO_MERCHANT_KEY,maxAmountCents:maximum||null,cardReady:false};},
+  readiness(){return{enabled:env.BOOKING_REAL_ENABLED==='true'&&!!store&&!!payments,pixReady:!!env.CIELO_MERCHANT_ID&&!!env.CIELO_MERCHANT_KEY,maxAmountCents:maximum||null,cardReady};},
+  allowsCard,
   async quote({draft,selection,document,birthDate='',owner,source='site',expectedAmountCents,couponCode}){enabled();const stay=stayOf(draft);if(validateStay(stay))throw fail('BOOKING_INVALID_STAY',400);const guest=guestOf(draft,document),birthday=validateBirthDate(birthDate),offer=await fresh(stay,selection,source,draft.paymentMethod,normalizeCouponCode(couponCode));if(expectedAmountCents!==undefined&&expectedAmountCents!==offer.amountCents)throw fail('BOOKING_PRICE_CHANGED');const billing=await readBilling();const q=await payments.createQuote({totalCents:offer.amountCents,depositCents:offer.amountCents,currency:'BRL',expiresAt:now()+300000,stay,category:selection,billingPolicy:billing});return view(await store.create({id:q.id,stay,selection,offer,guest,birthDate:birthday,expiresAt:q.expiresAt,billing,method:draft.paymentMethod,source},owner));},
   syncPaidPayment: paymentId => settlement?.synchronize(paymentId),
   async get(id,owner){enabled();return view(await store.get(id,owner));},
-  async reserve(id,owner,{acceptedTerms=false}={}){enabled();if(acceptedTerms!==true)throw fail('BOOKING_TERMS_REQUIRED',400);let current=await store.get(id,owner);if(current.method!=='pix')throw fail('BOOKING_CARD_NOT_READY',503);if(!this.readiness().pixReady)throw fail('CIELO_CREDENTIALS_MISSING',503);if(current.state!=='quoted')return view(current);const offer=await fresh(current.stay,current.selection,current.source,current.method,current.offer.couponCode);if(offer.amountCents!==current.offer.amountCents||offer.cancellationPolicy!==current.offer.cancellationPolicy||offer.prepaymentPolicy!==current.offer.prepaymentPolicy||JSON.stringify(offer.rooms||null)!==JSON.stringify(current.offer.rooms||null))throw fail('BOOKING_PRICE_CHANGED');const pmsPaymentMethodId=settlement?await settlement.pixMethod():null;await payments.acquire(current.reference,id,{depositCents:offer.amountCents,paymentAmountCents:offer.amountCents,interestCents:0,installments:1,paymentMethod:current.method,currency:'BRL',billingPolicy:current.billing});const claim=await store.claim(id,owner,['quoted'],'booking_creating',{acceptedAt:now(),offer,pmsPaymentMethodId});if(!claim.run)return view(claim.flow);current=claim.flow;
-   try{
-    const {couponCode}=current.offer;
-    const pmsBookingId=await bookings.create({
-     stay:current.stay,selection:current.selection,guest:current.guest,reference:current.reference,
-     ...(couponCode?{couponCode}:{categoryPrices:promotionCategoryPrices(current.offer)}),
-     comment:'Reserva online Serra do Juá. Referência '+current.reference,
+  async cardSession(id, owner, installments) {
+   enabled();
+   const flow=await store.get(id,owner);
+   if(flow.method!=='credit'||flow.source==='simulation'||!allowsCard(flow.offer,flow.stay))
+    throw fail('BOOKING_CARD_NOT_READY',503);
+   if(flow.state!=='quoted'||flow.expiresAt<=now()) throw fail('BOOKING_QUOTE_EXPIRED');
+   let plan;
+   try { plan=installmentPlan(flow.offer.amountCents,installments,flow.billing); }
+   catch { throw fail('BOOKING_INSTALLMENTS_INVALID',400); }
+   if(maximum>0&&plan.totalCents>maximum)throw fail('BOOKING_AMOUNT_LIMIT');
+   await currentOffer(flow);
+   const [sop,mpi]=await Promise.all([cielo.sopSession(),cielo.mpiSession()]);
+   const session={id:randomUUID(),expiresAt:flow.expiresAt,plan};
+   const updated=await store.claim(id,owner,['quoted'],'quoted',{cardSession:session});
+   if(!updated.run) throw fail('BOOKING_CARD_ALREADY_STARTED');
+   return {id:session.id,reference:flow.reference,plan,sopToken:sop.accessToken,mpiToken:mpi.accessToken,amexEstablishmentCode};
+  },
+  async payCredit(id, owner, { acceptedTerms, sessionId, authorization }) {
+   enabled();
+   if(acceptedTerms!==true) throw fail('BOOKING_TERMS_REQUIRED',400);
+   let flow=await store.get(id,owner);
+   if(flow.method!=='credit'||flow.source==='simulation'||!allowsCard(flow.offer,flow.stay))
+    throw fail('BOOKING_CARD_NOT_READY',503);
+   if(flow.state!=='quoted') return view(flow);
+   const card=validateCardAuthorization(authorization);
+   if(card.brand==='Amex'&&!amexEstablishmentCode)throw fail('CIELO_CARD_AMEX_UNAVAILABLE',409);
+   if(!uuid(sessionId)||flow.cardSession?.id!==sessionId||flow.cardSession.expiresAt<=now())
+    throw fail('BOOKING_CARD_SESSION_EXPIRED');
+   const {plan}=flow.cardSession;
+   const offer=await currentOffer(flow);
+   const pmsPaymentMethodId=await settlement.creditMethod(card.brand);
+   const claim=await store.claim(id,owner,['quoted'],'card_authorizing',{
+    acceptedAt:now(),offer,pmsPaymentMethodId,cardBrand:card.brand,paymentAmountCents:plan.totalCents,
+    cardRequestId:randomUUID(),cardSession:null,
+   },sessionId);
+   if(!claim.run) return view(claim.flow);
+   flow=claim.flow;
+   let authorizationStatus;
+   let captureStarted=false;
+   try {
+    await payments.acquire(flow.reference,id,{
+     depositCents:offer.amountCents,paymentAmountCents:plan.totalCents,interestCents:plan.interestCents,
+     installments:plan.installments,paymentMethod:'credit',currency:'BRL',billingPolicy:flow.billing,
     });
-    current=await store.update(id,owner,{pmsBookingId,state:'booking_verifying'});
-    await payments.update(current.reference,{pmsId:pmsBookingId});
-    verify(await bookings.detail(pmsBookingId),current);
-    return view(await store.update(id,owner,{state:'booking_registered',pmsVerified:true}));
+    const authorized=await cielo.authorizeCredit({
+     reference:flow.reference,requestId:flow.cardRequestId,amountCents:plan.totalCents,
+     installments:plan.installments,guest:flow.guest,authorization:card,
+    });
+    authorizationStatus=authorized.status;
+    flow=await store.update(id,owner,{paymentId:authorized.id});
+    await payments.update(flow.reference,{paymentId:authorized.id,state:'payment_pending'});
+    if(authorized.status===3) {
+     await payments.update(flow.reference,{state:'payment_failed'});
+     return view(await store.release(id,owner,{state:'card_declined',lastError:'CIELO_CARD_DECLINED'}));
+    }
+    if(authorized.status!==1||!authorized.authenticationAccepted) throw fail('CIELO_CARD_AUTHORIZATION_REVIEW');
+    flow=await register(flow);
+    if(catalogue.inventoryReserved && !await catalogue.inventoryReserved(flow)) throw fail('ARTAX_INVENTORY_NOT_VERIFIED');
+    const captureRequestId=randomUUID();
+    flow=await store.update(id,owner,{state:'card_capturing',inventoryReserved:true,captureRequestId});
+    captureStarted=true;
+    try{await cielo.captureCredit(flow.paymentId,captureRequestId);}catch{/* Consulta antes de qualquer decisão após erro de captura. */}
+    const observed=await observe(flow);
+    if(observed.status!==2||observed.capturedCents!==null&&observed.capturedCents!==plan.totalCents)
+     throw fail('CIELO_CARD_CAPTURE_PENDING');
+    return view(await store.update(id,owner,{state:'card_captured',lastError:null}));
+   } catch(error) {
+    if(authorizationStatus===1&&!captureStarted&&flow.paymentId) {
+     try {
+      await cielo.voidCredit(flow.paymentId,randomUUID());
+      const voided=await cielo.query(flow.paymentId);
+      if(voided.reference===flow.reference&&voided.amountCents===plan.totalCents&&voided.status===10) {
+       await payments.observePayment(voided);
+       const latest=await store.get(id,owner);
+       if(!latest.pmsBookingId&&['ARTAX_BOOKING_REJECTED','ARTAX_COUPON_REJECTED','CIELO_CARD_AUTHORIZATION_REVIEW'].includes(error.code||error.message)) {
+        const lastError=error.code||error.message;
+        const state=lastError==='ARTAX_COUPON_REJECTED'?'booking_failed':'card_declined';
+        await payments.update(flow.reference,{state:'payment_failed'});
+        return view(await store.release(id,owner,{state,lastError}));
+       }
+      }
+     } catch {/* Mantém a referência e o pagamento para conciliação. */}
+    }
+    await payments.update(flow.reference,{state:'reconciliation_required'}).catch(()=>{});
+    const candidate=error.code||error.message;
+    const lastError=/^(ARTAX|BOOKING|CIELO)_[A-Z0-9_]+$/.test(candidate)?candidate:'CIELO_CARD_FLOW_REVIEW';
+    return view(await store.update(id,owner,{state:'card_review',lastError}));
+   }
+  },
+  async reserve(id,owner,{acceptedTerms=false}={}){enabled();if(acceptedTerms!==true)throw fail('BOOKING_TERMS_REQUIRED',400);let current=await store.get(id,owner);if(current.method!=='pix')throw fail('BOOKING_CARD_NOT_READY',503);if(!this.readiness().pixReady)throw fail('CIELO_CREDENTIALS_MISSING',503);if(current.state!=='quoted')return view(current);const offer=await currentOffer(current);const pmsPaymentMethodId=settlement?await settlement.pixMethod():null;await payments.acquire(current.reference,id,{depositCents:offer.amountCents,paymentAmountCents:offer.amountCents,interestCents:0,installments:1,paymentMethod:current.method,currency:'BRL',billingPolicy:current.billing});const claim=await store.claim(id,owner,['quoted'],'booking_creating',{acceptedAt:now(),offer,pmsPaymentMethodId});if(!claim.run)return view(claim.flow);current=claim.flow;
+   try{
+    return view(await register(current));
    }catch(e){
+    current=await store.get(id,owner);
     if(!current.pmsBookingId&&e.code==='ARTAX_COUPON_REJECTED'){
      const rejected=await store.rejectCoupon(id,owner);
      await payments.update(current.reference,{state:'payment_failed'});
@@ -195,6 +338,6 @@ export function createRealBooking({store,payments,customers,catalogue,bookings,p
    }
   },
   async confirmation(id,owner){enabled();let flow=await store.get(id,owner);const value=await view(flow);if(!value.paymentReceived)return{...value,reservationConfirmed:false};const detail=await bookings.detail(flow.pmsBookingId);verify(detail,flow,{allowRecordedPayment:true});const reservationConfirmed=[2,3,4].includes(Number(detail.status))&&(!settlement||(flow.pmsPaymentRecorded===true&&flow.inventoryReserved===true));flow=await store.update(id,owner,{pmsStatus:detail.status??null,reservationConfirmed});return{...await view(flow),reservationConfirmed};},
-  async refresh(id,owner){enabled();const current=await store.get(id,owner);if(current.paymentId){const payment=await cielo.query(current.paymentId);if(payment.reference!==current.reference||payment.amountCents!==current.offer.amountCents||payment.currency!=='BRL')throw fail('BOOKING_PAYMENT_MISMATCH');const observation=await payments.observePayment(payment);if(observation.syncState==='awaiting_pms'){try{await settlement?.synchronize(payment.id);}catch{/* A tentativa permanece visível para revisão e o webhook pode verificar novamente. */}}}return view(await store.get(id,owner));},
+  async refresh(id,owner){enabled();const current=await store.get(id,owner);if(current.paymentId&&current.state!=='card_declined')await observe(current);return view(await store.get(id,owner));},
  };
 }

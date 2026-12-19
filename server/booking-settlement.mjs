@@ -5,12 +5,18 @@ const fail = code => Object.assign(new Error(code), { code });
 const confirmedStatus = detail => [2, 3, 4].includes(Number(detail.status));
 
 export function createBookingSettlement({ store, payments, bookings, catalogue, verify, env }) {
-  async function pixMethod() {
+  async function paymentMethod(method, brand) {
     const methods = (await bookings.paymentMethods()).filter(
       method => Number.isSafeInteger(method.id) && method.id > 0 && ["in", "both"].includes(method.type),
     );
+    const named = method => String(method.name).normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().toLowerCase().replace(/\s+/g, " ");
+    if (method === "credit") {
+      const names = { Visa: ["visa"], Master: ["master", "mastercard"], Elo: ["elo"], Amex: ["amex", "american express"] };
+      const candidates = methods.filter(item => names[brand]?.some(label => named(item) === "credito " + label));
+      if (candidates.length !== 1) throw fail("ARTAX_CREDIT_PAYMENT_METHOD_REQUIRED");
+      return candidates[0].id;
+    }
     const configured = env.ARTAX_PIX_PAYMENT_METHOD_ID?.trim();
-    const named = method => String(method.name).trim().toLowerCase().replace(/\s+/g, " ");
     const cielo = methods.filter(method => ["pix cielo", "cielo pix"].includes(named(method)));
     const candidates = configured
       ? methods.filter(method => String(method.id) === configured)
@@ -22,7 +28,7 @@ export function createBookingSettlement({ store, payments, bookings, catalogue, 
   async function synchronize(paymentId) {
     const payment = await payments.findPayment(paymentId);
     if (!/^SJREAL[A-F0-9]{18}$/.test(payment?.reference || "") || payment.gatewayStatus !== 2 ||
-        payment.syncState !== "awaiting_pms" || payment.paymentMethod !== "pix") return;
+        payment.syncState !== "awaiting_pms" || !["pix", "credit"].includes(payment.paymentMethod)) return;
     const flow = await store.getForPayment(payment);
     if (!flow) throw fail("ARTAX_PAYMENT_BOOKING_MISMATCH");
     if (flow.pmsPaymentRecorded && flow.reservationConfirmed) return;
@@ -41,12 +47,13 @@ export function createBookingSettlement({ store, payments, bookings, catalogue, 
         throw fail("ARTAX_PAYMENT_ALREADY_RECORDED");
       if (!paid) {
         if (flow.pmsSettlementAttemptedAt) throw fail("ARTAX_PAYMENT_AWAITING_VERIFICATION");
-        const methodId = flow.pmsPaymentMethodId || await pixMethod();
+        const methodId = flow.pmsPaymentMethodId || await paymentMethod(flow.method, flow.cardBrand);
         if (!await store.claimSettlement(flow.id, flow.owner)) return;
         const bill = await bookings.addPayment({
           bookingId: flow.pmsBookingId, methodId, amountCents: flow.offer.amountCents,
           dueDate: businessToday(),
           reference: flow.reference, paymentId,
+          ...(flow.method === "credit" ? { method: "credit", installments: payment.installments } : {}),
         });
         await update({ pmsBillId: bill.billId });
         booking = await detail();
@@ -66,5 +73,5 @@ export function createBookingSettlement({ store, payments, bookings, catalogue, 
     }
   }
 
-  return { pixMethod, synchronize };
+  return { pixMethod: () => paymentMethod("pix"), creditMethod: brand => paymentMethod("credit", brand), synchronize };
 }

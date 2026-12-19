@@ -5,6 +5,20 @@ export const isPaymentId = (value) =>
   /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value);
 const failure = (code, httpStatus = 0) =>
   Object.assign(new Error(code), { httpStatus });
+const authenticatedEcis = { Master: [1, 2], Visa: [5, 6], Elo: [5, 6], Amex: [5, 6] };
+
+export function validateCardAuthorization(value) {
+  const { token, brand, cavv, xid, eci, version, referenceId } = value || {};
+  const validSignature = field => typeof field === "string" && /^[A-Za-z0-9+/_=-]{8,128}$/.test(field);
+  if (!value || Object.keys(value).some(key => !["token", "brand", "cavv", "xid", "eci", "version", "referenceId"].includes(key)) ||
+      !isPaymentId(token) || !Object.hasOwn(authenticatedEcis, brand) ||
+      !/^[0-9]{1,2}$/.test(eci || "") || !authenticatedEcis[brand].includes(Number(eci)) ||
+      !validSignature(cavv) || (xid && !validSignature(xid)) ||
+      !["2.1.0", "2.2.0"].includes(version) || (referenceId && !isPaymentId(referenceId)))
+    throw Object.assign(failure("CIELO_CARD_AUTHENTICATION_INVALID"), { status: 400 });
+  return { token, brand, cavv, xid, eci: Number(eci), version, referenceId };
+}
+
 export function createCieloClient({
   env = process.env,
   sandbox = false,
@@ -22,6 +36,9 @@ export function createCieloClient({
   const queryHost = sandbox
     ? "https://apiquerysandbox.cieloecommerce.cielo.com.br"
     : "https://apiquery.cieloecommerce.cielo.com.br";
+  const salesHost = sandbox
+    ? "https://apisandbox.cieloecommerce.cielo.com.br"
+    : "https://api.cieloecommerce.cielo.com.br";
   async function request(url, options = {}, stage = "query") {
     let response;
     try {
@@ -61,6 +78,17 @@ export function createCieloClient({
   function basic(id, secret) {
     if (!id || !secret) throw failure("CIELO_CREDENTIALS_MISSING");
     return "Basic " + Buffer.from(id + ":" + secret).toString("base64");
+  }
+  function merchantHeaders() {
+    if (!env.CIELO_MERCHANT_ID || !env.CIELO_MERCHANT_KEY)
+      throw failure("CIELO_CREDENTIALS_MISSING");
+    return { MerchantId: env.CIELO_MERCHANT_ID, MerchantKey: env.CIELO_MERCHANT_KEY };
+  }
+  async function updateCredit(paymentId, operation, requestId) {
+    if (!isPaymentId(paymentId) || !isPaymentId(requestId)) throw failure("INVALID_PAYMENT_ID");
+    await request(salesHost + "/1/sales/" + paymentId + "/" + operation, {
+      method: "PUT", headers: { ...merchantHeaders(), RequestId: requestId },
+    }, operation);
   }
   return {
     async sopSession() {
@@ -139,13 +167,8 @@ export function createCieloClient({
     },
     async query(paymentId) {
       if (!isPaymentId(paymentId)) throw failure("INVALID_PAYMENT_ID");
-      if (!env.CIELO_MERCHANT_ID || !env.CIELO_MERCHANT_KEY)
-        throw failure("CIELO_CREDENTIALS_MISSING");
       const result = await request(queryHost + "/1/sales/" + paymentId, {
-        headers: {
-          MerchantId: env.CIELO_MERCHANT_ID,
-          MerchantKey: env.CIELO_MERCHANT_KEY,
-        },
+        headers: merchantHeaders(),
       });
       const p = result.Payment;
       if (
@@ -168,6 +191,41 @@ export function createCieloClient({
         voidedCents: p.VoidedAmount ?? null,
       };
     },
+    async authorizeCredit({ reference, requestId, amountCents, installments, guest, authorization }) {
+      const { token, brand, cavv, xid, eci, version, referenceId } = validateCardAuthorization(authorization);
+      if (!/^SJREAL[A-F0-9]{18}$/.test(reference) || !isPaymentId(requestId) ||
+          !Number.isSafeInteger(amountCents) || amountCents < 1 ||
+          !Number.isSafeInteger(installments) || installments < 1 || installments > 12)
+        throw failure("CIELO_CARD_ORDER_INVALID");
+      const result = await request(salesHost + "/1/sales", {
+        method: "POST",
+        headers: { ...merchantHeaders(), RequestId: requestId, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          MerchantOrderId: reference,
+          Customer: { Name: guest.name, Identity: guest.document, IdentityType: "CPF", Email: guest.email },
+          Payment: {
+            Type: "CreditCard", Provider: "Cielo", Amount: amountCents, Installments: installments,
+            Currency: "BRL", Country: "BRA", Capture: false, Authenticate: true,
+            CreditCard: { PaymentToken: token, Brand: brand },
+            ExternalAuthentication: {
+              Cavv: cavv, Eci: String(eci), Version: version,
+              ...(xid ? { Xid: xid } : {}), ...(referenceId ? { ReferenceId: referenceId } : {}),
+            },
+          },
+        }),
+      }, "credit-authorization");
+      const payment = result.Payment;
+      if (result.MerchantOrderId !== reference || !isPaymentId(payment?.PaymentId) ||
+          payment.Amount !== amountCents || payment.Type !== "CreditCard" ||
+          (payment.Currency && payment.Currency !== "BRL") || !Number.isInteger(payment.Status))
+        throw failure("CIELO_CARD_AUTHORIZATION_UNCERTAIN");
+      return {
+        id: payment.PaymentId.toLowerCase(), status: payment.Status,
+        authenticationAccepted: authenticatedEcis[brand].includes(Number(payment.Eci)),
+      };
+    },
+    captureCredit: (paymentId, requestId) => updateCredit(paymentId, "capture", requestId),
+    voidCredit: (paymentId, requestId) => updateCredit(paymentId, "void", requestId),
   };
 }
 export async function probeCielo({

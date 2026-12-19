@@ -1,0 +1,145 @@
+import { money } from './domain.mjs';
+
+const mpiScript = 'https://mpi.braspag.com.br/Scripts/BP.Mpi.3ds21.min.js';
+const sopScript = 'https://www.pagador.com.br/post/scripts/silentorderpost-1.0.min.js';
+const brasilStates = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
+const fail = code => Object.assign(new Error(code), { code });
+
+export function cardFields(plan) {
+  return `<fieldset class="booking-card-fields form-grid" data-card-fields>
+    <legend>Dados do cartão</legend>
+    <label class="full">Nome impresso no cartão<input class="bp-sop-cardholdername" autocomplete="cc-name" maxlength="80" required></label>
+    <label class="full">Número do cartão<input class="bp-sop-cardnumber bpmpi_cardnumber" inputmode="numeric" autocomplete="cc-number" maxlength="23" pattern="[0-9 ]{13,23}" required></label>
+    <label>Validade<input class="bp-sop-cardexpirationdate" autocomplete="cc-exp" inputmode="numeric" placeholder="MM/AAAA" maxlength="7" required></label>
+    <label>Código de segurança<input class="bp-sop-cardcvv bp-sop-cardcvvc" type="password" inputmode="numeric" autocomplete="cc-csc" maxlength="4" pattern="[0-9]{3,4}" required></label>
+    <p class="muted full">Os dados do cartão são processados pela Cielo.</p>
+    <div class="full form-grid booking-card-address">
+      <h3 class="full">Endereço de cobrança</h3>
+      <label>CEP<input class="bpmpi_billto_zipcode" autocomplete="billing postal-code" inputmode="numeric" maxlength="9" pattern="[0-9]{5}-?[0-9]{3}" required></label>
+      <label>Estado<select class="bpmpi_billto_state" autocomplete="billing address-level1" required><option value="">Selecione</option>${brasilStates.map(state=>`<option>${state}</option>`).join('')}</select></label>
+      <label class="full">Rua e número<input class="bpmpi_billto_street1" autocomplete="billing address-line1" maxlength="60" required></label>
+      <label>Cidade<input class="bpmpi_billto_city" autocomplete="billing address-level2" maxlength="50" required></label>
+      <label>Complemento e bairro<input class="bpmpi_billto_street2" autocomplete="billing address-line2" maxlength="60"></label>
+    </div>
+  </fieldset>
+  <p class="booking-card-total"><strong>${money(plan.totalCents)}</strong> no cartão · ${plan.installments}x${plan.hasInterest?` · ${money(plan.interestCents)} de juros`:''}</p>
+  <label class="reservation-accept"><input type="checkbox" id="reservation-terms">Conferi meus dados, o valor e as condições. Quero pagar com cartão.</label>
+  <div class="actions"><button type="button" class="primary" data-pay-card>Pagar ${money(plan.totalCents)} ↗</button></div>`;
+}
+
+export function validCardFields(container) {
+  const expiration = container.querySelector('.bp-sop-cardexpirationdate');
+  expiration.setCustomValidity('');
+  const match = /^(0[1-9]|1[0-2])\/(\d{2}|\d{4})$/.exec(expiration.value.trim());
+  const now = new Date();
+  const year = match && Number(match[2].length===2?'20'+match[2]:match[2]);
+  if (!match || new Date(year, Number(match[1]), 1) <= now)
+    expiration.setCustomValidity('Informe uma validade vigente no formato MM/AAAA.');
+  return Array.from(container.querySelectorAll('input, select')).every(input=>input.reportValidity());
+}
+
+function hiddenInputs(container, values) {
+  return Object.entries(values).map(([key,value])=>{
+    const input=document.createElement('input');
+    input.type='hidden';
+    input.className='bpmpi_'+key;
+    input.value=value;
+    container.append(input);
+    return input;
+  });
+}
+
+async function loadScript(src) {
+  const script=document.createElement('script');
+  script.src=src;
+  const ready=new Promise((resolve,reject)=>{
+    script.addEventListener('load',resolve,{once:true});
+    script.addEventListener('error',()=>reject(fail('CIELO_CARD_SCRIPT_FAILED')),{once:true});
+  });
+  document.head.append(script);
+  try { await withTimeout(ready,15000); }
+  catch(error) { script.remove(); throw error; }
+  return script;
+}
+
+async function withTimeout(promise, delay) {
+  let timer;
+  try {
+    return await Promise.race([promise,new Promise((_,reject)=>{
+      timer=setTimeout(()=>reject(fail('CIELO_CARD_TIMEOUT')),delay);
+    })]);
+  } finally { clearTimeout(timer); }
+}
+
+export async function authorizeCardInBrowser(container,session,draft,documentNumber,status) {
+  const phone=String(draft.phone||'').replace(/\D/g,'');
+  const billingPhone=phone.length<=11?'55'+phone:phone;
+  const [month,shortYear]=container.querySelector('.bp-sop-cardexpirationdate').value.trim().split('/');
+  const year=shortYear.length===2?'20'+shortYear:shortYear;
+  container.querySelector('.bp-sop-cardexpirationdate').value=month+'/'+year;
+  const number=container.querySelector('.bp-sop-cardnumber');
+  number.value=number.value.replace(/\D/g,'');
+  if(/^3[47]/.test(number.value)&&!session.amexEstablishmentCode){
+    number.value='';
+    container.querySelector('.bp-sop-cardcvv').value='';
+    throw fail('CIELO_CARD_AMEX_UNAVAILABLE');
+  }
+  const postalCode=container.querySelector('.bpmpi_billto_zipcode');
+  postalCode.value=postalCode.value.replace(/\D/g,'');
+  const hidden=hiddenInputs(container,{
+    auth:'true',auth_suppresschallenge:'false',accesstoken:session.mpiToken,
+    ordernumber:session.reference,currency:'BRL',totalamount:session.plan.totalCents,
+    installments:session.plan.installments,paymentmethod:'Credit',
+    cardexpirationmonth:month,cardexpirationyear:year,
+    order_productcode:'PHY',transaction_mode:'S',merchant_url:location.origin,
+    billto_customerid:documentNumber.replace(/\D/g,''),billto_contactname:[draft.first_name,draft.last_name].join(' ').trim(),
+    billto_phonenumber:billingPhone,billto_email:draft.email,billto_country:'BR',
+    device_channel:'Browser',device_ipaddress:session.ip||'',useraccount_guest:'true',
+    ...(session.amexEstablishmentCode?{brand_establishment_code:session.amexEstablishmentCode}:{}),
+  });
+  let mpi;
+  try {
+    status('Preparando a confirmação com o banco…');
+    const ready=Promise.withResolvers();
+    const response=Promise.withResolvers();
+    const refused=()=>{
+      const error=fail('CIELO_CARD_3DS_FAILED');
+      ready.reject(error);
+      response.reject(error);
+    };
+    // Callbacks podem chegar antes de a etapa seguinte começar a aguardar.
+    void ready.promise.catch(()=>{});
+    void response.promise.catch(()=>{});
+    window.bpmpi_config=()=>({
+      Environment:'PRD',Debug:false,onReady:ready.resolve,onSuccess:response.resolve,
+      onFailure:refused,onUnenrolled:refused,onError:refused,onUnsupportedBrand:refused,
+      onChallengeSuppression:refused,onDisabled:refused,
+    });
+    const scriptReady=loadScript(mpiScript).then(script=>{mpi=script;});
+    await Promise.all([scriptReady,withTimeout(ready.promise,20000)]);
+    if(typeof window.bpmpi_authenticate!=='function')throw fail('CIELO_CARD_SCRIPT_FAILED');
+    status('Confirme o pagamento no seu banco, se solicitado…');
+    window.bpmpi_authenticate();
+    const auth=await withTimeout(response.promise,240000);
+    if(!auth.Cavv)throw fail('CIELO_CARD_3DS_FAILED');
+
+    if(typeof window.bpSop_silentOrderPost!=='function')await loadScript(sopScript);
+    if(typeof window.bpSop_silentOrderPost!=='function')throw fail('CIELO_CARD_SCRIPT_FAILED');
+    status('Protegendo os dados do cartão…');
+    const token=await withTimeout(new Promise((resolve,reject)=>window.bpSop_silentOrderPost({
+      accessToken:session.sopToken,environment:'production',language:'PT',
+      enableBinQuery:true,enableVerifyCard:false,enableTokenize:false,cvvrequired:true,cardType:'creditCard',
+      onSuccess:resolve,onInvalid:()=>reject(fail('CIELO_CARD_INVALID')),onError:()=>reject(fail('CIELO_CARD_TOKEN_FAILED')),
+    })),20000);
+    if(!token.PaymentToken||!token.Brand)throw fail('CIELO_CARD_TOKEN_FAILED');
+    return {
+      token:token.PaymentToken,brand:token.Brand==='Mastercard'?'Master':token.Brand,
+      cavv:auth.Cavv,xid:auth.Xid||null,eci:String(auth.Eci),version:auth.Version,referenceId:auth.ReferenceId||null,
+    };
+  } finally {
+    mpi?.remove();
+    delete window.bpmpi_config;
+    for(const field of hidden)field.remove();
+    for(const field of container.querySelectorAll('.bp-sop-cardnumber,.bp-sop-cardexpirationdate,.bp-sop-cardcvvc')) field.value='';
+  }
+}
