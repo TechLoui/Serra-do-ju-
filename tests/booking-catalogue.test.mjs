@@ -51,4 +51,24 @@ test('API pública consulta sem credenciais no cliente; escrita ou origem extern
 
 test('Plano chamado Teste permanece elegível quando o Artax retorna oferta real para uma categoria cadastrada',async()=>{const data={8055:{5088:{room_type_id:8055,rateplan_id:5088,rateplan_name:'Teste',price:'5.00',allots:1,taxes:[]}}};const result=await service(client([{id:5088,name:'Teste'}],data)).availability(stay);assert.equal(result.offers[0].amountCents,500);assert.equal(result.available,true);});
 
+test('O motor da Serra do Juá usa somente o plano Básico/NET e preserva o estoque conferido no PMS', async () => {
+ const plans = [{id:5091,name:'Básico'},{id:5099,name:"Ota's"}];
+ const offer = {room_type_id:8055,rateplan_id:5091,rateplan_name:'Básico',price:465,allots:2,taxes:[]};
+ const ota = {...offer,rateplan_id:5099,rateplan_name:"Ota's",price:744,allots:3};
+ let availability = {8055:{5091:offer,5099:ota}};
+ const artax = {...client(plans),availability:async()=>availability};
+ const motor = createBookingCatalogue({artax,readSite:async()=>site,env:{NODE_ENV:'production'}});
+ const data = await motor.availability(stay);
+ assert.equal(data.commercialRateplanCount,1);
+ assert.deepEqual(data.offers.map(({rateplanId,amountCents})=>[rateplanId,amountCents]),[[5091,46500]]);
+ assert.equal(data.offers[0].inventoryBefore,3);
+ const group = await motor.availabilityByRoom(stay,[{adults:1,kids:0,ages:[]},{adults:1,kids:0,ages:[]}]);
+ assert.deepEqual(group.roomOffers.map(options=>options.map(option=>option.rateplanId)),[[5091],[5091]]);
+
+ availability = {8055:{5099:ota}};
+ const empty = await motor.availability(stay);
+ assert.equal(empty.state,'no_availability');
+ assert.deepEqual(empty.offers,[]);
+});
+
 test('Fotos vêm somente da categoria Artax, sem imagens genéricas e com preview de todas',async()=>{const row={room_type_id:8055,rateplan_id:5088,rateplan_name:'Básico',price:540,allots:1,taxes:[],main_image:'https://images.example/room4.jpg',images:['https://images.example/room4.jpg','https://images.example/room4-b.jpg','javascript:alert(1)','https://images.example/room4-c.jpg','https://images.example/room4-d.jpg']};const data=await service(client([{id:5088,name:'Básico'}],{8055:{5088:row}})).availability(stay),c=data.categories[0];assert.equal(c.photos.length,4);assert.equal(c.photo.src,row.main_image);assert.equal(roomPhotos(c).length,4);assert.match(roomPhotosMarkup(c),/Ver todas as 4 fotos/);assert.equal(roomPhotosMarkup({id:'empty',photos:[],photo:null}),'');assert.doesNotMatch(roomPhotosMarkup(c),/javascript:/);});

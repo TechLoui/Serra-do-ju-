@@ -269,6 +269,15 @@ if(button.hasAttribute('data-pay-reservation')){
      }
      state=await api('/pay','POST',{acceptedTerms:true});
    }catch(e){
+     if(e.code==='BOOKING_NO_AVAILABILITY'){
+       state.selection=null;
+       cart.clear();
+       await save();
+       stage=1;
+       await queryRooms();
+       if(!roomSearchError)roomSearchError='A tarifa da seleção anterior mudou. Confira as opções atualizadas.';
+       return;
+     }
      if(e.code==='BOOKING_PRICE_CHANGED'||couponMessages[e.code]){
        await save();
        if(!state.offer)stage=1;

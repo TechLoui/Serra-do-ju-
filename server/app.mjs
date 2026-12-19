@@ -105,7 +105,7 @@ export async function createApp({
   const artax = artaxClient || createArtaxClient({ env, budget: artaxBudget, maxRequestsPerMinute: 90 }),
     piria = piriaClient || createPiriaClient({ env });
   const catalogue=createBookingCatalogue({
-    artax,readSite:()=>publicSiteData(services),
+    artax,env,readSite:()=>publicSiteData(services),
     readPromotions:()=>services?.readSection ? services.readSection("promotions") : sectionDefault("promotions"),
   }),readBilling=()=>services?services.readSection('billing'):sectionDefault('billing');
   const bookingsClient = createArtaxBookingClient({ env, budget: artaxBudget });

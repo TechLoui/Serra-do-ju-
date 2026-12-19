@@ -4,8 +4,12 @@ import {applySitePromotions,artaxAmount,emptyPromotions} from './site-promotions
 const technical=name=>/(?:^|\s)(?:teste?|test|ensaio)(?:\s|$)/i.test(String(name).normalize('NFKD').replace(/[\u0300-\u036f]/g,''));
 const fail=(code,status=503)=>Object.assign(Error(code),{code,status});
 const integer=(n,min=0)=>Number.isSafeInteger(n)&&n>=min&&n<=1000;
+const SERRA_NET_RATEPLAN_ID = 5091;
 function artaxPhotos(rows,name){const urls=rows.flatMap(r=>[r.main_image,...(Array.isArray(r.images)?r.images:[])]).map(p=>typeof p==='string'?p:p?.url).filter(p=>{try{const u=new URL(p);return p.length<=2048&&u.protocol==='https:'&&!u.username&&!u.password;}catch{return false;}});return [...new Set(urls)].slice(0,30).map(src=>({src,alt:name}));}
-export function createBookingCatalogue({artax,readSite,readPromotions=emptyPromotions,now=Date.now}){
+export function createBookingCatalogue({artax,readSite,readPromotions=emptyPromotions,env={},now=Date.now}){
+ const configuredId = env.ARTAX_BOOKING_RATEPLAN_ID?.trim();
+ const bookingPlanId = configuredId ? Number(configuredId) : env.NODE_ENV === 'production' ? SERRA_NET_RATEPLAN_ID : null;
+ const bookingPlans = plans => bookingPlanId === null ? plans : plans.filter(plan => plan.id === bookingPlanId);
  async function catalogue(){
   const [rooms,plans,site]=await Promise.all([artax.roomTypes(),artax.rateplans(),readSite()]);
   const categories=rooms.filter(r=>!technical(r.name)).map(r=>{
@@ -15,22 +19,28 @@ export function createBookingCatalogue({artax,readSite,readPromotions=emptyPromo
    const editorial=site.rooms.items.find(item=>item.active&&numbers.length===units.length&&JSON.stringify([...item.units].sort((a,b)=>a-b))===JSON.stringify(numbers));
    const photos=artaxPhotos([r],r.name.trim());return{id:String(r.id),name:r.name.trim(),capacity:{adults:r.adults_max,kids:r.kids_max,total:r.party_max},units,description:editorial?.description||'',photos,photo:photos[0]||null};
   });
-  return{provider:'artax',mode:'read_only',bookingEnabled:false,categories,commercialRateplanCount:plans.length,checkedAt:new Date(now()).toISOString()};
+  return{provider:'artax',mode:'read_only',bookingEnabled:false,categories,commercialRateplanCount:bookingPlans(plans).length,checkedAt:new Date(now()).toISOString()};
  }
  async function availability(stay,{catalogueView,fresh=false,sitePromotions=false,promotionSettings}={}){
   if(!stay||Object.keys(stay).some(k=>!['arrival','departure','adults','kids','ages'].includes(k))||typeof stay.adults!=='number'||typeof stay.kids!=='number'||validateStay(stay,businessToday()))throw fail('BOOKING_INVALID_STAY',400);
   const [view,data,plans]=await Promise.all([catalogueView?structuredClone(catalogueView):catalogue(),artax.availability(stay,{fresh}),artax.rateplans()]);
   const validPlans=new Set(plans.map(p=>p.id));
+  const bookablePlans=new Set(bookingPlans(plans).map(p=>p.id));
   const byId=new Map(view.categories.map(c=>[c.id,c]));
   const rows=Object.values(data||{}).flatMap(row=>Object.values(row||{}));
   view.categories=view.categories.map(c=>{const photos=artaxPhotos(rows.filter(r=>String(r?.room_type_id)===c.id),c.name);return photos.length?{...c,photos,photo:photos[0]}:c;});
-  let offers=rows.filter(r=>r&&validPlans.has(r.rateplan_id)&&byId.has(String(r.room_type_id))&&integer(r.allots,1)).map(r=>{
+  const stockRows=rows.filter(r=>r&&validPlans.has(r.rateplan_id)&&byId.has(String(r.room_type_id))&&integer(r.allots,1));
+  const stockByCategory=new Map();
+  for (const row of stockRows) {
+   stockByCategory.set(row.room_type_id,Math.max(stockByCategory.get(row.room_type_id)||0,row.allots));
+  }
+  let offers=stockRows.filter(r=>bookablePlans.has(r.rateplan_id)).map(r=>{
    const category=byId.get(String(r.room_type_id));
    const amountCents=artaxAmount(r.price);
    if(amountCents===null||!Array.isArray(r.taxes))throw fail('BOOKING_INVALID_OFFER');
    if(!amountCents||r.taxes.length)throw fail('BOOKING_PRICE_REQUIRES_REVIEW');
    if(stay.adults>category.capacity.adults||stay.kids>category.capacity.kids||stay.adults+stay.kids>category.capacity.total)return null;
-   return{id:r.room_type_id+':'+r.rateplan_id,roomTypeId:r.room_type_id,rateplanId:r.rateplan_id,categoryId:category.id,name:category.name,rateplanName:String(r.rateplan_name).trim(),amountCents,currency:'BRL',availableUnits:r.allots,cancellationPolicy:String(r.cancellation_policy||''),prepaymentPolicy:String(r.prepayment_policy||'')};
+   return{id:r.room_type_id+':'+r.rateplan_id,roomTypeId:r.room_type_id,rateplanId:r.rateplan_id,categoryId:category.id,name:category.name,rateplanName:String(r.rateplan_name).trim(),amountCents,currency:'BRL',availableUnits:r.allots,inventoryBefore:stockByCategory.get(r.room_type_id),cancellationPolicy:String(r.cancellation_policy||''),prepaymentPolicy:String(r.prepayment_policy||'')};
   }).filter(Boolean);
   if(sitePromotions&&offers.length)offers=await applySitePromotions({
    offers,stay,settings:promotionSettings||await readPromotions(),readAvailability:artax.availability,fresh,

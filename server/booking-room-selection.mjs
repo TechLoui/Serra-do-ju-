@@ -68,7 +68,7 @@ export function groupOffer(selection, availability) {
       quantity: group.quantity,
       availableUnits: item.availableUnits,
       ...(item.discountCents ? { promotionPrice: item.amountCents * group.quantity / 100 } : {}),
-      inventoryBefore: Math.max(...availability.roomOffers[rooms.findIndex(room => room.roomTypeId === group.roomTypeId)]
+      inventoryBefore: item.inventoryBefore ?? Math.max(...availability.roomOffers[rooms.findIndex(room => room.roomTypeId === group.roomTypeId)]
         .filter(offer => Number(offer.roomTypeId) === group.roomTypeId).map(offer => offer.availableUnits)),
       allowedUnits: allowedUnits.map(unit => String(unit.id)),
     };

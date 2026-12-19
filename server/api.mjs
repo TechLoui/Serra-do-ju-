@@ -112,7 +112,7 @@ export function createApi({
     attempts = new Map();
   const checkoutConnections=new Map();
   const bookingCatalogue=createBookingCatalogue({
-    artax:artaxClient,readSite:()=>publicSiteData(services),
+    artax:artaxClient,env,readSite:()=>publicSiteData(services),
     readPromotions:()=>services?.readSection ? services.readSection("promotions") : sectionDefault("promotions"),
   });
   const priceCalendar=createPriceCalendar({catalogue:bookingCatalogue});

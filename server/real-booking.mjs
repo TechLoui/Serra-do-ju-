@@ -104,7 +104,7 @@ export function createRealBooking({store,payments,customers,catalogue,bookings,p
    const category=data.categories.find(item=>item.id===offer.categoryId);
    if(!category?.units.length)throw fail('BOOKING_INVALID_CATEGORY');
    offer={...offer,allowedUnits:category.units.map(unit=>String(unit.id)),
-    inventoryBefore:Math.max(...data.offers.filter(item=>item.categoryId===offer.categoryId).map(item=>item.availableUnits))};
+    inventoryBefore:offer.inventoryBefore??Math.max(...data.offers.filter(item=>item.categoryId===offer.categoryId).map(item=>item.availableUnits))};
   }
   offer=await applyBookingCoupon({code:couponCode,stay,selection,offer,readCoupons:catalogue.readCoupons,fresh:true});
   if(!Number.isSafeInteger(offer.amountCents)||!Number.isSafeInteger(maximum)||maximum<0||(maximum>0&&offer.amountCents>maximum))throw fail('BOOKING_AMOUNT_LIMIT');
