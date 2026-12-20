@@ -1,11 +1,8 @@
 import {randomUUID} from "node:crypto";
 import {isPaymentId} from "./cielo-client.mjs";
+import {validCPF} from "../public/domain.mjs";
+export {validCPF} from "../public/domain.mjs";
 const fail=(code,httpStatus=0,extra={})=>Object.assign(new Error(code),{code,httpStatus,...extra});
-export function validCPF(value) {
-  if(typeof value!=="string"||!/^\d{11}$/.test(value)||/^(\d)\1+$/.test(value))return false;
-  for(let length=9;length<=10;length++){let sum=0;for(let i=0;i<length;i++)sum+=+value[i]*(length+1-i);let digit=(sum*10)%11;if(digit===10)digit=0;if(digit!==+value[length])return false;}
-  return true;
-}
 function crc16(text) {let crc=0xffff;for(const byte of Buffer.from(text,"utf8")){crc^=byte<<8;for(let n=0;n<8;n++)crc=(crc&0x8000)?(crc<<1)^0x1021:crc<<1;crc&=0xffff;}return crc.toString(16).padStart(4,"0").toUpperCase();}
 export function validPixCode(text,amountCents) {
   if(typeof text!=="string"||text.length<60||text.length>3000||!text.endsWith(text.slice(-4).toUpperCase())||!text.includes("br.gov.bcb.pix")&&!text.includes("BR.GOV.BCB.PIX"))return false;

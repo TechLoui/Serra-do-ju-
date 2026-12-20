@@ -6,35 +6,55 @@ const brasilStates = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ R
 const fail = code => Object.assign(new Error(code), { code });
 
 export function cardFields(plan) {
-  return `<fieldset class="booking-card-fields form-grid" data-card-fields>
-    <legend>Dados do cartão</legend>
+  return `<div class="booking-card-flow" data-card-fields hidden>
+    <section data-card-panel="0" aria-labelledby="card-details-title" hidden>
+    <p class="checkout-step-label">Cartão · Passo 1 de 3</p>
+    <h2 id="card-details-title">Dados do cartão</h2>
+    <div class="booking-card-fields form-grid">
     <label class="full">Nome impresso no cartão<input class="bp-sop-cardholdername" autocomplete="cc-name" maxlength="64" required></label>
     <label class="full">Número do cartão<input class="bp-sop-cardnumber bpmpi_cardnumber" inputmode="numeric" autocomplete="cc-number" maxlength="23" pattern="[0-9 ]{13,23}" required></label>
-    <label>Validade<input class="bp-sop-cardexpirationdate" autocomplete="cc-exp" inputmode="numeric" placeholder="MM/AAAA" maxlength="7" required></label>
+    <label>Validade<input class="bp-sop-cardexpirationdate" autocomplete="cc-exp" inputmode="numeric" placeholder="MM/AA" maxlength="7" required></label>
     <label>Código de segurança<input class="bp-sop-cardcvv bp-sop-cardcvvc" type="password" inputmode="numeric" autocomplete="cc-csc" maxlength="4" pattern="[0-9]{3,4}" required></label>
     <p class="muted full">Os dados do cartão são processados pela Cielo.</p>
-    <div class="full form-grid booking-card-address">
-      <h3 class="full">Endereço de cobrança</h3>
+    </div>
+    <div class="checkout-flow-actions"><button type="button" class="secondary" data-card-step="-1">Voltar</button><button type="button" class="primary" data-card-step="1">Continuar para endereço ↗</button></div>
+    </section>
+    <section data-card-panel="1" aria-labelledby="card-address-title" hidden>
+    <p class="checkout-step-label">Cartão · Passo 2 de 3</p>
+    <h2 id="card-address-title">Endereço de cobrança</h2>
+    <div class="form-grid">
       <label>CEP<input class="bpmpi_billto_zipcode" autocomplete="billing postal-code" inputmode="numeric" maxlength="9" pattern="[0-9]{5}-?[0-9]{3}" required></label>
       <label>Estado<select class="bpmpi_billto_state" autocomplete="billing address-level1" required><option value="">Selecione</option>${brasilStates.map(state=>`<option>${state}</option>`).join('')}</select></label>
       <label class="full">Rua e número<input class="bpmpi_billto_street1" autocomplete="billing address-line1" maxlength="60" required></label>
       <label>Cidade<input class="bpmpi_billto_city" autocomplete="billing address-level2" maxlength="50" required></label>
-      <label>Complemento e bairro<input class="bpmpi_billto_street2" autocomplete="billing address-line2" maxlength="60"></label>
+      <label>Complemento e bairro (opcional)<input class="bpmpi_billto_street2" autocomplete="billing address-line2" maxlength="60"></label>
     </div>
-  </fieldset>
-  <p class="booking-card-total"><strong>${money(plan.totalCents)}</strong> no cartão · ${plan.installments}x${plan.hasInterest?` · ${money(plan.interestCents)} de juros`:''}</p>
-  <label class="reservation-accept"><input type="checkbox" id="reservation-terms" required>Conferi meus dados, o valor e as condições. Quero pagar com cartão.</label>
-  <div class="actions"><button type="button" class="primary" data-pay-card>Pagar ${money(plan.totalCents)} ↗</button></div>`;
+    <div class="checkout-flow-actions"><button type="button" class="secondary" data-card-step="0">Voltar</button><button type="button" class="primary" data-card-step="2">Revisar pagamento ↗</button></div>
+    </section>
+    <section data-card-panel="2" aria-labelledby="card-review-title" hidden>
+      <p class="checkout-step-label">Cartão · Passo 3 de 3</p>
+      <h2 id="card-review-title">Revise o pagamento</h2>
+      <p class="booking-card-total"><strong>${money(plan.totalCents)}</strong> no cartão · ${plan.installments}x${plan.hasInterest?` · ${money(plan.interestCents)} de juros`:''}</p>
+      <p data-card-review></p>
+      <label class="reservation-accept"><input type="checkbox" id="reservation-terms" required>Conferi os dados, o valor e as condições da reserva.</label>
+      <div class="checkout-flow-actions"><button type="button" class="secondary" data-card-step="1">Voltar</button><button type="button" class="primary" data-pay-card>Pagar ${money(plan.totalCents)} ↗</button></div>
+    </section>
+    <p class="checkout-card-progress" data-card-status role="status" hidden></p>
+    <p class="reservation-error" data-card-error role="alert" tabindex="-1" hidden></p>
+  </div>`;
+}
+
+function readExpiration(value) {
+  const match = /^(0[1-9]|1[0-2])\/?(\d{2}|\d{4})$/.exec(value.trim());
+  if (!match) return null;
+  const month = match[1];
+  const year = match[2].length === 2 ? '20' + match[2] : match[2];
+  return new Date(Number(year), Number(month), 1) > new Date() ? {month, year} : null;
 }
 
 export function validCardFields(container) {
   const expiration = container.querySelector('.bp-sop-cardexpirationdate');
-  expiration.setCustomValidity('');
-  const match = /^(0[1-9]|1[0-2])\/(\d{2}|\d{4})$/.exec(expiration.value.trim());
-  const now = new Date();
-  const year = match && Number(match[2].length===2?'20'+match[2]:match[2]);
-  if (!match || new Date(year, Number(match[1]), 1) <= now)
-    expiration.setCustomValidity('Informe uma validade vigente no formato MM/AAAA.');
+  if (expiration) expiration.setCustomValidity(readExpiration(expiration.value) ? '' : 'Informe a validade do cartão, com mês e ano.');
   return Array.from(container.querySelectorAll('input, select')).every(input=>input.reportValidity());
 }
 
@@ -74,9 +94,9 @@ async function withTimeout(promise, delay) {
 export async function authorizeCardInBrowser(container,session,draft,documentNumber,status) {
   const phone=String(draft.phone||'').replace(/\D/g,'');
   const billingPhone=phone.length<=11?'55'+phone:phone;
-  const [month,shortYear]=container.querySelector('.bp-sop-cardexpirationdate').value.trim().split('/');
-  const year=shortYear.length===2?'20'+shortYear:shortYear;
-  container.querySelector('.bp-sop-cardexpirationdate').value=month+'/'+year;
+  const expiration=container.querySelector('.bp-sop-cardexpirationdate');
+  const {month,year}=readExpiration(expiration.value);
+  expiration.value=month+'/'+year;
   const number=container.querySelector('.bp-sop-cardnumber');
   number.value=number.value.replace(/\D/g,'');
   if(/^3[47]/.test(number.value)&&!session.amexEstablishmentCode){
@@ -102,8 +122,8 @@ export async function authorizeCardInBrowser(container,session,draft,documentNum
     status('Preparando a confirmação com o banco…');
     const ready=Promise.withResolvers();
     const response=Promise.withResolvers();
-    const refused=()=>{
-      const error=fail('CIELO_CARD_3DS_FAILED');
+    const refused=code=>()=>{
+      const error=fail(code);
       ready.reject(error);
       response.reject(error);
     };
@@ -112,8 +132,9 @@ export async function authorizeCardInBrowser(container,session,draft,documentNum
     void response.promise.catch(()=>{});
     window.bpmpi_config=()=>({
       Environment:'PRD',Debug:false,onReady:ready.resolve,onSuccess:response.resolve,
-      onFailure:refused,onUnenrolled:refused,onError:refused,onUnsupportedBrand:refused,
-      onChallengeSuppression:refused,onDisabled:refused,
+      onFailure:refused('CIELO_CARD_3DS_FAILED'),onUnenrolled:refused('CIELO_CARD_3DS_UNAVAILABLE'),
+      onError:refused('CIELO_CARD_3DS_CONNECTION'),onUnsupportedBrand:refused('CIELO_CARD_3DS_UNAVAILABLE'),
+      onChallengeSuppression:refused('CIELO_CARD_3DS_FAILED'),onDisabled:refused('CIELO_CARD_3DS_CONNECTION'),
     });
     const scriptReady=loadScript(mpiScript).then(script=>{mpi=script;});
     await Promise.all([scriptReady,withTimeout(ready.promise,20000)]);

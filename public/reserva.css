@@ -9,6 +9,91 @@
 .booking-card-address h3{margin:0}
 .booking-card-total{padding:14px 16px;border-radius:8px;background:#eff1e7}
 
+.reservation-heading-compact { margin-bottom: 16px; }
+.reservation-heading-compact h1 { font-size: clamp(30px, 4vw, 48px); margin-bottom: 0; }
+.reservation-panel h2 { scroll-margin-top: 16px; }
+.checkout-step-label { margin: 0 0 6px; color: #53634b; font-size: .875rem; }
+.checkout-mobile-summary { display: none; }
+.checkout-payment-total {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid #dce3d2;
+  border-radius: 12px;
+  background: #eff3e8;
+}
+.checkout-payment-total span { display: block; font-size: .875rem; }
+.checkout-payment-total strong { display: block; font-size: 1.4rem; line-height: 1.25; }
+.checkout-payment-total small { color: #405836; font-weight: 600; }
+.checkout-details { margin: 10px 0; border: 1px solid #dce0d3; border-radius: 10px; }
+.checkout-details > summary { cursor: pointer; padding: 9px 13px; }
+.checkout-details > :is(form, p, .notice) { margin: 8px 13px 12px; }
+.checkout-details .actions { margin-top: 12px; }
+.checkout-flow-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 24px;
+}
+.checkout-flow-actions .primary { margin-left: auto; min-height: 46px; }
+.booking-card-flow .booking-card-fields { margin: 0; padding: 0; border: 0; }
+.checkout-card-progress { padding: 10px 14px; border-radius: 8px; background: #eff3e8; }
+.booking-card-flow [hidden], [data-payment-start][hidden] { display: none; }
+
+@media (max-width: 900px) {
+  .reservation-layout-compact > .reservation-summary { display: none; }
+  .checkout-mobile-summary {
+    display: block;
+    margin: 0 0 18px;
+    border: 1px solid #dce3d2;
+    border-radius: 10px;
+    background: #eff3e8;
+  }
+  .checkout-mobile-summary summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 11px;
+    list-style: none;
+    cursor: pointer;
+    font-size: .875rem;
+  }
+  .checkout-mobile-summary summary::-webkit-details-marker { display: none; }
+  .checkout-mobile-summary summary strong { margin-left: auto; white-space: nowrap; }
+  .checkout-mobile-summary summary::before { content: '+'; font-weight: 700; }
+  .checkout-mobile-summary[open] summary::before { content: '−'; }
+  .checkout-mobile-summary > :is(p, ol) { margin: 0 11px 8px; font-size: .875rem; }
+}
+
+@media (max-width: 600px) {
+  .reservation-header { padding: 11px 16px; }
+  .reservation-heading-compact { margin-bottom: 12px; }
+  .reservation-panel { padding: 16px; }
+  .reservation-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 15px; }
+  .reservation-steps button { min-height: 42px; padding: 6px 3px; font-size: .79rem; line-height: 1.15; }
+  .reservation-panel h2 { font-size: clamp(25px, 7vw, 32px); margin-bottom: 16px; }
+  .reservation-layout-compact .form-grid { gap: 12px; }
+  .booking-card-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .payment-choice { margin: 12px 0; }
+  .payment-choice button { padding: 11px 6px; min-height: 44px; }
+  .checkout-flow-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin: 18px -16px -16px;
+    padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+    border-top: 1px solid #e2e6d9;
+    background: #fffefa;
+  }
+  .checkout-flow-actions :is(.primary, .secondary) { padding: 9px 12px; min-height: 44px; font-size: .9rem; line-height: 1.2; text-align: center; }
+  .checkout-flow-actions .primary { flex: 1; }
+}
+
 .booking-confirmation {
   max-width: 770px;
   margin-inline: auto;

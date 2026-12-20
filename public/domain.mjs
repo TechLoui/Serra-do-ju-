@@ -47,6 +47,14 @@ export function parseDate(iso) {
   const d = new Date(`${iso}T00:00:00Z`);
   return Number.isFinite(+d) && d.toISOString().slice(0, 10) === iso ? d : null;
 }
+export function validCPF(value) {
+  if (typeof value !== "string" || !/^\d{11}$/.test(value) || /^(\d)\1+$/.test(value)) return false;
+  for (const length of [9, 10]) {
+    const sum = [...value.slice(0, length)].reduce((total, digit, index) => total + Number(digit) * (length + 1 - index), 0);
+    if ((sum * 10 % 11) % 10 !== Number(value[length])) return false;
+  }
+  return true;
+}
 export function nightsBetween(arrival, departure) {
   const a = parseDate(arrival),
     b = parseDate(departure);
