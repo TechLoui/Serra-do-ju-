@@ -92,7 +92,7 @@ export function createBookingContinuation({store,catalogue,readBilling,realBooki
     try{offer=await applyBookingCoupon({code:couponCode,stay,selection,offer,readCoupons:catalogue.readCoupons});}
     catch(e){couponError=e.code||'BOOKING_COUPON_UNAVAILABLE';}
    }
-   return{draft,document:record.document||'',birthDate:record.birthDate||'',selection,couponCode,couponError,priceForPayment,source:record.source,revision:record.revision,expiresAt:record.expiresAt,availability,availabilityError,offer,flow,billing:validateInstallmentPolicy(await readBilling()),cardCollectionEnabled:record.source!=='simulation'&&!!ready?.enabled&&!!ready.cardReady&&(realBooking.allowsCard?.(offer,stay,selection)??true),bookingEnabled:!!ready?.enabled,paymentEnabled:!!ready?.pixReady,maxAmountCents:ready?.maxAmountCents??null,reservationCreated:!!flow?.pmsBookingId};
+   return{draft,document:record.document||'',birthDate:record.birthDate||'',selection,couponCode,couponError,priceForPayment,source:record.source,revision:record.revision,expiresAt:record.expiresAt,availability,availabilityError,offer,flow,billing:validateInstallmentPolicy(await readBilling()),cardCollectionEnabled:record.source!=='simulation'&&!!ready?.enabled&&!!ready.cardReady&&(realBooking.allowsCard?.(offer,stay,selection)??true),cardAmexEnabled:!!ready?.amexReady,bookingEnabled:!!ready?.enabled,paymentEnabled:!!ready?.pixReady,maxAmountCents:ready?.maxAmountCents??null,reservationCreated:!!flow?.pmsBookingId};
   },
   async update(cookie,{draft,selection=null,document='',birthDate,couponCode,priceForPayment,revision}){
    const clean=continuationDraft(draft);
@@ -108,6 +108,11 @@ export function createBookingContinuation({store,catalogue,readBilling,realBooki
    const record=await store.get(cookie);
    if(!realBooking?.cardSession||!record.flowId)throw fail('BOOKING_QUOTE_REQUIRED',409);
    return realBooking.cardSession(record.flowId,record.id,installments);
+  },
+  async recordCardDiagnostic(cookie,data){
+   const record=await store.get(cookie);
+   if(!realBooking?.recordCardDiagnostic||!record.flowId)throw fail('BOOKING_QUOTE_REQUIRED',409);
+   await realBooking.recordCardDiagnostic(record.flowId,record.id,data);
   },
   async payCredit(cookie,data){
    const record=await store.get(cookie);
@@ -147,7 +152,7 @@ export function createContinuationRoutes({continuation,env,readBody,checkOrigin}
     if(!same(req.headers['x-booking-csrf'],csrf(c||'')))throw fail('INVALID_CSRF',403);
     const data=await readBody(req,6000);if(Object.keys(data).some(k=>!['draft','selection','document','birthDate','couponCode','priceForPayment','revision'].includes(k)))throw fail('CONTINUATION_INVALID_REQUEST');return json(req,res,200,{...await continuation.update(c,data),csrf:csrf(c)}),true;
    }
-   if(['/api/booking/continuation/card-session','/api/booking/continuation/card-pay'].includes(path)&&req.method==='POST'){
+   if(['/api/booking/continuation/card-session','/api/booking/continuation/card-pay','/api/booking/continuation/card-diagnostic'].includes(path)&&req.method==='POST'){
     if(!same(req.headers['x-booking-csrf'],csrf(c||'')))throw fail('INVALID_CSRF',403);
     const data=await readBody(req,1600);
     if(path.endsWith('/card-session')){
@@ -156,6 +161,12 @@ export function createContinuationRoutes({continuation,env,readBody,checkOrigin}
      const clientIp=String(req.headers['x-serra-card-client-ip']||'').trim();
      const ip=isIP(clientIp)?clientIp:isIP(forwarded||'')?forwarded:req.socket.remoteAddress;
      return json(req,res,200,{...await continuation.cardSession(c,data.installments),ip}),true;
+    }
+    if(path.endsWith('/card-diagnostic')){
+     if(Object.keys(data).length!==3||!['sessionId','gatewayStatus','gatewayCode'].every(key=>Object.hasOwn(data,key)))
+      throw fail('CONTINUATION_INVALID_REQUEST');
+     await continuation.recordCardDiagnostic(c,data);
+     return json(req,res,200,{recorded:true}),true;
     }
     if(Object.keys(data).length!==3||!Object.hasOwn(data,'authorization')||!Object.hasOwn(data,'acceptedTerms')||!Object.hasOwn(data,'sessionId'))
      throw fail('CONTINUATION_INVALID_REQUEST');

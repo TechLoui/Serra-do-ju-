@@ -7,7 +7,7 @@ import { inlineStayCalendarMarkup, mountInlineStayCalendar } from "./stay-calend
 import { priceCalendarMarkup, mountPriceCalendar } from "./price-calendar.mjs?v=calendario-cores";
 import { collectRoomParty, roomBreakdown } from "./booking-rooms.mjs?v=20261218-quartos";
 import { canAddRoom, cartDetails, cartMarkup, restoreRoomCart, readRoomParty, roomParty, roomPickerMarkup } from "./room-picker.mjs?v=ofertas-no-quarto";
-import { authorizeCardInBrowser, cardFields, validCardFields } from './booking-card.mjs?v=checkout-em-etapas';
+import { authorizeCardInBrowser, cardFields, validCardFields } from './booking-card.mjs?v=cartao-cielo';
 import { bookingConfirmationStatus, bookingSuccessMarkup } from './booking-success.mjs';
 const root=document.querySelector('#reservation');
 let state,csrf,stage=0,busy=false,error='',polling=false;
@@ -34,7 +34,7 @@ const cardErrors={
  CIELO_CARD_TIMEOUT:'O prazo para autenticar terminou. Abra novamente a etapa de pagamento.',
  CIELO_CARD_INVALID:'Confira número, validade e código de segurança do cartão.',
  CIELO_CARD_AMEX_UNAVAILABLE:'A autenticação American Express ainda está indisponível. Escolha outro cartão ou Pix.',
- CIELO_CARD_TOKEN_FAILED:'A Cielo não conseguiu validar os dados do cartão. Confira os dados e tente novamente.',
+ CIELO_CARD_TOKEN_FAILED:'A Cielo não conseguiu processar os dados do cartão. Nenhuma cobrança foi enviada. Tente novamente.',
  CIELO_CARD_AUTHENTICATION_INVALID:'A autenticação do cartão está incompleta. Tente outro cartão.',
  CIELO_CARD_DECLINED:'O cartão foi recusado. Você pode tentar outro cartão ou pagar por Pix.',
  BOOKING_CARD_SESSION_EXPIRED:'A sessão do cartão expirou. Abra novamente a etapa de pagamento.',
@@ -271,7 +271,7 @@ function payment(){
     '<div class="payment-choice" aria-label="Forma de pagamento"><button type="button" data-payment="pix" aria-pressed="'+(d.paymentMethod==='pix')+'">Pix</button><button type="button" data-payment="credit" aria-pressed="'+(d.paymentMethod==='credit')+'">Cartão de crédito</button></div>'+
     (offer?totals+installments+collapsible:'<p class="notice">A tarifa selecionada ficou indisponível. Revise suas acomodações.</p>')+
     '<div class="checkout-flow-actions"><button type="button" class="secondary" data-stage="2">Voltar</button>'+controls+'</div></section>'+
-    (collectCard?cardFields(plan):'');
+    (collectCard?cardFields(plan,state.cardAmexEnabled):'');
 }
 
 function mobileSummary() {
@@ -395,7 +395,8 @@ function moveCardStep(step) {
   if (step > current && current >= 0 && !validCardFields(panel)) return;
   if (step === 2) {
     const lastFour = container.querySelector('.bp-sop-cardnumber').value.replace(/\D/g,'').slice(-4);
-    container.querySelector('[data-card-review]').textContent = 'Cartão com final ' + lastFour;
+    const brand = container.querySelector('[data-card-brand]').selectedOptions[0].textContent;
+    container.querySelector('[data-card-review]').textContent = brand + ' com final ' + lastFour;
   }
   container.querySelector('[data-card-error]').hidden = true;
   showCardStep(container, step);
@@ -430,9 +431,10 @@ async function payCard(button) {
   button.textContent='Processando…';
   alert.hidden=true;
   root.setAttribute('aria-busy','true');
+  let session;
   try {
     status('Preparando o pagamento de '+money(plan.totalCents)+'…');
-    const session=await cardSession(expectedAmountCents,plan.installments);
+    session=await cardSession(expectedAmountCents,plan.installments);
     if(session.plan.totalCents!==plan.totalCents||session.plan.installments!==plan.installments)
       throw Object.assign(new Error(),{code:'BOOKING_PRICE_CHANGED'});
     const authorization=await authorizeCardInBrowser(container,session,state.draft,state.document,status);
@@ -446,6 +448,9 @@ async function payCard(button) {
     render();
     focusReservation();
   } catch (e) {
+    if(session&&e.code==='CIELO_CARD_TOKEN_FAILED'){
+      void api('/card-diagnostic','POST',{sessionId:session.id,gatewayStatus:e.gatewayStatus??null,gatewayCode:e.gatewayCode??null}).catch(()=>{});
+    }
     if(e.code==='BOOKING_GUEST_INCOMPLETE'){
       stage=2;
       guestStep=0;

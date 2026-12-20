@@ -5,7 +5,7 @@ const sopScript = 'https://www.pagador.com.br/post/scripts/silentorderpost-1.0.m
 const brasilStates = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
 const fail = code => Object.assign(new Error(code), { code });
 
-export function cardFields(plan) {
+export function cardFields(plan, amexEnabled) {
   return `<div class="booking-card-flow" data-card-fields hidden>
     <section data-card-panel="0" aria-labelledby="card-details-title" hidden>
     <p class="checkout-step-label">Cartão · Passo 1 de 3</p>
@@ -13,6 +13,7 @@ export function cardFields(plan) {
     <div class="booking-card-fields form-grid">
     <label class="full">Nome impresso no cartão<input class="bp-sop-cardholdername" autocomplete="cc-name" maxlength="64" required></label>
     <label class="full">Número do cartão<input class="bp-sop-cardnumber bpmpi_cardnumber" inputmode="numeric" autocomplete="cc-number" maxlength="23" pattern="[0-9 ]{13,23}" required></label>
+    <label class="full">Bandeira<select data-card-brand autocomplete="cc-type" required><option value="">Selecione a bandeira</option><option value="Visa">Visa</option><option value="Master">Mastercard</option><option value="Elo">Elo</option>${amexEnabled?'<option value="Amex">American Express</option>':''}</select></label>
     <label>Validade<input class="bp-sop-cardexpirationdate" autocomplete="cc-exp" inputmode="numeric" placeholder="MM/AA" maxlength="7" required></label>
     <label>Código de segurança<input class="bp-sop-cardcvv bp-sop-cardcvvc" type="password" inputmode="numeric" autocomplete="cc-csc" maxlength="4" pattern="[0-9]{3,4}" required></label>
     <p class="muted full">Os dados do cartão são processados pela Cielo.</p>
@@ -92,6 +93,7 @@ async function withTimeout(promise, delay) {
 }
 
 export async function authorizeCardInBrowser(container,session,draft,documentNumber,status) {
+  const brand=container.querySelector('[data-card-brand]').value;
   const phone=String(draft.phone||'').replace(/\D/g,'');
   const billingPhone=phone.length<=11?'55'+phone:phone;
   const expiration=container.querySelector('.bp-sop-cardexpirationdate');
@@ -99,7 +101,7 @@ export async function authorizeCardInBrowser(container,session,draft,documentNum
   expiration.value=month+'/'+year;
   const number=container.querySelector('.bp-sop-cardnumber');
   number.value=number.value.replace(/\D/g,'');
-  if(/^3[47]/.test(number.value)&&!session.amexEstablishmentCode){
+  if((brand==='Amex'||/^3[47]/.test(number.value))&&!session.amexEstablishmentCode){
     number.value='';
     container.querySelector('.bp-sop-cardcvv').value='';
     throw fail('CIELO_CARD_AMEX_UNAVAILABLE');
@@ -151,12 +153,20 @@ export async function authorizeCardInBrowser(container,session,draft,documentNum
     status('Protegendo os dados do cartão…');
     const token=await withTimeout(new Promise((resolve,reject)=>window.bpSop_silentOrderPost({
       accessToken:session.sopToken,environment:'production',language:'PT',
-      enableBinQuery:true,enableVerifyCard:false,enableTokenize:false,cvvrequired:true,cardType:'creditCard',
-      onSuccess:resolve,onInvalid:()=>reject(fail('CIELO_CARD_INVALID')),onError:()=>reject(fail('CIELO_CARD_TOKEN_FAILED')),
+      enableBinQuery:false,enableVerifyCard:false,enableTokenize:false,cvvrequired:true,cardType:'creditCard',
+      onSuccess:resolve,onInvalid:()=>reject(fail('CIELO_CARD_INVALID')),
+      onError:result=>{
+        const status=Number(result?.Code);
+        const upstream=Array.isArray(result?.Response)?result.Response[0]?.Code:result?.Response?.Code;
+        reject(Object.assign(fail('CIELO_CARD_TOKEN_FAILED'),{
+          gatewayStatus:Number.isInteger(status)&&status>=0&&status<=599?status:null,
+          gatewayCode:/^\d{1,5}$/.test(String(upstream))?Number(upstream):null,
+        }));
+      },
     })),20000);
-    if(!token.PaymentToken||!token.Brand)throw fail('CIELO_CARD_TOKEN_FAILED');
+    if(!token?.PaymentToken)throw Object.assign(fail('CIELO_CARD_TOKEN_FAILED'),{gatewayStatus:201});
     return {
-      token:token.PaymentToken,brand:token.Brand==='Mastercard'?'Master':token.Brand,
+      token:token.PaymentToken,brand,
       cavv:auth.Cavv,xid:auth.Xid||null,eci:String(auth.Eci),version:auth.Version,referenceId:auth.ReferenceId||null,
     };
   } finally {

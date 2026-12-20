@@ -89,6 +89,24 @@ function fixture({ status=1, eci='05', reserveInventory=true, loseCaptureRespons
   return {db,realBooking,calls,plan,quote:()=>realBooking.quote({draft,selection,document,owner,source:'motor'})};
 }
 
+test('Falha na tokenização registra apenas os códigos na sessão atual e não gera cobrança',async()=>{
+  const f=fixture();
+  const quote=await f.quote();
+  const first=await f.realBooking.cardSession(quote.id,owner,1);
+  const current=await f.realBooking.cardSession(quote.id,owner,1);
+  const report={sessionId:current.id,gatewayStatus:400,gatewayCode:323};
+  await assert.rejects(f.realBooking.recordCardDiagnostic(quote.id,owner,{...report,sessionId:first.id}),{code:'BOOKING_CARD_SESSION_EXPIRED'});
+  await assert.rejects(f.realBooking.recordCardDiagnostic(quote.id,owner,{...report,gatewayCode:'unexpected'}),{code:'CIELO_CARD_DIAGNOSTIC_INVALID'});
+  await f.realBooking.recordCardDiagnostic(quote.id,owner,report);
+  const {cardDiagnostic,paymentId,pmsBookingId,state}=await createRealBookingStore(f.db).get(quote.id,owner);
+  assert.deepEqual(Object.keys(cardDiagnostic).sort(),['at','gatewayCode','gatewayStatus']);
+  assert.equal(cardDiagnostic.gatewayCode,323);
+  assert.equal(state,'quoted');
+  assert.equal(paymentId,undefined);
+  assert.equal(pmsBookingId,undefined);
+  assert.deepEqual(f.calls,[]);
+});
+
 test('Cartão captura uma única vez após reservar e baixa no Artax o principal sem os juros',async()=>{
   const f=fixture({amountCents:154000,installments:3,loseCaptureResponse:true});
   const q=await f.quote(),session=await f.realBooking.cardSession(q.id,owner,3);
