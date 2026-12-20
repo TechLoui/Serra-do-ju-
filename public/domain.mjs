@@ -36,6 +36,8 @@ export const rooms = [
 export function localISO(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
+const propertyDate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" });
+export const businessToday = (date = new Date()) => propertyDate.format(date);
 export function addDays(iso, count) {
   const d = parseDate(iso);
   if (!d) throw new Error("Data inválida.");

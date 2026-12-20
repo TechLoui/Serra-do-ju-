@@ -1,4 +1,4 @@
-import { addDays, dateLabel, escapeHTML, localISO, nightsBetween, parseDate } from "./domain.mjs";
+import { addDays, businessToday, dateLabel, escapeHTML, nightsBetween, parseDate } from "./domain.mjs";
 
 const mounts = new WeakMap();
 const monthLabel = new Intl.DateTimeFormat("pt-BR", {
@@ -152,7 +152,7 @@ export function mountStayCalendar(form, { onSelect, openStep, controls } = {}) {
         openStep(name);
         return;
       }
-      const oldest = fields.arrival.min || localISO();
+      const oldest = fields.arrival.min || businessToday();
       const savedArrival = fields.arrival.value;
       const start = parseDate(savedArrival) && savedArrival >= oldest ? savedArrival : "";
       const savedDeparture = fields.departure.value;
@@ -205,7 +205,7 @@ export function mountInlineStayCalendar(form, { onSelect } = {}) {
   const element = form?.querySelector("[data-inline-stay-calendar]");
   if (!element || mounts.has(form)) return;
   const arrival = form.elements.arrival, departure = form.elements.departure;
-  const oldest = localISO();
+  const oldest = businessToday();
   const initial = () => {
     const start = parseDate(arrival.value) && arrival.value >= oldest ? arrival.value : "";
     const end = start && parseDate(departure.value) && departure.value > start ? departure.value : "";

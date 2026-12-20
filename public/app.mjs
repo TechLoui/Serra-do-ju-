@@ -14,7 +14,7 @@ import { canAddRoom, cartDetails, cartMarkup, readRoomParty, roomParty, roomPick
 import {
   rooms,
   addDays,
-  localISO,
+  businessToday,
   parseDate,
   validateStay,
   validateParty,
@@ -107,9 +107,9 @@ function syncSearch() {
   $("#departure").value = stay.departure;
   $("#adults").value = stay.adults ?? "";
   $("#search-guests-label").textContent = partyLabel(stay);
-  $("#arrival").min = localISO();
+  $("#arrival").min = businessToday();
   $("#departure").min = addDays(
-    parseDate(stay.arrival) ? stay.arrival : localISO(),
+    parseDate(stay.arrival) ? stay.arrival : businessToday(),
     1,
   );
   refreshStayCalendar($("#search-form"));
@@ -146,7 +146,7 @@ $("#arrival")?.addEventListener("change", () => {
 $("#search-form")?.addEventListener("submit", (event) => {
   event.preventDefault();
   stay = readSearch();
-  const error = validateStay(stay);
+  const error = validateStay(stay,businessToday());
   $("#search-error").textContent = "";
   openBooking(null, !error);
   if (error) $("#modal-stay-error").textContent = error;
@@ -160,7 +160,7 @@ function openBooking(roomId = null, fromSearch = false) {
   manualDates=false;
   roomFeedback='';
   booking = {
-    step: fromSearch && !validateStay(stay) ? 1 : 0,
+    step: fromSearch && !validateStay(stay,businessToday()) ? 1 : 0,
     room: null,
     payment: "pix",
     installments: 1,
@@ -239,7 +239,7 @@ function renderBooking({preserveFocus=false}={}) {
       <div class="stay-step-actions"><button class="button stay-continue" type="submit">Ver acomodações <span aria-hidden="true">↗</span></button></div></form></div>
       <aside class="stay-step-photo"><img src="assets/balcony.webp" alt="Uma rede na varanda da Serra do Juá"></aside></div>`;
   } else if (booking.step === 1) {
-    if (!partyChanged && !validateStay(stay)) void loadAvailability();
+    if (!partyChanged && !validateStay(stay,businessToday())) void loadAvailability();
     const data = partyChanged ? null : liveAvailability.data;
     const message = roomFeedback || (liveAvailability.loading ? 'Consultando disponibilidade no Artax…'
       : liveAvailability.error ? 'A consulta ao Artax está indisponível. Tente novamente.' : '');
@@ -282,7 +282,7 @@ function renderBooking({preserveFocus=false}={}) {
     }});
     stayForm.addEventListener("submit", event => {
       event.preventDefault();
-      const error = validateStay({arrival:stay.arrival,departure:stay.departure,adults:1,kids:0,ages:[]});
+      const error = validateStay({arrival:stay.arrival,departure:stay.departure,adults:1,kids:0,ages:[]},businessToday());
       if (error) {
         $("#modal-stay-error").textContent=error;
         return;
@@ -604,7 +604,7 @@ function applyAssistantDraft(draft) {
   booking.payment=draft.paymentMethod||"pix";
   booking.installments=draft.installments||1;
   booking.room=null;
-  booking.step=manualDates?oldStep:validateStay(stay)?0:Math.min(draft.stage||0,1);
+  booking.step=manualDates?oldStep:validateStay(stay,businessToday())?0:Math.min(draft.stage||0,1);
   syncSearch();
   if(oldStep!==booking.step||(booking.step===1&&before!==JSON.stringify(stay))){
     renderBooking();

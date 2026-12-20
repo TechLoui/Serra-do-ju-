@@ -1,13 +1,9 @@
 // Contrato v1.1 lido em /developer/documentation em 09/12/2026.
 // Construtores não criam reservas nem habilitam o checkout.
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { validateStay } from "../public/domain.mjs";
+import { businessToday, validateStay } from "../public/domain.mjs";
 import { groupSelectedRooms, validateRoomSelection } from "./booking-room-selection.mjs";
 export const ARTAX_BASE = "https://artaxnet.com/pms-api/v1";
-const businessToday = () =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(
-    new Date(),
-  );
 function checkedStay(stay, today) {
   if (validateStay(stay, today)) throw new Error("ARTAX_INVALID_STAY");
   return {

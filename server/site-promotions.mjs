@@ -1,4 +1,4 @@
-import { addDays, parseDate } from "../public/domain.mjs";
+import { addDays, businessToday, parseDate } from "../public/domain.mjs";
 
 export const emptyPromotions = () => ({ revision: 0, items: [] });
 export const MAX_PROMOTIONS = 30;
@@ -27,6 +27,7 @@ export function validatePromotions(value) {
       return { ...common, type: "fixed", roomTypeId: rule.roomTypeId, fixedAmountCents: rule.fixedAmountCents };
     }
     if ((rule.type !== undefined && rule.type !== "percentage") ||
+        (rule.sameDayOnly !== undefined && typeof rule.sameDayOnly !== "boolean") ||
         !Number.isSafeInteger(rule.discountBps) || rule.discountBps < 1 || rule.discountBps > 9999 ||
         !Array.isArray(rule.weekdays) || !rule.weekdays.length || rule.weekdays.length > 7 ||
         rule.weekdays.some(day => !Number.isInteger(day) || day < 0 || day > 6) ||
@@ -34,6 +35,7 @@ export function validatePromotions(value) {
         rule.exceptions.some(day => !parseDate(day) || day < rule.start || day > rule.end)) invalid();
     return {
       ...common, discountBps: rule.discountBps,
+      ...(rule.sameDayOnly ? { sameDayOnly:true } : {}),
       weekdays: [...new Set(rule.weekdays)].sort(),
       exceptions: [...new Set(rule.exceptions)].sort(),
     };
@@ -61,9 +63,10 @@ export function artaxAmount(value) {
   return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
 }
 
-export async function applySitePromotions({ offers, stay, settings, readAvailability, fresh, paymentMethod }) {
+export async function applySitePromotions({ offers, stay, settings, readAvailability, fresh, paymentMethod, today=businessToday() }) {
   if (!offers.length || !settings?.items?.length) return offers;
   const rules = settings.items.filter(rule => rule.active && rule.start < stay.departure && rule.end >= stay.arrival &&
+    (!rule.sameDayOnly || stay.arrival === today) &&
     (!rule.paymentMethod || rule.paymentMethod === "all" || rule.paymentMethod === paymentMethod));
   const periods = periodsForStay(stay, rules.filter(rule => rule.type !== "fixed"));
   const fixedPrices = new Map();

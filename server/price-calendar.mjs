@@ -1,5 +1,4 @@
-import {validateParty,parseDate,addDays} from '../public/domain.mjs';
-import {businessToday} from './assistant-domain.mjs';
+import {validateParty,parseDate,addDays,businessToday} from '../public/domain.mjs';
 const fail=(code,status=400)=>Object.assign(Error(code),{code,status});
 export function createPriceCalendar({catalogue,now=Date.now,today=businessToday}={}){
  const cache=new Map(),pending=new Map();let used=0,windowAt=now();
@@ -8,7 +7,7 @@ export function createPriceCalendar({catalogue,now=Date.now,today=businessToday}
   const {month,nights,adults,kids,ages}=input,first=month+'-01',current=today();
   if(!parseDate(first)||month<current.slice(0,7)||month>addDays(current,365).slice(0,7))throw fail('BOOKING_CALENDAR_INVALID');
   const promotionSettings=await catalogue.readPromotions?.();
-  const key=JSON.stringify([month,nights,adults,kids,ages,promotionSettings?.revision]),old=cache.get(key);
+  const key=JSON.stringify([current,month,nights,adults,kids,ages,promotionSettings?.revision]),old=cache.get(key);
   if(old?.until>now())return structuredClone(old.value);if(pending.has(key))return structuredClone(await pending.get(key));
   const task=(async()=>{
    const dates=[];for(let d=first;d.slice(0,7)===month;d=addDays(d,1))if(d>=current)dates.push(d);

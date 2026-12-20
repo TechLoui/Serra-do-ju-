@@ -1,10 +1,7 @@
-import { parseDate, validateStay, MAX_ADULTS } from "../public/domain.mjs";
+import { businessToday, parseDate, validateStay, MAX_ADULTS } from "../public/domain.mjs";
+export { businessToday } from "../public/domain.mjs";
 export const assistantFailure = (code, status = 400) =>
   Object.assign(new Error(code), { code, status });
-export const businessToday = () =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(
-    new Date(),
-  );
 export const emptyDraft = () => ({
   arrival: "",
   departure: "",

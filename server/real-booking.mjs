@@ -3,7 +3,7 @@ import QRCode from 'qrcode';
 import {validCPF} from './pix-client.mjs';
 import {decimalCents} from './checkout-test.mjs';
 import {validateBirthDate} from './customers.mjs';
-import {validateStay,addDays} from '../public/domain.mjs';
+import {businessToday,validateStay,addDays} from '../public/domain.mjs';
 import {groupOffer,publicRoomOffer,validateRoomSelection} from './booking-room-selection.mjs';
 import {createBookingSettlement} from './booking-settlement.mjs';
 import {promotionCategoryPrices} from './site-promotions.mjs';
@@ -198,7 +198,7 @@ export function createRealBooking({store,payments,customers,catalogue,bookings,p
  return{
   readiness(){return{enabled:env.BOOKING_REAL_ENABLED==='true'&&!!store&&!!payments,pixReady:!!env.CIELO_MERCHANT_ID&&!!env.CIELO_MERCHANT_KEY,maxAmountCents:maximum||null,cardReady,amexReady:!!amexEstablishmentCode};},
   allowsCard,
-  async quote({draft,selection,document,birthDate='',owner,source='site',expectedAmountCents,couponCode}){enabled();const stay=stayOf(draft);if(validateStay(stay))throw fail('BOOKING_INVALID_STAY',400);const guest=guestOf(draft,document),birthday=validateBirthDate(birthDate),offer=await fresh(stay,selection,source,draft.paymentMethod,normalizeCouponCode(couponCode));if(expectedAmountCents!==undefined&&expectedAmountCents!==offer.amountCents)throw fail('BOOKING_PRICE_CHANGED');const billing=await readBilling();const q=await payments.createQuote({totalCents:offer.amountCents,depositCents:offer.amountCents,currency:'BRL',expiresAt:now()+300000,stay,category:selection,billingPolicy:billing});return view(await store.create({id:q.id,stay,selection,offer,guest,birthDate:birthday,expiresAt:q.expiresAt,billing,method:draft.paymentMethod,source},owner));},
+  async quote({draft,selection,document,birthDate='',owner,source='site',expectedAmountCents,couponCode}){enabled();const stay=stayOf(draft);if(validateStay(stay,businessToday(new Date(now()))))throw fail('BOOKING_INVALID_STAY',400);const guest=guestOf(draft,document),birthday=validateBirthDate(birthDate),offer=await fresh(stay,selection,source,draft.paymentMethod,normalizeCouponCode(couponCode));if(expectedAmountCents!==undefined&&expectedAmountCents!==offer.amountCents)throw fail('BOOKING_PRICE_CHANGED');const billing=await readBilling();const q=await payments.createQuote({totalCents:offer.amountCents,depositCents:offer.amountCents,currency:'BRL',expiresAt:now()+300000,stay,category:selection,billingPolicy:billing});return view(await store.create({id:q.id,stay,selection,offer,guest,birthDate:birthday,expiresAt:q.expiresAt,billing,method:draft.paymentMethod,source},owner));},
   syncPaidPayment: paymentId => settlement?.synchronize(paymentId),
   async get(id,owner){enabled();return view(await store.get(id,owner));},
   async cardSession(id, owner, installments) {

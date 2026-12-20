@@ -1,5 +1,5 @@
 import { mountGuestCounters } from "./guest-counter.mjs";
-import { escapeHTML as esc, money, dateLabel, validateStay, validateParty, partyLabel, localISO, parseDate, validCPF } from "./domain.mjs";
+import { escapeHTML as esc, money, dateLabel, validateStay, validateParty, partyLabel, businessToday, localISO, parseDate, validCPF } from "./domain.mjs";
 import { installmentOptions, installmentLabel } from "./installments.mjs";
 import { roomPhotos } from "./room-photos.mjs?v=20261218-quartos";
 import { openPhotoPreview } from "./photo-preview.mjs";
@@ -91,7 +91,7 @@ function capture() {
     else if (fields.includes(key)) state.draft[key] = key === 'installments' ? Number(value) : value;
   }
 }
-const dateIssue = () => validateStay({ arrival: state.draft.arrival, departure: state.draft.departure, adults: 1, kids: 0, ages: [] });
+const dateIssue = () => validateStay({ arrival: state.draft.arrival, departure: state.draft.departure, adults: 1, kids: 0, ages: [] }, businessToday());
 
 function bookingDates(dates) {
   if (dates.arrival !== state.draft.arrival || dates.departure !== state.draft.departure) {

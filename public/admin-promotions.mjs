@@ -46,7 +46,9 @@ function promotionCard(rule, index, categories) {
         ${paymentMethods.map(([value,label]) => `<option value="${value}" ${(rule.paymentMethod??"all")===value?"selected":""}>${label}</option>`).join("")}
       </select></label>
     </div>
-    ${fixed?`<p class="muted-copy">Vale para a categoria e as datas exatas da estadia, conforme a disponibilidade do Artax.</p>`:`<fieldset class="promo-weekdays">
+    ${fixed?`<p class="muted-copy">Vale para a categoria e as datas exatas da estadia, conforme a disponibilidade do Artax.</p>`:`
+    ${checkbox("Somente para check-in no dia da reserva (horário da pousada)",path+".sameDayOnly",rule.sameDayOnly)}
+    <fieldset class="promo-weekdays">
       <legend>Dias da semana</legend>
       <div class="promo-presets">
         <button type="button" class="secondary-button" data-promo-preset="all" data-promo-index="${index}">Todos os dias</button>

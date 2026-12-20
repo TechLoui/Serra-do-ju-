@@ -43,10 +43,49 @@ function fakeArtax() {
 test("Promoções validam período, percentual, dias da semana e exceções", () => {
   for(const invalid of [
     {discountBps:10000},{weekdays:[]},{weekdays:[7]},{exceptions:[stay.departure]},{paymentMethod:"cash"},
-    {end:addDays(stay.arrival,-1)},{start:"2027-02-29"},
+    {end:addDays(stay.arrival,-1)},{start:"2027-02-29"},{sameDayOnly:"true"},
   ]) assert.throws(()=>settings({...template,...invalid}),/INVALID_PROMOTION/);
   assert.deepEqual(settings({...template,weekdays:[2,1,2]}).items[0].weekdays,[1,2]);
   assert.equal(settings(template).items[0].paymentMethod,"all");
+});
+
+test("O Pix tem 5% e o check-in de última hora tem 10% no dia da pousada", async () => {
+  const arrival = "2028-02-01";
+  const departure = "2028-02-02";
+  const dates = {...stay,arrival,departure};
+  let clock = Date.parse("2028-02-01T02:59:00Z");
+  const rule = {...template,start:arrival,end:departure};
+  const lastMinute = {...rule,id:"promo-ultima-hora",discountBps:1000,sameDayOnly:true};
+  const pix = {...rule,id:"promo-pix",discountBps:500,paymentMethod:"pix"};
+  const catalogue = createBookingCatalogue({
+    artax:fakeArtax(),
+    readSite:async()=>({rooms:{items:[]}}),
+    readPromotions:async()=>settings(lastMinute,pix),
+    now:()=>clock,
+  });
+  const price = async (period,paymentMethod) => (await catalogue.availability(
+    period,{sitePromotions:true,paymentMethod},
+  )).offers[0].amountCents;
+  assert.equal(await price(dates,"pix"),47500);
+  assert.equal(await price(dates,"credit"),50000);
+  clock = Date.parse("2028-02-01T03:00:00Z");
+  assert.equal(await price(dates,"pix"),45000);
+  assert.equal(await price(dates,"credit"),45000);
+  assert.equal(await price({...dates,arrival:departure,departure:"2028-02-03"},"pix"),47500);
+  clock = Date.parse("2028-02-02T02:59:00Z");
+  assert.equal(await price(dates,"pix"),45000);
+  const db = fakeFirestore(), now = () => clock;
+  const motor = createRealBooking({
+    store:createRealBookingStore(db,{now}), payments:createPaymentStore(db,{now}), catalogue, now,
+    bookings:{}, env:{BOOKING_REAL_ENABLED:"true"}, readBilling:async()=>DEFAULT_INSTALLMENT_POLICY,
+  });
+  const draft = {...dates,first_name:"Pessoa",last_name:"Teste",email:"qa@example.com",phone:"62900000000",paymentMethod:"pix"};
+  const quote = await motor.quote({
+    draft,selection:{roomTypeId:8055,rateplanId:2},document:"12345678909",owner:"visitor",source:"motor",expectedAmountCents:45000,
+  });
+  assert.equal(quote.amountCents,45000);
+  clock = Date.parse("2028-02-02T03:00:00Z");
+  await assert.rejects(price(dates,"pix"),{code:"BOOKING_INVALID_STAY"});
 });
 
 test("A regra usa as diárias elegíveis, preserva a exceção e aplica o maior desconto sem somar percentuais", async () => {
@@ -169,8 +208,10 @@ test("O painel publica com revisão e a consulta com promoção fica restrita ao
     const auth=await request("/api/auth/session","POST",{idToken:"test-id-token"});
     cookie=auth.headers.get("set-cookie").split(";")[0];
     csrf=(await (await request("/api/auth/session")).json()).csrf;
-    const input=settings(template);
+    const input={revision:0,items:[template,{...template,id:"promo-ultima-hora",sameDayOnly:true,discountBps:3000}]};
     assert.equal((await request("/api/admin/promotions","PUT",input)).status,200);
+    const saved=await (await request("/api/admin/promotions")).json();
+    assert.equal(saved.items.find(p=>p.id==="promo-ultima-hora").sameDayOnly,true);
     assert.equal((await request("/api/admin/promotions","PUT",input)).status,409);
     const [site,base]=await Promise.all([{}, {sitePromotions:false}].map(async options=>
       (await request("/api/booking/availability","POST",{stay,...options})).json()));

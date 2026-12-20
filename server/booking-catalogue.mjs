@@ -1,5 +1,4 @@
-import {validateStay} from '../public/domain.mjs';
-import {businessToday} from './assistant-domain.mjs';
+import {businessToday,validateStay} from '../public/domain.mjs';
 import {applySitePromotions,artaxAmount,emptyPromotions} from './site-promotions.mjs';
 import gallery from '../public/gallery.json' with {type:'json'};
 const technical=name=>/(?:^|\s)(?:teste?|test|ensaio)(?:\s|$)/i.test(String(name).normalize('NFKD').replace(/[\u0300-\u036f]/g,''));
@@ -42,7 +41,8 @@ export function createBookingCatalogue({artax,readSite,readPromotions=emptyPromo
   return{provider:'artax',mode:'read_only',bookingEnabled:false,categories,commercialRateplanCount:bookingPlans(plans).length,checkedAt:new Date(now()).toISOString()};
  }
  async function availability(stay,{catalogueView,fresh=false,sitePromotions=false,promotionSettings,paymentMethod,allowCreditPreview}={}){
-  if(!stay||Object.keys(stay).some(k=>!['arrival','departure','adults','kids','ages'].includes(k))||typeof stay.adults!=='number'||typeof stay.kids!=='number'||validateStay(stay,businessToday()))throw fail('BOOKING_INVALID_STAY',400);
+  const today=businessToday(new Date(now()));
+  if(!stay||Object.keys(stay).some(k=>!['arrival','departure','adults','kids','ages'].includes(k))||typeof stay.adults!=='number'||typeof stay.kids!=='number'||validateStay(stay,today))throw fail('BOOKING_INVALID_STAY',400);
   const [view,data,plans]=await Promise.all([catalogueView?structuredClone(catalogueView):catalogue(),artax.availability(stay,{fresh}),artax.rateplans()]);
   const validPlans=new Set(plans.map(p=>p.id));
   const bookablePlans=new Set(bookingPlans(plans).map(p=>p.id));
@@ -70,7 +70,7 @@ export function createBookingCatalogue({artax,readSite,readPromotions=emptyPromo
     if (!queries.has(key)) queries.set(key, artax.availability(period, options));
     return queries.get(key);
    };
-   const price = method => applySitePromotions({offers,stay,settings,readAvailability,fresh,paymentMethod:method});
+   const price = method => applySitePromotions({offers,stay,settings,readAvailability,fresh,paymentMethod:method,today});
    if(!allowCreditPreview) offers = await price(paymentMethod);
    else {
     const common = await price();
