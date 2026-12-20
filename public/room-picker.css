@@ -97,6 +97,15 @@
 .room-picker-actions .room-cart { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
 .room-picker-actions .room-cart-total { flex-direction: column; gap: 0; }
 .room-picker-actions .room-cart-total span { font-size: .86rem; }
+.room-picker-actions .room-cart [data-continue-cart]:enabled {
+  background: #3c4832;
+  border-color: #3c4832;
+  color: #fffefa;
+}
+.room-picker-actions .room-cart [data-continue-cart]:enabled:hover {
+  background: #303d29;
+  border-color: #303d29;
+}
 .reservation-date-summary,.reservation-cart-summary { align-self: start; }
 .booking-dialog .room-option { padding: 16px; margin-block: 12px; border: 1px solid #d8ddce; border-radius: 14px; }
 .booking-dialog .room-option.is-selected { border-color: #667d57; background: #f4f7ed; }
