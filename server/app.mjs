@@ -54,10 +54,12 @@ const headers = {
   "Content-Security-Policy":
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self'; font-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'",
 };
+// Songbird posts the challenge inside its iframe to the HTTPS ACS chosen by each issuer.
 const cardCheckoutCsp = headers['Content-Security-Policy']
   .replace("script-src 'self'", "script-src 'self' https://mpi.braspag.com.br https://www.pagador.com.br https://*.cardinaltrusted.com https://*.cardinalcommerce.com")
   .replace("connect-src 'self'", "connect-src 'self' https://www.pagador.com.br https://transaction.cieloecommerce.cielo.com.br https://*.cardinaltrusted.com https://*.cardinalcommerce.com")
-  + '; frame-src https://mpi.braspag.com.br https://*.cardinaltrusted.com https://*.cardinalcommerce.com';
+  .replace("form-action 'self'", "form-action 'self' https:")
+  + '; frame-src https:';
 
 function send(
   req,

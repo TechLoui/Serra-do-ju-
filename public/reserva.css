@@ -45,6 +45,17 @@
 .checkout-card-progress { padding: 10px 14px; border-radius: 8px; background: #eff3e8; }
 .booking-card-flow [hidden], [data-payment-start][hidden] { display: none; }
 
+@media (max-width: 600px), (max-height: 500px) and (orientation: landscape) {
+  .cardinalOverlay-content.cardinalOverlay-open {
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    overflow: auto;
+  }
+  #Cardinal-ModalContent, #Cardinal-CCA-IFrame {
+    max-width: 100%;
+  }
+}
+
 @media (max-width: 900px) {
   .reservation-layout-compact > .reservation-summary { display: none; }
   .checkout-mobile-summary {

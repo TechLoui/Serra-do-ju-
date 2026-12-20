@@ -165,14 +165,18 @@ test('Oferta pública agrupada permite o teste somente para uma unidade da categ
   assert.equal(f.realBooking.allowsCard(publicOffer,draft,{rooms:[{...selection,roomTypeId:8054}]}),false);
 });
 
-test('Somente a página do motor permite scripts e frames da Cielo',async()=>{
+test('Somente a página do motor permite o desafio HTTPS do banco emissor',async()=>{
   const app=await createApp({services:null,env:{BOOKING_CARD_ENABLED:'true'}});
   app.listen(0,'127.0.0.1');await once(app,'listening');
   try {
     const origin='http://127.0.0.1:'+app.address().port;
     const csp=async path=>(await fetch(origin+path)).headers.get('content-security-policy');
-    assert.match(await csp('/reserva'),/frame-src https:\/\/mpi\.braspag\.com\.br/);
-    assert.match(await csp('/reserva'),/script-src 'self' https:\/\/mpi\.braspag\.com\.br https:\/\/www\.pagador\.com\.br/);
-    assert.doesNotMatch(await csp('/admin'),/braspag\.com\.br|pagador\.com\.br/);
+    const checkoutPolicy=await csp('/reserva');
+    assert.match(checkoutPolicy,/; frame-src https:$/);
+    assert.match(checkoutPolicy,/; form-action 'self' https:;/);
+    assert.match(checkoutPolicy,/script-src 'self' https:\/\/mpi\.braspag\.com\.br https:\/\/www\.pagador\.com\.br/);
+    const adminPolicy=await csp('/admin');
+    assert.match(adminPolicy,/; form-action 'self'$/);
+    assert.doesNotMatch(adminPolicy,/frame-src|braspag\.com\.br|pagador\.com\.br/);
   } finally { app.closeAllConnections(); await new Promise(resolve=>app.close(resolve)); }
 });
