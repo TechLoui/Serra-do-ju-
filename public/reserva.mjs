@@ -55,6 +55,26 @@ function displayBirthDate(value) {
   return parseDate(value) ? value.split('-').reverse().join('/') : value || '';
 }
 
+function formatBirthDateInput(input, inputType) {
+  const value = input.value;
+  const caret = input.selectionStart ?? value.length;
+  const digits = value.replace(/\D/g, '').slice(0, 8);
+  const groups = [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)].filter(Boolean);
+  const deleting = inputType?.startsWith('delete');
+  const separator = !deleting && [2, 4].includes(digits.length) ? '/' : '';
+  const date = !deleting && caret === value.length ? birthDateFromText(value) : null;
+  const formatted = date ? displayBirthDate(date) : groups.join('/') + separator;
+  if (value === formatted) return;
+
+  input.value = formatted;
+  if (caret === value.length) return;
+  const digitsBeforeCaret = value.slice(0, caret).replace(/\D/g, '').length;
+  const previousDigit = [...formatted.matchAll(/\d/g)][digitsBeforeCaret - 1];
+  let position = previousDigit ? previousDigit.index + 1 : 0;
+  if (formatted[position] === '/' && inputType !== 'deleteContentBackward') position++;
+  input.setSelectionRange(position, position);
+}
+
 async function api(path='',method='GET',data){
  const response=await fetch('/api/booking/continuation'+path,{method,credentials:'same-origin',headers:{'Content-Type':'application/json',...(csrf?{'X-Booking-CSRF':csrf}:{})},...(data?{body:JSON.stringify(data)}:{})});
  const result=await response.json().catch(()=>null);
@@ -341,6 +361,7 @@ root.addEventListener("submit", event => {
 });
 
 root.addEventListener('input', event => {
+  if (event.target.name === 'birthDate' && !event.isComposing) formatBirthDateInput(event.target, event.inputType);
   if (['phone','document'].includes(event.target.name)) event.target.setCustomValidity('');
 });
 
