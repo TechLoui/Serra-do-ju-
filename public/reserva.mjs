@@ -6,12 +6,13 @@ import { openPhotoPreview } from "./photo-preview.mjs";
 import { inlineStayCalendarMarkup, mountInlineStayCalendar } from "./stay-calendar.mjs?v=20261218-etapas";
 import { priceCalendarMarkup, mountPriceCalendar } from "./price-calendar.mjs?v=calendario-cores";
 import { collectRoomParty, roomBreakdown } from "./booking-rooms.mjs?v=20261218-quartos";
-import { canAddRoom, cartDetails, cartMarkup, restoreRoomCart, readRoomParty, roomParty, roomPickerMarkup } from "./room-picker.mjs?v=promocoes";
+import { canAddRoom, cartDetails, cartMarkup, restoreRoomCart, readRoomParty, roomParty, roomPickerMarkup } from "./room-picker.mjs?v=ofertas-no-quarto";
 import { authorizeCardInBrowser, cardFields, validCardFields } from './booking-card.mjs';
 import { bookingConfirmationStatus, bookingSuccessMarkup } from './booking-success.mjs';
 const root=document.querySelector('#reservation');
 let state,csrf,stage=0,busy=false,error='',polling=false;
 let cart=new Map(),roomsData=null,occupancy=roomParty({}),roomSearchError='';
+const cartPaymentMethod = () => [...cart.values()].find(line => line.offer.promotionPaymentMethod)?.offer.promotionPaymentMethod || state.draft.paymentMethod;
 const couponMessages={
  BOOKING_COUPON_FORMAT:'Use até 8 letras ou números.',
  BOOKING_COUPON_INVALID:'Cupom indisponível para este período. Confira o código ou tente outro.',
@@ -74,7 +75,7 @@ async function queryRooms() {
     const res = await fetch('/api/booking/availability', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ stay: { arrival: state.draft.arrival, departure: state.draft.departure, ...occupancy },
-        ...(state.source === 'motor' ? {} : { sitePromotions:false }) }),
+        ...(state.source !== 'motor' ? { sitePromotions:false } : cart.size ? { paymentMethod:cartPaymentMethod() } : {}) }),
     });
     if (!res.ok) throw Error();
     roomsData = await res.json();
@@ -86,11 +87,12 @@ async function queryRooms() {
 async function continueWithRooms() {
   const { rooms, total } = cartDetails(cart);
   if (!rooms.length) return;
+  state.draft.paymentMethod = cartPaymentMethod();
   collectRoomParty(state.draft, rooms);
   const first = rooms[0];
   state.selection = rooms.length === 1 ? { roomTypeId: first.roomTypeId, rateplanId: first.rateplanId } : { rooms };
   state.draft.categoryPreference = rooms.length === 1 ? cart.values().next().value.offer.name : "";
-  await save();
+  await save(undefined,true);
   if (!state.offer) {
     roomSearchError = 'A disponibilidade mudou. Atualize a seleção dos quartos antes de continuar.';
     cart.clear();
@@ -187,7 +189,7 @@ function payment(){
  return summary+details+error+pix+cardProgress+(active?'':
  '<p>Os dados que você já informou acompanham esta etapa.</p><div class="payment-choice"><button data-payment="pix" aria-pressed="'+(d.paymentMethod==='pix')+'">Pix</button><button data-payment="credit" aria-pressed="'+(d.paymentMethod==='credit')+'">Cartão de crédito</button></div><div class="card-stage">'+
  (offer?'<h3>'+esc(offer.name)+'</h3>'+roomBreakdown(offer)+'<p><strong>'+money(offer.amountCents)+'</strong> · total da estadia</p>'+(offer.discountCents&&!offer.couponCode?'<p>Economia de <strong>'+money(offer.discountCents)+'</strong> com a promoção do site.</p>':'')+couponMarkup(offer)+'<p>'+esc(offer.cancellationPolicy||'Confira as condições com a pousada antes de confirmar.')+'</p><p>'+esc(offer.prepaymentPolicy||'Pagamento integral da reserva por Pix.')+'</p>':'<p class="notice">O Artax não retornou uma oferta para as datas e hóspedes informados. Altere o período ou fale com a equipe para liberar uma tarifa no sistema.</p>')+
- (options.length?'<form data-step="installments"><label>Parcelamento<select name="installments">'+options.map(p=>'<option value="'+p.installments+'" '+(d.installments===p.installments?'selected':'')+'>'+esc(installmentLabel(p))+'</option>').join('')+'</select></label></form>':'')+
+ (options.length>1?'<form data-step="installments"><label>Parcelamento<select name="installments">'+options.map(p=>'<option value="'+p.installments+'" '+(d.installments===p.installments?'selected':'')+'>'+esc(installmentLabel(p))+'</option>').join('')+'</select></label></form>':'')+
  (offer&&state.bookingEnabled&&!state.couponError?(d.paymentMethod==='pix'?'<label class="reservation-accept"><input type="checkbox" id="reservation-terms">Conferi meus dados, a acomodação, o valor total e as condições. Quero registrar a reserva e gerar o Pix.</label><div class="actions"><button class="primary" data-pay-reservation>Confirmar reserva e gerar Pix ↗</button></div>':card):'')+
  '<div class="actions"><button class="secondary" data-stage="1">Revisar acomodação</button><button class="secondary" data-stage="2">Revisar meus dados</button><a class="secondary" href="https://wa.me/5562991716468" target="_blank" rel="noopener">Falar com a pousada ↗</a></div></div>');
 }
@@ -376,9 +378,12 @@ if (button.hasAttribute('data-stage')) {
     return;
   }
   void action(async () => {
-    await save(undefined,next===3);
+    await save(undefined,next>=1);
     stage=next;
-    if (stage===1) await queryRooms();
+    if (stage===1) {
+      cart=restoreRoomCart(state);
+      await queryRooms();
+    }
   });
 }
 if (button.dataset.payment) void action(async()=>{state.draft.paymentMethod=button.dataset.payment;await save();});
@@ -392,8 +397,12 @@ try {
   state=await api();
   occupancy=roomParty(state.selection?.rooms?.[0] || state.draft);
   cart=restoreRoomCart(state);
-  stage=state.flow||state.priceForPayment||state.draft.paymentMethod==='credit'?3:
-    params.get('etapa')==='dados'&&state.offer?2:fromHome&&!dateIssue()?1:state.draft.first_name&&state.offer?2:0;
+  if (state.flow) stage=3;
+  else if (params.get('etapa')==='dados'&&state.offer) stage=2;
+  else if (state.source==='motor'&&state.offer&&!state.draft.first_name) stage=2;
+  else if (state.priceForPayment||state.draft.paymentMethod==='credit') stage=3;
+  else if (fromHome&&!dateIssue()) stage=1;
+  else if (state.draft.first_name&&state.offer) stage=2;
   if(stage===1) await queryRooms();
 } catch(e) {
   error=access?'Este link expirou ou já foi aberto. Peça um novo link à Piria para recuperar seu planejamento.':'';

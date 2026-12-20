@@ -90,7 +90,7 @@ function fixture({ status=1, eci='05', reserveInventory=true, loseCaptureRespons
 }
 
 test('Cartão captura uma única vez após reservar e baixa no Artax o principal sem os juros',async()=>{
-  const f=fixture({amountCents:54000,installments:3,loseCaptureResponse:true});
+  const f=fixture({amountCents:154000,installments:3,loseCaptureResponse:true});
   const q=await f.quote(),session=await f.realBooking.cardSession(q.id,owner,3);
   assert.deepEqual(session.plan,f.plan);
   assert.equal(session.sopToken,'sop-session-fixture');
@@ -99,7 +99,7 @@ test('Cartão captura uma única vez após reservar e baixa no Artax o principal
   await Promise.all([f.realBooking.payCredit(q.id,owner,payload),f.realBooking.payCredit(q.id,owner,payload)]);
   const paid=await f.realBooking.refresh(q.id,owner);
   assert.deepEqual(f.calls,['authorize','book','capture','settle']);
-  assert.equal(paid.amountCents,54000);
+  assert.equal(paid.amountCents,154000);
   assert.equal(paid.paymentAmountCents,f.plan.totalCents);
   assert.equal(paid.reservationConfirmed,true);
   assert.equal(paid.inventoryReserved,true);

@@ -13,11 +13,12 @@ const site={rooms:{items:[{active:true,units:[4],description:'Acolhimento',photo
 const client=(plans=[{id:5088,name:'Teste '}],data={})=>({roomTypes:async()=>[room],rateplans:async()=>plans,availability:async()=>data});
 const service=(artax=client(),readSite=async()=>site)=>createBookingCatalogue({artax,readSite});
 
-test('Catálogo conserva capacidade do PMS e não substitui fotos Artax por imagens do CMS',async()=>{
+test('Catálogo conserva a capacidade do PMS e usa a foto vinculada à mesma categoria se o Artax não tiver foto',async()=>{
  const data=await service().catalogue();
  assert.equal(data.categories[0].capacity.adults,3);
  assert.equal(data.categories[0].units[0].number,4);
- assert.equal(data.categories[0].photo,null);assert.deepEqual(data.categories[0].photos,[]);
+ assert.equal(data.categories[0].photo.src,'/media/categoria.webp');
+ assert.equal(data.categories[0].photos.length,1);
  const other=await service(client(),async()=>({rooms:{items:[{...site.rooms.items[0],units:[1,2,3]}]}})).catalogue();
  assert.equal(other.categories[0].photo,null);
  assert.equal(data.bookingEnabled,false);
@@ -71,4 +72,4 @@ test('O motor da Serra do Juá usa somente o plano Básico/NET e preserva o esto
  assert.deepEqual(empty.offers,[]);
 });
 
-test('Fotos vêm somente da categoria Artax, sem imagens genéricas e com preview de todas',async()=>{const row={room_type_id:8055,rateplan_id:5088,rateplan_name:'Básico',price:540,allots:1,taxes:[],main_image:'https://images.example/room4.jpg',images:['https://images.example/room4.jpg','https://images.example/room4-b.jpg','javascript:alert(1)','https://images.example/room4-c.jpg','https://images.example/room4-d.jpg']};const data=await service(client([{id:5088,name:'Básico'}],{8055:{5088:row}})).availability(stay),c=data.categories[0];assert.equal(c.photos.length,4);assert.equal(c.photo.src,row.main_image);assert.equal(roomPhotos(c).length,4);assert.match(roomPhotosMarkup(c),/Ver todas as 4 fotos/);assert.equal(roomPhotosMarkup({id:'empty',photos:[],photo:null}),'');assert.doesNotMatch(roomPhotosMarkup(c),/javascript:/);});
+test('Fotos do Artax têm prioridade, removem links inválidos e abrem uma galeria da categoria',async()=>{const row={room_type_id:8055,rateplan_id:5088,rateplan_name:'Básico',price:540,allots:1,taxes:[],main_image:'https://images.example/room4.jpg',images:['https://images.example/room4.jpg','https://images.example/room4-b.jpg','javascript:alert(1)','https://images.example/room4-c.jpg','https://images.example/room4-d.jpg']};const data=await service(client([{id:5088,name:'Básico'}],{8055:{5088:row}})).availability(stay),c=data.categories[0];assert.equal(c.photos.length,4);assert.equal(c.photo.src,row.main_image);assert.equal(roomPhotos(c).length,4);assert.match(roomPhotosMarkup(c),/Ver todas as 4 fotos/);assert.equal(roomPhotosMarkup({id:'empty',photos:[],photo:null}),'');assert.doesNotMatch(roomPhotosMarkup(c),/javascript:/);});

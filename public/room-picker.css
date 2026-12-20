@@ -81,6 +81,16 @@
 .room-line-total { color: #526344; font-weight: 650; }
 .room-promotion { color: #465e38; font-weight: 650; }
 .room-promotion s { font-weight: 400; }
+.booking-room-rate-deal {
+  padding: 12px 14px;
+  border: 1px solid #cad9bc;
+  border-radius: 12px;
+  background: #f0f5e9;
+}
+.room-deal-prices { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.room-deal-prices s { color: #5b6654; font-size: .9rem; }
+.room-deal-prices strong { color: #35532d; font-size: 1.42rem; line-height: 1.2; }
+.room-deal-label { color: #35532d; font-size: .8rem; font-weight: 700; }
 .room-cart-total { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; }
 .room-cart-total strong { font-size: 1.12rem; }
 .room-picker-actions { justify-content: space-between; }

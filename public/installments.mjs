@@ -1,4 +1,5 @@
 import { money } from "./domain.mjs";
+export const INSTALLMENT_THRESHOLD_CENTS = 120000;
 export const DEFAULT_INSTALLMENT_POLICY = Object.freeze({
   revision: 0,
   maxInstallments: 3,
@@ -41,7 +42,8 @@ export function installmentPlan(principalCents, installments, policy) {
     principalCents < 1 ||
     !Number.isInteger(installments) ||
     installments < 1 ||
-    installments > rules.maxInstallments
+    installments > rules.maxInstallments ||
+    (installments > 1 && principalCents <= INSTALLMENT_THRESHOLD_CENTS)
   )
     throw new Error("INVALID_INSTALLMENT_PLAN");
   const hasInterest =
@@ -77,7 +79,8 @@ export function installmentPlan(principalCents, installments, policy) {
 export function installmentOptions(principalCents, policy) {
   const rules = validateInstallmentPolicy(policy),
     options = [];
-  for (let count = 1; count <= rules.maxInstallments; count++) {
+  const maximum = principalCents > INSTALLMENT_THRESHOLD_CENTS ? rules.maxInstallments : 1;
+  for (let count = 1; count <= maximum; count++) {
     try {
       options.push(installmentPlan(principalCents, count, rules));
     } catch (error) {

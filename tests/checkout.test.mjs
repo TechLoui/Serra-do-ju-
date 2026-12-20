@@ -109,6 +109,7 @@ test("Tentativa repetida não envia uma segunda cobrança", async () => {
 
 test("Pagamento usa política congelada na cotação e concilia o total financiado", async () => {
   const f = fixture();
+  f.pms.quote = async () => ({ totalCents: 400000, currency: 'BRL', expiresAt: 2000 });
   let saved, created;
   let policy = {
     revision: 7,
@@ -149,17 +150,17 @@ test("Pagamento usa política congelada na cotação e concilia o total financia
     installments: 2,
     amountCents: 1,
   });
-  assert.equal(created.amountCents, 5152);
+  assert.equal(created.amountCents, 206020);
   assert.equal(created.installments, 2);
-  assert.equal(f.record.depositCents, 5001);
-  assert.equal(f.record.interestCents, 151);
+  assert.equal(f.record.depositCents, 200000);
+  assert.equal(f.record.interestCents, 6020);
   assert.equal(f.record.billingPolicy.revision, 7);
-  f.payment.amountCents = 5001;
+  f.payment.amountCents = 200000;
   await assert.rejects(
     () => checkout.reconcile("same_reference_12345"),
     /PAYMENT_MISMATCH/,
   );
-  f.payment.amountCents = 5152;
+  f.payment.amountCents = 206020;
   assert.equal(
     (await checkout.reconcile("same_reference_12345")).state,
     "confirmed",

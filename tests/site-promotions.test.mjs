@@ -116,7 +116,7 @@ test("A busca mostra o desconto comum e o checkout recalcula ao alternar Pix e c
   const created=await continuation.create({draft,selection});
   const session=await continuation.claim(new URL(created.url).hash.slice("#continuar=".length));
   assert.equal((await catalogue.availability(stay,{sitePromotions:true})).offers[0].amountCents,157500);
-  assert.equal((await continuation.view(session)).offer.amountCents,157500);
+  assert.equal((await continuation.view(session)).offer.amountCents,140000);
   const pix=await continuation.update(session,{draft,selection,document:"12345678909",revision:0,priceForPayment:true});
   assert.equal(pix.offer.amountCents,140000);
   const credit=await continuation.update(session,{
@@ -125,6 +125,31 @@ test("A busca mostra o desconto comum e o checkout recalcula ao alternar Pix e c
   assert.equal(credit.offer.amountCents,148800);
   await assert.rejects(continuation.quote(session,{expectedAmountCents:140000}),{code:"BOOKING_PRICE_CHANGED"});
   assert.equal((await continuation.quote(session,{expectedAmountCents:148800})).flow.amountCents,148800);
+});
+
+test('A oferta de cartão de R$ 5 aparece nos quartos e é mantida ao abrir os dados do hóspede', async () => {
+  const settingsForCard=settings({ ...template, type:'fixed', paymentMethod:'credit', end:stay.departure,
+    roomTypeId:8055, fixedAmountCents:500 });
+  const catalogue=createBookingCatalogue({artax:fakeArtax(),readSite:async()=>({rooms:{items:[]}}),
+    readPromotions:async()=>settingsForCard});
+  const allowsCard=offer=>offer.amountCents===500&&offer.roomTypeId===8055;
+  const realBooking={readiness:()=>({enabled:true,cardReady:true}),allowsCard};
+  const continuation=createBookingContinuation({store:createContinuationStore(fakeFirestore()),catalogue,
+    readBilling:async()=>DEFAULT_INSTALLMENT_POLICY,realBooking,origin:'https://serra.example'});
+  const search=options=>catalogue.availability(stay,{sitePromotions:true,allowCreditPreview:continuation.canPreviewCard,...options});
+  const [offer]= (await search()).offers;
+  assert.equal(offer.amountCents,500);
+  assert.equal(offer.baseAmountCents,175000);
+  assert.equal(offer.promotionPaymentMethod,'credit');
+  assert.equal((await search({paymentMethod:'pix'})).offers[0].amountCents,175000);
+  assert.equal((await search({allowCreditPreview:()=>false})).offers[0].amountCents,175000);
+  const selection={roomTypeId:8055,rateplanId:2};
+  const {url}=await continuation.create({draft:{...stay,paymentMethod:'pix'},selection});
+  const session=await continuation.claim(new URLSearchParams(new URL(url).hash.slice(1)).get('continuar'));
+  const view=await continuation.view(session);
+  assert.equal(view.draft.paymentMethod,'credit');
+  assert.equal(view.offer.amountCents,500);
+  assert.equal(view.cardCollectionEnabled,true);
 });
 
 test("O painel publica com revisão e a consulta com promoção fica restrita ao motor", async () => {

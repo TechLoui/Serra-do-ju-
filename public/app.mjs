@@ -10,7 +10,7 @@ import { mountAssistantPanel } from "./assistant-panel.mjs";
 import './scroll-reveals.mjs';
 import { createTestCheckoutUI } from "./checkout-test.mjs";
 import {roomPhotos} from './room-photos.mjs';
-import { canAddRoom, cartDetails, cartMarkup, readRoomParty, roomParty, roomPickerMarkup } from "./room-picker.mjs?v=promocoes";
+import { canAddRoom, cartDetails, cartMarkup, readRoomParty, roomParty, roomPickerMarkup } from "./room-picker.mjs?v=ofertas-no-quarto";
 import {
   rooms,
   addDays,
@@ -398,6 +398,8 @@ function creditInstallmentsHTML() {
   );
   if (!options.some((plan) => plan.installments === booking.installments))
     booking.installments = 1;
+  if (options.length === 1)
+    return '<p>Pagamento em 1x no cartão.</p><div class="credit-plan-details" id="credit-plan-details">' + creditPlanDetails() + '</div>';
   return (
     '<label class="field">Parcelamento<select id="installments">' +
     options

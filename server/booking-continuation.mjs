@@ -43,8 +43,13 @@ export function createContinuationStore(db,{now=Date.now}={}){
 }
 export function createBookingContinuation({store,catalogue,readBilling,realBooking,origin}){
  const base=new URL(origin).origin;
+ const canPreviewCard=(offer,stay)=>{
+  const ready=realBooking?.readiness();
+  return !!ready?.enabled&&!!ready.cardReady&&!!realBooking.allowsCard?.(offer,stay);
+ };
  return{
   readiness:()=>realBooking?.readiness()||{enabled:false,pixReady:false,cardReady:false},
+  canPreviewCard,
   async create({draft,selection=null,source='motor',assistantSessionId}){
    if(!store)throw fail('CONTINUATION_UNAVAILABLE',503);
    const clean=continuationDraft(draft);
@@ -52,7 +57,17 @@ export function createBookingContinuation({store,catalogue,readBilling,realBooki
    if(!selection&&clean.categoryPreference&&!validateStay(clean)){try{const stay=Object.fromEntries(['arrival','departure','adults','kids','ages'].map(k=>[k,clean[k]])),data=await catalogue.availability(stay),fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\bquarto\b/g,'').replace(/[^a-z0-9]+/g,' ').trim(),matches=data.offers.filter(o=>fold(o.name)===fold(clean.categoryPreference));if(matches.length===1)selection={roomTypeId:Number(matches[0].roomTypeId),rateplanId:Number(matches[0].rateplanId)};}catch{}}
    if(!['motor','site','piria','whatsapp','simulation'].includes(source))throw fail('CONTINUATION_INVALID_SOURCE');
    validateRoomSelection(selection,clean);
-   const access=await store.create({draft:clean,selection,source,document:'',birthDate:'',...(assistantSessionId?{assistantSessionId}:{})});
+   let priceForPayment=false;
+   if(source==='motor'&&selection&&!selection.rooms&&!validateStay(clean)){
+    const stay=Object.fromEntries(['arrival','departure','adults','kids','ages'].map(key=>[key,clean[key]]));
+    try{
+     const preview=await catalogue.availability(stay,{sitePromotions:true,allowCreditPreview:canPreviewCard,
+      ...(clean.paymentMethod==='credit'?{paymentMethod:'credit'}:{})});
+     const chosen=preview.offers.find(offer=>offer.roomTypeId===selection.roomTypeId&&offer.rateplanId===selection.rateplanId);
+     if(chosen?.promotionPaymentMethod){clean.paymentMethod=chosen.promotionPaymentMethod;priceForPayment=true;}
+    }catch{/* A próxima etapa pode repetir a consulta ao Artax. */}
+   }
+   const access=await store.create({draft:clean,selection,source,priceForPayment,document:'',birthDate:'',...(assistantSessionId?{assistantSessionId}:{})});
    return{url:base+'/reserva#continuar='+access,expiresInMinutes:30,paymentMethod:clean.paymentMethod,reservationCreated:false,paymentCreated:false};
   },
   claim:access=>store.claim(access),

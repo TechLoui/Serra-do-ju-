@@ -193,9 +193,11 @@ export function createApi({
           if(pathname.endsWith('/calendar')&&req.method==='POST'){checkOrigin(req);return json(req,res,200,await priceCalendar.prices(await body(req,2000)));}
           if(pathname.endsWith('/availability')&&req.method==='POST'){
             checkOrigin(req);const data=await body(req,2000);
-            if(!Object.hasOwn(data,'stay')||Object.keys(data).some(key=>!['stay','sitePromotions'].includes(key))||
-              (Object.hasOwn(data,'sitePromotions')&&typeof data.sitePromotions!=='boolean'))throw fail(400,'BOOKING_INVALID_REQUEST');
-            return json(req,res,200,await bookingCatalogue.availability(data.stay,{sitePromotions:data.sitePromotions!==false}));
+            if(!Object.hasOwn(data,'stay')||Object.keys(data).some(key=>!['stay','sitePromotions','paymentMethod'].includes(key))||
+              (Object.hasOwn(data,'sitePromotions')&&typeof data.sitePromotions!=='boolean')||
+              (Object.hasOwn(data,'paymentMethod')&&!['pix','credit'].includes(data.paymentMethod)))throw fail(400,'BOOKING_INVALID_REQUEST');
+            return json(req,res,200,await bookingCatalogue.availability(data.stay,{sitePromotions:data.sitePromotions!==false,
+              paymentMethod:data.paymentMethod,allowCreditPreview:bookingContinuation.canPreviewCard}));
           }
           throw fail(405,'METHOD_NOT_ALLOWED');
         }catch(error){return json(req,res,error.status||503,{error:/^(?:BOOKING_|INVALID_|METHOD_|ARTAX_)/.test(error.code||error.message)?error.code||error.message:'BOOKING_UNAVAILABLE'});}

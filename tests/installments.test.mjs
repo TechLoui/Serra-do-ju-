@@ -8,10 +8,10 @@ import {
   installmentLabel,
 } from "../public/installments.mjs";
 test("Sem juros preserva o total exato mesmo quando a divisão deixa centavos", () => {
-  const plan = installmentPlan(100001, 3, defaults);
-  assert.equal(plan.totalCents, 100001);
+  const plan = installmentPlan(150001, 3, defaults);
+  assert.equal(plan.totalCents, 150001);
   assert.equal(plan.interestCents, 0);
-  assert.equal(plan.installmentCents, 33334);
+  assert.equal(plan.installmentCents, 50000);
   assert.match(installmentLabel(plan), /≈/);
 });
 test("Juros começam no plano configurado; parcelas anteriores continuam sem acréscimo", () => {
@@ -22,22 +22,22 @@ test("Juros começam no plano configurado; parcelas anteriores continuam sem acr
     interestFrom: 3,
     monthlyInterestBps: 200,
   };
-  assert.equal(installmentPlan(100000, 2, policy).interestCents, 0);
-  assert.ok(installmentPlan(100000, 3, policy).interestCents > 0);
-  assert.equal(installmentPlan(100000, 1, policy).hasInterest, false);
-  const price = installmentPlan(100000, 2, { ...policy, interestFrom: 2 });
-  assert.equal(price.totalCents, 103010);
-  assert.equal(price.interestCents, 3010);
-  assert.equal(price.installmentCents, 51505);
+  assert.equal(installmentPlan(200000, 2, policy).interestCents, 0);
+  assert.ok(installmentPlan(200000, 3, policy).interestCents > 0);
+  assert.equal(installmentPlan(200000, 1, policy).hasInterest, false);
+  const price = installmentPlan(200000, 2, { ...policy, interestFrom: 2 });
+  assert.equal(price.totalCents, 206020);
+  assert.equal(price.interestCents, 6020);
+  assert.equal(price.installmentCents, 103010);
   assert.equal(
-    installmentPlan(100000, 3, { ...policy, monthlyInterestBps: 100 })
+    installmentPlan(200000, 3, { ...policy, monthlyInterestBps: 100 })
       .totalCents,
-    102007,
+    204013,
   );
 });
 test("Desativar juros ignora taxa guardada; máximo e tipos inválidos são recusados", () => {
   assert.equal(
-    installmentPlan(100000, 3, { ...defaults, monthlyInterestBps: 500 })
+    installmentPlan(200000, 3, { ...defaults, monthlyInterestBps: 500 })
       .interestCents,
     0,
   );
@@ -65,15 +65,12 @@ test("Desativar juros ignora taxa guardada; máximo e tipos inválidos são recu
     /INVALID_INSTALLMENT_PLAN/,
   );
 });
-test("Mínimo de parcela limita ofertas sem aumentar o principal; overflow é recusado", () => {
-  assert.deepEqual(
-    installmentOptions(999, defaults).map((p) => p.installments),
-    [1],
-  );
-  assert.deepEqual(
-    installmentOptions(1000, defaults).map((p) => p.installments),
-    [1, 2],
-  );
+test("Parcelamento só acima de R$ 1.200 e overflow é recusado", () => {
+  for (const amount of [500, 119999, 120000]) {
+    assert.deepEqual(installmentOptions(amount, defaults).map(p => p.installments), [1]);
+    assert.throws(() => installmentPlan(amount, 2, defaults), /INVALID_INSTALLMENT_PLAN/);
+  }
+  assert.deepEqual(installmentOptions(120001, defaults).map(p => p.installments), [1, 2, 3]);
   assert.throws(
     () =>
       installmentPlan(Number.MAX_SAFE_INTEGER, 12, {
