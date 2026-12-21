@@ -1,5 +1,5 @@
 import { validateInstallmentPolicy } from "../public/installments.mjs";
-import { emptyPromotions, validatePromotions } from "./site-promotions.mjs";
+import { emptyPromotions, normalizePromotionSchedule, validatePromotions } from "./site-promotions.mjs";
 import { readFile } from "node:fs/promises";
 const [defaults, manifest, films] = await Promise.all(
   ["site-defaults.json", "gallery.json", "videos.json"].map(async (file) =>
@@ -123,6 +123,7 @@ export function mergeSection(section, saved, assets = []) {
   const base = sectionDefault(section, assets);
   if (!saved) return base;
   const value = { ...base, ...saved };
+  if (section === "promotions") value.items = value.items.map(normalizePromotionSchedule);
   if (section === "content")
     value.heroPhotoId = catalogMaps(assets).photos.has(value.heroPhotoId)
       ? value.heroPhotoId

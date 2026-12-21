@@ -4,26 +4,47 @@ export const emptyPromotions = () => ({ revision: 0, items: [] });
 export const MAX_PROMOTIONS = 30;
 const promotionMethods = new Set(["all", "pix", "credit"]);
 
+export function normalizePromotionSchedule(rule) {
+  const { start, end, exceptions, ...promotion } = rule;
+  return {
+    ...promotion,
+    periods: promotion.periods === undefined ? [{ start, end: end ?? "" }] : promotion.periods,
+    exceptionPeriods: promotion.exceptionPeriods === undefined
+      ? (rule.type === "fixed" ? [] : exceptions?.map(day => ({ start: day, end: day })))
+      : promotion.exceptionPeriods,
+  };
+}
+
 export function validatePromotions(value) {
   const invalid = () => { throw Object.assign(new Error("INVALID_PROMOTION"), { status: 400 }); };
   if (!Number.isSafeInteger(value?.revision) || value.revision < 0 ||
       !Array.isArray(value.items) || value.items.length > MAX_PROMOTIONS) invalid();
   const ids = new Set();
   const items = value.items.map(rule => {
-    const lastMinute = rule?.type !== "fixed" && rule?.sameDayOnly === true;
-    const end = rule?.end ?? "";
     if (!rule || typeof rule.id !== "string" || !/^promo-[a-z0-9-]{1,50}$/.test(rule.id) || ids.has(rule.id) ||
         typeof rule.name !== "string" || !rule.name.trim() || rule.name.length > 80 ||
         typeof rule.active !== "boolean" ||
-        (rule.paymentMethod !== undefined && !promotionMethods.has(rule.paymentMethod)) ||
-        !parseDate(rule.start) || (end === "" ? !lastMinute : !parseDate(end) || rule.start > end)) invalid();
+        (rule.paymentMethod !== undefined && !promotionMethods.has(rule.paymentMethod))) invalid();
+    const fixed = rule.type === "fixed";
+    const lastMinute = !fixed && rule.sameDayOnly === true;
+    if (rule.exceptionPeriods === undefined && !fixed &&
+        (!Array.isArray(rule.exceptions) || rule.exceptions.length > 366 ||
+          rule.exceptions.some(day => !parseDate(day) || day < rule.start || (rule.end && day > rule.end)))) invalid();
+    const { periods, exceptionPeriods } = normalizePromotionSchedule(rule);
+    if (!Array.isArray(periods) || !periods.length || periods.some(period =>
+      !parseDate(period?.start) || (period.end === "" ? !lastMinute :
+        !parseDate(period.end) || period.start > period.end || (fixed && period.start === period.end)))) invalid();
+    if (!Array.isArray(exceptionPeriods) || exceptionPeriods.length > 366 || exceptionPeriods.some(period =>
+      !parseDate(period?.start) || !parseDate(period.end) || period.start > period.end)) invalid();
     ids.add(rule.id);
     const common = {
       id: rule.id, name: rule.name.trim(), active: rule.active,
-      start: rule.start, end, paymentMethod: rule.paymentMethod ?? "all",
+      periods: periods.map(({ start, end }) => ({ start, end })),
+      exceptionPeriods: exceptionPeriods.map(({ start, end }) => ({ start, end })),
+      paymentMethod: rule.paymentMethod ?? "all",
     };
-    if (rule.type === "fixed") {
-      if (rule.start === rule.end || !Number.isSafeInteger(rule.roomTypeId) || rule.roomTypeId < 1 ||
+    if (fixed) {
+      if (!Number.isSafeInteger(rule.roomTypeId) || rule.roomTypeId < 1 ||
           !Number.isSafeInteger(rule.fixedAmountCents) || rule.fixedAmountCents < 100 ||
           rule.fixedAmountCents > 100000000 || rule.fixedAmountCents % 100 !== 0) invalid();
       return { ...common, type: "fixed", roomTypeId: rule.roomTypeId, fixedAmountCents: rule.fixedAmountCents };
@@ -32,27 +53,27 @@ export function validatePromotions(value) {
         (rule.sameDayOnly !== undefined && typeof rule.sameDayOnly !== "boolean") ||
         !Number.isSafeInteger(rule.discountBps) || rule.discountBps < 1 || rule.discountBps > 9999 ||
         !Array.isArray(rule.weekdays) || !rule.weekdays.length || rule.weekdays.length > 7 ||
-        rule.weekdays.some(day => !Number.isInteger(day) || day < 0 || day > 6) ||
-        !Array.isArray(rule.exceptions) || rule.exceptions.length > 366 ||
-        rule.exceptions.some(day => !parseDate(day) || day < rule.start || (end && day > end))) invalid();
+        rule.weekdays.some(day => !Number.isInteger(day) || day < 0 || day > 6)) invalid();
     return {
       ...common, discountBps: rule.discountBps,
       ...(lastMinute ? { sameDayOnly:true } : {}),
       weekdays: [...new Set(rule.weekdays)].sort(),
-      exceptions: [...new Set(rule.exceptions)].sort(),
     };
   });
   return { revision: value.revision, items };
 }
+
+const coversDay = ({ start, end }, day) => start <= day && (!end || day <= end);
+const overlapsStay = ({ start, end }, stay) => start < stay.departure && (!end || end >= stay.arrival);
 
 function periodsForStay(stay, rules, today) {
   if (!rules.length) return [];
   const periods = [];
   for (let day = stay.arrival; day < stay.departure; day = addDays(day, 1)) {
     const weekday = parseDate(day).getUTCDay();
-    const bps = rules.reduce((best, rule) => day >= rule.start && (!rule.end || day <= rule.end) &&
-      (!rule.sameDayOnly || day === today) &&
-      rule.weekdays.includes(weekday) && !rule.exceptions.includes(day) ? Math.max(best,rule.discountBps) : best, 0);
+    const bps = rules.reduce((best, rule) => (!rule.sameDayOnly || day === today) && rule.weekdays.includes(weekday) &&
+      rule.periods.some(period => coversDay(period, day)) && !rule.exceptionPeriods.some(period => coversDay(period, day))
+      ? Math.max(best, rule.discountBps) : best, 0);
     const tomorrow = addDays(day, 1);
     if (periods.at(-1)?.bps === bps) periods.at(-1).departure = tomorrow;
     else periods.push({ arrival: day, departure: tomorrow, bps });
@@ -68,12 +89,15 @@ export function artaxAmount(value) {
 
 export async function applySitePromotions({ offers, stay, settings, readAvailability, fresh, paymentMethod, today=businessToday() }) {
   if (!offers.length || !settings?.items?.length) return offers;
-  const rules = settings.items.filter(rule => rule.active && rule.start < stay.departure && (!rule.end || rule.end >= stay.arrival) &&
-    (!rule.paymentMethod || rule.paymentMethod === "all" || rule.paymentMethod === paymentMethod));
+  const rules = settings.items.filter(rule => rule.active &&
+    (!rule.paymentMethod || rule.paymentMethod === "all" || rule.paymentMethod === paymentMethod))
+    .map(normalizePromotionSchedule)
+    .filter(rule => rule.periods.some(period => overlapsStay(period, stay)));
   const periods = periodsForStay(stay, rules.filter(rule => rule.type !== "fixed"), today);
   const fixedPrices = new Map();
   for (const rule of rules) {
-    if (rule.type === "fixed" && rule.start === stay.arrival && rule.end === stay.departure) {
+    if (rule.type === "fixed" && rule.periods.some(({ start, end }) => start === stay.arrival && end === stay.departure) &&
+        !rule.exceptionPeriods.some(period => overlapsStay(period, stay))) {
       const cheaper = Math.min(rule.fixedAmountCents, fixedPrices.get(rule.roomTypeId) ?? Infinity);
       fixedPrices.set(rule.roomTypeId, cheaper);
     }

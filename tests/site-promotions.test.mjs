@@ -8,6 +8,7 @@ import { createApp } from "../server/app.mjs";
 import { createArtaxBookingClient } from "../server/artax-booking.mjs";
 import { createBookingCatalogue } from "../server/booking-catalogue.mjs";
 import { createBookingContinuation, createContinuationStore } from "../server/booking-continuation.mjs";
+import { mergeSection } from "../server/cms.mjs";
 import { createPaymentStore } from "../server/payment-store.mjs";
 import { createRealBooking, createRealBookingStore } from "../server/real-booking.mjs";
 import { applySitePromotions, validatePromotions } from "../server/site-promotions.mjs";
@@ -47,7 +48,12 @@ test("Promoções validam período, percentual, dias da semana e exceções", ()
   ]) assert.throws(()=>settings({...template,...invalid}),/INVALID_PROMOTION/);
   assert.deepEqual(settings({...template,weekdays:[2,1,2]}).items[0].weekdays,[1,2]);
   assert.equal(settings(template).items[0].paymentMethod,"all");
-  assert.equal(settings({...template,sameDayOnly:true,end:"",exceptions:[stay.departure]}).items[0].end,"");
+  const legacy = {...template,sameDayOnly:true,end:"",exceptions:[stay.departure]};
+  const [saved] = mergeSection("promotions", { revision:1, items:[legacy] }).items;
+  assert.deepEqual(saved.periods, [{start:stay.arrival,end:""}]);
+  assert.deepEqual(saved.exceptionPeriods, [{start:stay.departure,end:stay.departure}]);
+  assert.deepEqual(settings(legacy).items[0].periods, saved.periods);
+  assert.deepEqual(settings(legacy).items[0].exceptionPeriods, saved.exceptionPeriods);
 });
 
 test("A última hora permanente desconta só a noite de hoje e avança à meia-noite da pousada", async () => {
@@ -121,11 +127,38 @@ test("O período completo usa a tarifa integral e arredonda apenas ao enviar rea
   assert.equal(offer.discountCents,43699);
 });
 
+test("A promoção aceita vários períodos e suspende somente as diárias cobertas pelas exceções", async () => {
+  const rule = {...template, paymentMethod:"pix", periods:[
+    {start:"2028-02-05",end:"2028-02-08"},
+    {start:"2028-03-25",end:"2028-03-27"},
+  ], exceptionPeriods:[
+    {start:"2028-02-06",end:"2028-02-07"},
+    {start:"2028-03-25",end:"2028-03-25"},
+  ]};
+  const price = async (arrival, departure, amountCents, paymentMethod="pix") => {
+    const [offer] = await applySitePromotions({
+      offers:[{id:"8055:2",amountCents}],stay:{...stay,arrival,departure},settings:settings(rule),paymentMethod,
+      readAvailability:async ({arrival,departure})=>raw(100 * (Date.parse(departure)-Date.parse(arrival))/86400000),
+    });
+    return offer.amountCents;
+  };
+  assert.equal(await price("2028-02-04","2028-02-10",60000),55000);
+  assert.equal(await price("2028-02-05","2028-02-09",40000,"credit"),40000);
+  assert.equal(await price("2028-02-09","2028-02-10",10000),10000);
+  assert.equal(await price("2028-03-25","2028-03-28",30000),25000);
+  for (const invalid of [
+    {periods:[]},
+    {periods:[...rule.periods,{start:"2028-03-28",end:"2028-03-27"}]},
+    {exceptionPeriods:[...rule.exceptionPeriods,{start:"2028-03-26",end:""}]},
+    {exceptionPeriods:[{start:"2028-02-07",end:"2028-02-06"}]},
+  ]) assert.throws(() => settings({...rule,...invalid}), /INVALID_PROMOTION/);
+});
+
 test("Valor fixo só é oferecido para o quarto, as datas exatas e o pagamento configurados", async () => {
   const rule={...template,type:"fixed",roomTypeId:8055,fixedAmountCents:500,start:stay.arrival,end:stay.departure,paymentMethod:"credit"};
   const offers=[{id:"8055:2",roomTypeId:8055,amountCents:46500},{id:"8056:2",roomTypeId:8056,amountCents:54000}];
-  const quote=(paymentMethod, dates=stay, available=offers)=>applySitePromotions({
-    offers:available, stay:dates, settings:settings(rule), paymentMethod,
+  const quote=(paymentMethod, dates=stay, available=offers, promotion=rule)=>applySitePromotions({
+    offers:available, stay:dates, settings:settings(promotion), paymentMethod,
     readAvailability:async()=>assert.fail("O preço fixo usa apenas a disponibilidade do período"),
   });
   const [promo,other]=await quote("credit");
@@ -137,6 +170,12 @@ test("Valor fixo só é oferecido para o quarto, as datas exatas e o pagamento c
   assert.deepEqual(await quote("credit",{...stay,departure:addDays(stay.departure,1)}),offers);
   assert.deepEqual(await quote("credit",stay,[]),[]);
   assert.throws(()=>settings({...rule,fixedAmountCents:505}),/INVALID_PROMOTION/);
+  const otherDates = {arrival:"2028-03-25",departure:"2028-03-27"};
+  const calendar = {...rule,periods:[{start:stay.arrival,end:stay.departure},{start:otherDates.arrival,end:otherDates.departure}],
+    exceptionPeriods:[{start:otherDates.departure,end:otherDates.departure}]};
+  assert.equal((await quote("credit",otherDates,offers,calendar))[0].amountCents,500);
+  assert.deepEqual(await quote("credit",otherDates,offers,{...calendar,
+    exceptionPeriods:[{start:"2028-03-26",end:"2028-03-26"}]}),offers);
 });
 
 test("A busca mostra o desconto comum e o checkout recalcula ao alternar Pix e cartão", async () => {
@@ -214,12 +253,14 @@ test("O painel publica com revisão e a consulta com promoção fica restrita ao
     const auth=await request("/api/auth/session","POST",{idToken:"test-id-token"});
     cookie=auth.headers.get("set-cookie").split(";")[0];
     csrf=(await (await request("/api/auth/session")).json()).csrf;
-    const input={revision:0,items:[template,{...template,id:"promo-ultima-hora",sameDayOnly:true,end:"",discountBps:3000}]};
+    const input={revision:0,items:[template,{...template,id:"promo-ultima-hora",sameDayOnly:true,discountBps:3000,
+      periods:[{start:stay.arrival,end:""}],exceptionPeriods:[{start:stay.arrival,end:stay.departure}]}]};
     assert.equal((await request("/api/admin/promotions","PUT",input)).status,200);
     const saved=await (await request("/api/admin/promotions")).json();
     const lastMinute=saved.items.find(p=>p.id==="promo-ultima-hora");
     assert.equal(lastMinute.sameDayOnly,true);
-    assert.equal(lastMinute.end,"");
+    assert.deepEqual(lastMinute.periods,[{start:stay.arrival,end:""}]);
+    assert.deepEqual(lastMinute.exceptionPeriods,[{start:stay.arrival,end:stay.departure}]);
     assert.equal((await request("/api/admin/promotions","PUT",input)).status,409);
     const [site,base]=await Promise.all([{}, {sitePromotions:false}].map(async options=>
       (await request("/api/booking/availability","POST",{stay,...options})).json()));

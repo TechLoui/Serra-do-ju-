@@ -1,5 +1,5 @@
 import { billingMarkup, updateBillingPreview } from "./admin-billing.mjs";
-import { newPromotion, promotionsMarkup } from "./admin-promotions.mjs?v=ultima-hora";
+import { newPromotion, promotionsMarkup, validatePromotionRange } from "./admin-promotions.mjs?v=periodos";
 import { organizeEditor, mergeUploadedMedia } from "./admin-editor-flow.mjs";
 import { createAdminFlow } from "./admin-flow.mjs";
 import {
@@ -219,6 +219,7 @@ export function createWorkspace({
     if (editorFlow && !editorFlow.isLast()) return editorFlow.next();
     if (editorFlow && !editorFlow.validateAll()) return;
     const form = $("#editor-form");
+    if (tab === "promotions") $$('[data-promo-range]', form).forEach(validatePromotionRange);
     if (form && !form.reportValidity()) return;
     if (tab === "rooms") {
       const units = draft.items.flatMap((r) => r.units);
@@ -600,20 +601,14 @@ export function createWorkspace({
         const rule=draft.items[index];
         const sameDayOnly=value==="same-day";
         Object.assign(rule,{type:sameDayOnly?"percentage":value,sameDayOnly,
-          weekdays:rule.weekdays??[0,1,2,3,4,5,6],exceptions:rule.exceptions??[]});
-        if(sameDayOnly&&!rule.start)rule.start=businessToday();
+          weekdays:rule.weekdays??[0,1,2,3,4,5,6]});
+        if (sameDayOnly && !rule.periods[0].start) rule.periods[0].start = businessToday();
         renderEditor();
         $(`.promo-card [data-path="items.${index}.type"]`,page)?.focus();
         return;
       }
-      if (tab === "promotions" && /\.(start|end)$/.test(input.dataset.path)) {
-        const rule=draft.items[Number(input.dataset.path.split(".")[1])];
-        const dateInput=input.closest(".promo-card").querySelector("[data-promo-exception-input]");
-        if(dateInput){
-          dateInput.min=input.dataset.path.endsWith(".start")?value:rule.start;
-          dateInput.max=input.dataset.path.endsWith(".end")?value:rule.end;
-        }
-      }
+      const promotionRange = input.closest("[data-promo-range]");
+      if (promotionRange) validatePromotionRange(promotionRange);
       if (input.dataset.path.endsWith(".units"))
         value = input.value
           .split(/[,;\s]+/)
@@ -1120,19 +1115,17 @@ export function createWorkspace({
       setDirty();
       return;
     }
-    if (b.hasAttribute("data-promo-exception-add")) {
-      const rule=draft.items[Number(b.dataset.promoIndex)];
-      const input=b.closest(".promo-card").querySelector("[data-promo-exception-input]");
-      if(!input.value || !rule.start || (!rule.end && !rule.sameDayOnly) || !input.reportValidity())
-        return notice("Escolha uma data de exceção dentro do período.");
-      if(!rule.exceptions.includes(input.value)) rule.exceptions=[...rule.exceptions,input.value].sort();
+    if (b.hasAttribute("data-promo-range-add") || b.hasAttribute("data-promo-range-remove")) {
+      const { promoIndex, promoList, promoRangeRemove } = b.dataset;
+      const ranges = draft.items[Number(promoIndex)][promoList];
+      const index = promoRangeRemove === undefined ? ranges.length : Number(promoRangeRemove);
+      if (promoRangeRemove === undefined) ranges.push({ start: "", end: "" });
+      else ranges.splice(index, 1);
       renderEditor();
-      return;
-    }
-    if (b.hasAttribute("data-promo-exception-remove")) {
-      const rule=draft.items[Number(b.dataset.promoIndex)];
-      rule.exceptions=rule.exceptions.filter(day=>day!==b.dataset.promoExceptionRemove);
-      renderEditor();
+      const remaining = Math.min(index, ranges.length - 1);
+      const field = $(`[data-path="items.${promoIndex}.${promoList}.${remaining}.start"]`, page);
+      const addButton = $(`[data-promo-range-add][data-promo-index="${promoIndex}"][data-promo-list="${promoList}"]`, page);
+      (field || addButton)?.focus();
       return;
     }
     if (b.hasAttribute("data-discard")) {

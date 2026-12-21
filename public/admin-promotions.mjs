@@ -1,4 +1,4 @@
-import { checkbox, date, esc, field, icon } from "./admin-ui.mjs";
+import { checkbox, esc, field, icon } from "./admin-ui.mjs";
 
 const weekdays = ["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
 const allDays = weekdays.map((_, index) => index);
@@ -9,8 +9,48 @@ const paymentMethods = [
 ];
 
 export function newPromotion() {
-  return { id: "promo-" + crypto.randomUUID(), name:"", active:false, discountBps:0, start:"", end:"",
-    paymentMethod:"all", weekdays:[...allDays], exceptions:[] };
+  return { id: "promo-" + crypto.randomUUID(), name:"", active:false, discountBps:0,
+    paymentMethod:"all", weekdays:[...allDays], periods:[{ start: "", end: "" }], exceptionPeriods:[] };
+}
+
+export function validatePromotionRange(row) {
+  const [start, end] = row.querySelectorAll('input[type="date"]');
+  const fixedStay = row.hasAttribute("data-fixed-stay");
+  const invalid = start.value && end.value && (end.value < start.value || fixedStay && end.value === start.value);
+  end.setCustomValidity(invalid ? (fixedStay
+    ? "O check-out precisa ser depois do check-in."
+    : "O fim precisa ser igual ou posterior ao início.") : "");
+}
+
+function scheduleFields(rule, index, exceptions = false) {
+  const list = exceptions ? "exceptionPeriods" : "periods";
+  const title = exceptions ? "Períodos de exceção" : "Períodos de promoção";
+  const fixed = rule.type === "fixed";
+  const caption = exceptions ? (fixed
+    ? "Uma diária dentro da exceção suspende o valor fixo para a estadia. Para excluir só um dia, repita a data."
+    : "O desconto desta regra fica suspenso do primeiro ao último dia da exceção. Para excluir só um dia, repita a data.")
+    : fixed ? "O valor fixo vale para estadias com check-in e check-out iguais aos de um dos períodos cadastrados."
+    : rule.sameDayOnly ? "A regra vale para a diária de hoje, no horário da pousada. Deixe o fim em branco para manter a promoção sem data de término."
+    : "O desconto vale do primeiro ao último dia de cada período, conforme os dias da semana selecionados.";
+  const fixedStay = !exceptions && fixed;
+  const optionalEnd = !exceptions && !fixedStay && rule.sameDayOnly === true;
+  return `<fieldset class="promo-schedule ${exceptions ? "promo-schedule--exceptions" : ""}">
+    <legend>${title}</legend>
+    <p class="muted-copy">${caption}</p>
+    <div class="promo-ranges">${rule[list].map(({ start, end }, row) => {
+      const path = `items.${index}.${list}.${row}`;
+      return `<div class="promo-range" data-promo-range${fixedStay ? ' data-fixed-stay' : ''}>
+        ${field(fixedStay ? "Check-in" : "Início", path+".start", start, { type: "date" })}
+        ${field(fixedStay ? "Check-out" : optionalEnd ? "Fim (opcional)" : "Fim", path+".end", end, { type: "date", required: !optionalEnd })}
+        <button type="button" class="secondary-button danger-text" data-promo-range-remove="${row}"
+          data-promo-list="${list}" data-promo-index="${index}" aria-label="Remover ${exceptions ? "exceção" : "período"} ${row + 1}"
+          ${!exceptions && rule[list].length === 1 ? "disabled" : ""}>Remover</button>
+      </div>`;
+    }).join("")}</div>
+    <button type="button" class="secondary-button" data-promo-range-add data-promo-list="${list}" data-promo-index="${index}"
+      ${exceptions && rule[list].length >= 366 ? "disabled" : ""}>
+      ${icon("plus")} ${exceptions ? "Adicionar período de exceção" : "Adicionar período de promoção"}</button>
+  </fieldset>`;
 }
 
 function promotionCard(rule, index, categories) {
@@ -42,16 +82,12 @@ function promotionCard(rule, index, categories) {
         value="${rule.fixedAmountCents ? rule.fixedAmountCents/100 : ""}" data-path="${path}.fixedAmountCents" data-promo-price></label>`:
       `<label class="editor-field"><span>Desconto (%)</span><input type="number" required min="0.01" max="99.99" step="0.01"
         value="${rule.discountBps ? rule.discountBps/100 : ""}" data-path="${path}.discountBps" data-promo-percent></label>`}
-      ${field(fixed?"Check-in":"Início do período",path+".start",rule.start,{type:"date"})}
-      ${field(fixed?"Check-out":"Fim do período",path+".end",rule.end,{
-        type:"date",required:!lastMinute,help:lastMinute?"Deixe em branco para manter a promoção sem data de término.":"",
-      })}
       <label class="editor-field"><span>Forma de pagamento</span><select data-path="${path}.paymentMethod">
         ${paymentMethods.map(([value,label]) => `<option value="${value}" ${(rule.paymentMethod??"all")===value?"selected":""}>${label}</option>`).join("")}
       </select></label>
     </div>
-    ${fixed?`<p class="muted-copy">Vale para a categoria e as datas exatas da estadia, conforme a disponibilidade do Artax.</p>`:`
-    ${lastMinute?'<p class="muted-copy">Aplica o desconto só à diária de hoje. À meia-noite, no horário da pousada, o desconto passa para a nova diária.</p>':""}
+    ${scheduleFields(rule, index)}
+    ${fixed ? "" : `
     <fieldset class="promo-weekdays">
       <legend>Dias da semana</legend>
       <div class="promo-presets">
@@ -60,14 +96,8 @@ function promotionCard(rule, index, categories) {
       </div>
       <div class="promo-checks">${weekdays.map((label,day)=>`<label class="editor-check">
         <input type="checkbox" data-promo-weekday="${day}" data-promo-index="${index}" ${(rule.weekdays||allDays).includes(day)?"checked":""}><span>${label}</span></label>`).join("")}</div>
-    </fieldset>
-    <div class="promo-exception">
-      <label class="editor-field" for="promo-exception-${index}"><span>Data sem desconto nesta regra</span>
-        <input id="promo-exception-${index}" type="date" data-promo-exception-input min="${esc(rule.start)}" max="${esc(rule.end)}"></label>
-      <button type="button" class="secondary-button" data-promo-exception-add data-promo-index="${index}">Adicionar exceção</button>
-    </div>
-    <div class="promo-exception-list">${(rule.exceptions||[]).map(day=>`<button type="button" class="secondary-button"
-      data-promo-exception-remove="${esc(day)}" data-promo-index="${index}" aria-label="Remover exceção de ${date(day)}">${date(day)} ×</button>`).join("")}</div>`}
+    </fieldset>`}
+    ${scheduleFields(rule, index, true)}
     ${checkbox("Ativar no motor do site",path+".active",rule.active)}
   </section>`;
 }
