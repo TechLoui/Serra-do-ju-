@@ -37,8 +37,8 @@ const roomPrice = (offer, method) => offer.paymentPrices?.[method] || offer;
 function priceComparison({ pix, credit } = {}) {
   if (!pix || !credit || pix.amountCents === credit.amountCents) return "";
   return `<dl class="room-payment-prices">
-    <div${pix.amountCents < credit.amountCents ? ' class="is-lower"' : ''}><dt>Pix</dt><dd>${money(pix.amountCents)}</dd></div>
-    <div${credit.amountCents < pix.amountCents ? ' class="is-lower"' : ''}><dt>Cartão</dt><dd>${money(credit.amountCents)}</dd></div>
+    <div${pix.amountCents < credit.amountCents || credit.available === false ? ' class="is-lower"' : ''}><dt>Pix</dt><dd>${money(pix.amountCents)}</dd></div>
+    <div${credit.available !== false && credit.amountCents < pix.amountCents ? ' class="is-lower"' : ''}><dt>Cartão</dt><dd>${money(credit.amountCents)}${credit.available === false ? '<span class="room-payment-unavailable">Indisponível nesta reserva</span>' : ''}</dd></div>
   </dl>`;
 }
 
@@ -61,10 +61,13 @@ export function cartDetails(cart) {
   const lines = [...cart.values()];
   const paymentPrices = lines.length && lines.every(({ offer }) => offer.paymentPrices)
     ? Object.fromEntries(["pix", "credit"].filter(method => lines.every(({ offer }) => offer.paymentPrices[method]))
-      .map(method => [method, { amountCents:lines.reduce((sum, { offer, quantity }) => sum + quantity * roomPrice(offer, method).amountCents, 0) }]))
+      .map(method => [method, {
+        amountCents: lines.reduce((sum, { offer, quantity }) => sum + quantity * roomPrice(offer, method).amountCents, 0),
+        available: lines.every(({ offer }) => roomPrice(offer, method).available !== false),
+      }]))
     : undefined;
   const paymentMethod = paymentPrices
-    ? (paymentPrices.credit?.amountCents < paymentPrices.pix.amountCents ? "credit" : "pix")
+    ? (paymentPrices.credit?.available && paymentPrices.credit.amountCents < paymentPrices.pix.amountCents ? "credit" : "pix")
     : lines.find(line => line.offer.promotionPaymentMethod)?.offer.promotionPaymentMethod;
   const rooms = [];
   let total = 0;
@@ -96,8 +99,8 @@ function roomQuantity(offer, cart, data, party, method) {
   const quantity = selected?.quantity || 0;
   const name = esc(offer.name + " · " + offer.rateplanName);
   const comparison = priceComparison(offer.paymentPrices);
-  const best = comparison && offer.paymentPrices.pix.amountCents < offer.paymentPrices.credit.amountCents
-    ? offer.paymentPrices.pix : comparison ? offer.paymentPrices.credit : offer;
+  const best = comparison ? (offer.paymentPrices.credit.available !== false &&
+    offer.paymentPrices.credit.amountCents < offer.paymentPrices.pix.amountCents ? offer.paymentPrices.credit : offer.paymentPrices.pix) : offer;
   const original = best.amountCents + (best.discountCents || 0);
   const deal = best.discountCents ? `<div class="room-deal-prices"><span class="room-deal-label">Promoção</span><s aria-label="Tarifa original">${money(original)}</s>${comparison ? "" : `<strong>${money(best.amountCents)}</strong>`}</div>` : "";
   const single = comparison || deal ? "" : `<strong>${money(best.amountCents)}</strong>`;
@@ -145,7 +148,8 @@ export function roomPickerMarkup({ data, catalogue, cart, party, error = "" }) {
 export function cartMarkup(cart, { actions = false } = {}) {
   const { rooms, total, savings, paymentMethod, paymentPrices } = cartDetails(cart);
   const comparison = priceComparison(paymentPrices);
-  const condition = paymentMethod === 'credit' ? ' no cartão' : paymentMethod === 'pix' ? ' no Pix' : '';
+  const condition = paymentPrices && !comparison && paymentPrices.credit?.available ? ''
+    : paymentMethod === 'credit' ? ' no cartão' : paymentMethod === 'pix' ? ' no Pix' : '';
   return `<div class="room-cart" aria-label="Resumo dos quartos">
     <div class="room-cart-total" role="status"><span>${rooms.length === 1 ? "1 quarto" : rooms.length + " quartos"}</span>${comparison || `<strong>${rooms.length ? money(total) : "Total da estadia"}</strong>`}</div>
     ${savings ? `<small class="room-promotion">Economia total de ${money(savings)}${condition}</small>` : ""}

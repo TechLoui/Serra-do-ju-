@@ -87,7 +87,8 @@ export function createBookingCatalogue({artax,readSite,readPromotions=emptyPromo
      const priceSummary = ({ amountCents, discountCents = 0 }) => ({ amountCents, discountCents });
      return {...deal,
       ...(deal.amountCents < offer.amountCents ? {promotionPaymentMethod:selectedMethod} : {}),
-      paymentPrices:{pix:priceSummary(pix[i]), ...(payableByCard[i] ? {credit:priceSummary(credit[i])} : {})},
+      paymentPrices:{pix:priceSummary(pix[i]),credit:{...priceSummary(payableByCard[i] ? credit[i] : offer),
+       ...(!payableByCard[i] ? {available:false} : {})}},
      };
     });
    }

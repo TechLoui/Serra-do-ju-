@@ -243,7 +243,8 @@ test("O motor exibe Pix cumulativo e cartão, preservando o total na seleção d
   assert.equal(credit.offer.amountCents,262600);
   const pixOnly=await catalogue.availability(stay,{sitePromotions:true,allowCreditPreview:()=>false});
   assert.equal(pixOnly.offers[0].amountCents,124700);
-  assert.equal(pixOnly.offers[0].paymentPrices.credit,undefined);
+  assert.deepEqual(pixOnly.offers[0].paymentPrices.credit,{amountCents:131300,discountCents:43700,available:false});
+  assert.match(roomPickerMarkup({data:pixOnly,cart:new Map(),party}),/Indisponível nesta reserva/);
 });
 
 test('A oferta de cartão de R$ 5 aparece nos quartos e é mantida ao abrir os dados do hóspede', async () => {
@@ -263,7 +264,10 @@ test('A oferta de cartão de R$ 5 aparece nos quartos e é mantida ao abrir os d
   assert.equal((await search({paymentMethod:'pix'})).offers[0].amountCents,175000);
   const noCard=(await search({allowCreditPreview:()=>false})).offers[0];
   assert.equal(noCard.amountCents,175000);
-  assert.equal(noCard.paymentPrices.credit,undefined);
+  assert.deepEqual(noCard.paymentPrices.credit,{amountCents:175000,discountCents:0,available:false});
+  const unavailableCart = new Map([[noCard.id,{offer:noCard,quantity:1,party:{adults:1,kids:0,ages:[]}}]]);
+  assert.equal(cartDetails(unavailableCart).paymentMethod,'pix');
+  assert.equal(cartDetails(unavailableCart).total,175000);
   const selection={roomTypeId:8055,rateplanId:2};
   const {url}=await continuation.create({draft:{...stay,paymentMethod:'pix'},selection});
   const session=await continuation.claim(new URLSearchParams(new URL(url).hash.slice(1)).get('continuar'));

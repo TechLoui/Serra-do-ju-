@@ -122,6 +122,7 @@
 .room-payment-prices div.is-lower { border-color: #829574; background: #e7eedc; }
 .room-payment-prices dt { font-size: .8rem; font-weight: 650; }
 .room-payment-prices dd { margin: 0; font-size: 1.05rem; font-weight: 700; white-space: nowrap; }
+.room-payment-unavailable { display: block; max-width: 18ch; margin-top: 2px; font-size: .76rem; font-weight: 500; white-space: normal; }
 .room-cart-total { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; }
 .room-cart-total strong { font-size: 1.12rem; }
 .room-picker-actions { justify-content: space-between; }
