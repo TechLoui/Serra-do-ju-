@@ -178,6 +178,9 @@ test('Somente a página do motor permite o desafio HTTPS do banco emissor',async
     const origin='http://127.0.0.1:'+app.address().port;
     const csp=async path=>(await fetch(origin+path)).headers.get('content-security-policy');
     const checkoutPolicy=await csp('/reserva');
+    const relayed=await fetch(origin+'/reserva',{headers:{'X-Serra-Checkout-Proxy':'hostinger'}});
+    const relayedHtml=await relayed.text();
+    assert.match(relayedHtml,/href="\/__serra_checkout\/room-picker\.css\?/);
     assert.match(checkoutPolicy,/; frame-src https:$/);
     assert.match(checkoutPolicy,/; form-action 'self' https:;/);
     assert.match(checkoutPolicy,/script-src 'self' https:\/\/mpi\.braspag\.com\.br https:\/\/www\.pagador\.com\.br/);

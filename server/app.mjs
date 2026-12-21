@@ -296,7 +296,7 @@ export async function createApp({
       if(proxiedCheckout){
         content=Buffer.from(content.toString('utf8')
           .replace('src="/reserva.mjs','src="/__serra_checkout/reserva.mjs')
-          .replace('href="/reserva.css','href="/__serra_checkout/reserva.css'));
+          .replace(/href="\/(reserva|room-picker)\.css/g,'href="/__serra_checkout/$1.css'));
       }
       if (path.basename(resolved) === "index.html") {
         if(pageNames[pathname]){
