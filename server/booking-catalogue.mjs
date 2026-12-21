@@ -73,33 +73,35 @@ export function createBookingCatalogue({artax,readSite,readPromotions=emptyPromo
    const price = method => applySitePromotions({offers,stay,settings,readAvailability,fresh,paymentMethod:method,today});
    if(!allowCreditPreview) offers = await price(paymentMethod);
    else {
-    const common = await price();
-    const pix = await price('pix');
+    const [common, pix] = await Promise.all([price(), price('pix')]);
     const hasCreditRule = settings?.items?.some(rule => rule.active && rule.paymentMethod === 'credit');
     const credit = hasCreditRule ? await price('credit') : common;
     // A condição exibida deve poder ser concluída pelo meio anunciado.
-    const extraCreditSavings = credit.reduce((total, offer, i) => total + (offer.amountCents < common[i].amountCents &&
-      allowCreditPreview(offer, stay) ? common[i].amountCents - offer.amountCents : 0), 0);
+    const payableByCard = credit.map(offer => allowCreditPreview(offer, stay));
+    const extraCreditSavings = credit.reduce((total, offer, i) => total + (payableByCard[i] ? common[i].amountCents - offer.amountCents : 0), 0);
     const extraPixSavings = pix.reduce((total, offer, i) => total + common[i].amountCents - offer.amountCents, 0);
     const method = paymentMethod || (extraCreditSavings > extraPixSavings ? 'credit' : 'pix');
     offers = common.map((offer, i) => {
-     const deal = method === 'pix' ? pix[i] : credit[i];
-     if (deal.amountCents >= offer.amountCents || (method === 'credit' && !allowCreditPreview(deal, stay))) return offer;
-     const label = method === 'pix' ? 'no Pix' : 'no cartão';
-     return {...deal,promotionPaymentMethod:method,rateplanName:`${deal.rateplanName} · promoção ${label}`};
+     const selectedMethod = method === 'credit' && !payableByCard[i] && !paymentMethod ? 'pix' : method;
+     const deal = selectedMethod === 'pix' ? pix[i] : credit[i];
+     const priceSummary = ({ amountCents, discountCents = 0 }) => ({ amountCents, discountCents });
+     return {...deal,
+      ...(deal.amountCents < offer.amountCents ? {promotionPaymentMethod:selectedMethod} : {}),
+      paymentPrices:{pix:priceSummary(pix[i]), ...(payableByCard[i] ? {credit:priceSummary(credit[i])} : {})},
+     };
     });
    }
   }
   return{...view,stay,offers,requiresMultipleRooms:view.categories.length>0&&view.categories.every(c=>stay.adults>c.capacity.adults||stay.kids>c.capacity.kids||stay.adults+stay.kids>c.capacity.total),available:offers.length>0,state:!view.commercialRateplanCount?'awaiting_rates':offers.length?'quote_only':'no_availability',checkedAt:new Date(now()).toISOString()};
  }
- async function availabilityByRoom(stay, rooms, {fresh=false,sitePromotions=false,paymentMethod}={}) {
+ async function availabilityByRoom(stay, rooms, {fresh=false,sitePromotions=false,paymentMethod,allowCreditPreview}={}) {
   const base = await catalogue();
   const promotionSettings=sitePromotions?await readPromotions():undefined;
   const queries = new Map();
   const results = await Promise.all(rooms.map(({adults,kids,ages}) => {
    const party = {adults,kids,ages:[...ages].sort((a,b)=>a-b)};
    const key = JSON.stringify(party);
-   if(!queries.has(key)) queries.set(key,availability({arrival:stay.arrival,departure:stay.departure,...party},{catalogueView:base,fresh,sitePromotions,promotionSettings,paymentMethod}));
+   if(!queries.has(key)) queries.set(key,availability({arrival:stay.arrival,departure:stay.departure,...party},{catalogueView:base,fresh,sitePromotions,promotionSettings,paymentMethod,allowCreditPreview}));
    return queries.get(key);
   }));
   const categories = base.categories.map(category => {

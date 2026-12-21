@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { addDays } from "../public/domain.mjs";
 import { DEFAULT_INSTALLMENT_POLICY } from "../public/installments.mjs";
+import { cartDetails, cartMarkup, roomPickerMarkup } from "../public/room-picker.mjs";
 import { businessToday } from "../server/assistant-domain.mjs";
 import { createApp } from "../server/app.mjs";
 import { createArtaxBookingClient } from "../server/artax-booking.mjs";
@@ -76,13 +77,13 @@ test("A última hora permanente desconta só a noite de hoje e avança à meia-n
   assert.equal(await price(dates,"pix"),47500);
   assert.equal(await price(dates,"credit"),50000);
   clock = Date.parse("2028-02-01T03:00:00Z");
-  assert.equal(await price(dates,"pix"),45000);
+  assert.equal(await price(dates,"pix"),42800);
   assert.equal(await price(dates,"credit"),45000);
   assert.equal(await price({...dates,departure:"2028-02-03"},"credit"),95000);
-  assert.equal(await price({...dates,departure:"2028-02-03"},"pix"),92500);
+  assert.equal(await price({...dates,departure:"2028-02-03"},"pix"),90300);
   assert.equal(await price({...dates,arrival:departure,departure:"2028-02-03"},"pix"),47500);
   clock = Date.parse("2028-02-02T02:59:00Z");
-  assert.equal(await price(dates,"pix"),45000);
+  assert.equal(await price(dates,"pix"),42800);
   const db = fakeFirestore(), now = () => clock;
   const motor = createRealBooking({
     store:createRealBookingStore(db,{now}), payments:createPaymentStore(db,{now}), catalogue, now,
@@ -90,9 +91,9 @@ test("A última hora permanente desconta só a noite de hoje e avança à meia-n
   });
   const draft = {...dates,first_name:"Pessoa",last_name:"Teste",email:"qa@example.com",phone:"62900000000",paymentMethod:"pix"};
   const quote = await motor.quote({
-    draft,selection:{roomTypeId:8055,rateplanId:2},document:"12345678909",owner:"visitor",source:"motor",expectedAmountCents:45000,
+    draft,selection:{roomTypeId:8055,rateplanId:2},document:"12345678909",owner:"visitor",source:"motor",expectedAmountCents:42800,
   });
-  assert.equal(quote.amountCents,45000);
+  assert.equal(quote.amountCents,42800);
   clock = Date.parse("2028-02-02T03:00:00Z");
   await assert.rejects(price(dates,"pix"),{code:"BOOKING_INVALID_STAY"});
   assert.equal(await price({...dates,arrival:departure,departure:"2028-02-03"},"credit"),45000);
@@ -200,15 +201,49 @@ test("A busca mostra o desconto comum e o checkout recalcula ao alternar Pix e c
   const created=await continuation.create({draft,selection});
   const session=await continuation.claim(new URL(created.url).hash.slice("#continuar=".length));
   assert.equal((await catalogue.availability(stay,{sitePromotions:true})).offers[0].amountCents,157500);
-  assert.equal((await continuation.view(session)).offer.amountCents,140000);
+  assert.equal((await continuation.view(session)).offer.amountCents,126000);
   const pix=await continuation.update(session,{draft,selection,document:"12345678909",revision:0,priceForPayment:true});
-  assert.equal(pix.offer.amountCents,140000);
+  assert.equal(pix.offer.amountCents,126000);
   const credit=await continuation.update(session,{
     draft:{...draft,paymentMethod:"credit"},selection,document:"12345678909",revision:pix.revision,priceForPayment:true,
   });
   assert.equal(credit.offer.amountCents,148800);
-  await assert.rejects(continuation.quote(session,{expectedAmountCents:140000}),{code:"BOOKING_PRICE_CHANGED"});
+  await assert.rejects(continuation.quote(session,{expectedAmountCents:126000}),{code:"BOOKING_PRICE_CHANGED"});
   assert.equal((await continuation.quote(session,{expectedAmountCents:148800})).flow.amountCents,148800);
+});
+
+test("O motor exibe Pix cumulativo e cartão, preservando o total na seleção de dois quartos", async () => {
+  const catalogue=createBookingCatalogue({artax:fakeArtax(),readSite:async()=>({rooms:{items:[]}}),
+    readPromotions:async()=>settings(template,{...template,id:'promo-pix',discountBps:500,paymentMethod:'pix'})});
+  const continuation=createBookingContinuation({store:createContinuationStore(fakeFirestore()),catalogue,
+    readBilling:async()=>DEFAULT_INSTALLMENT_POLICY,origin:'https://serra.example',
+    realBooking:{readiness:()=>({enabled:true,cardReady:true,pixReady:true}),allowsCard:()=>true}});
+  const data=await catalogue.availability(stay,{sitePromotions:true,allowCreditPreview:continuation.canPreviewCard});
+  const [offer]=data.offers;
+  assert.deepEqual(offer.paymentPrices,{
+    pix:{amountCents:124700,discountCents:50300},credit:{amountCents:131300,discountCents:43700},
+  });
+  const party={adults:1,kids:0,ages:[]};
+  const cart=new Map([[offer.id,{offer,quantity:2,party}]]);
+  const selection=cartDetails(cart);
+  assert.equal(selection.paymentMethod,'pix');
+  assert.equal(selection.total,249400);
+  assert.equal(selection.paymentPrices.credit.amountCents,262600);
+  for (const html of [roomPickerMarkup({data,cart,party}),cartMarkup(cart,{actions:true})]) {
+    assert.match(html,/<dt>Pix<\/dt>/);
+    assert.match(html,/<dt>Cartão<\/dt>/);
+  }
+  const draft={...stay,adults:2,paymentMethod:selection.paymentMethod};
+  const created=await continuation.create({draft,selection:{rooms:selection.rooms},priceForPayment:true});
+  const access=await continuation.claim(new URL(created.url).hash.slice('#continuar='.length));
+  const view=await continuation.view(access);
+  assert.equal(view.offer.amountCents,249400);
+  const credit=await continuation.update(access,{draft:{...draft,paymentMethod:'credit'},selection:view.selection,
+    revision:view.revision,priceForPayment:true});
+  assert.equal(credit.offer.amountCents,262600);
+  const pixOnly=await catalogue.availability(stay,{sitePromotions:true,allowCreditPreview:()=>false});
+  assert.equal(pixOnly.offers[0].amountCents,124700);
+  assert.equal(pixOnly.offers[0].paymentPrices.credit,undefined);
 });
 
 test('A oferta de cartão de R$ 5 aparece nos quartos e é mantida ao abrir os dados do hóspede', async () => {
@@ -226,7 +261,9 @@ test('A oferta de cartão de R$ 5 aparece nos quartos e é mantida ao abrir os d
   assert.equal(offer.baseAmountCents,175000);
   assert.equal(offer.promotionPaymentMethod,'credit');
   assert.equal((await search({paymentMethod:'pix'})).offers[0].amountCents,175000);
-  assert.equal((await search({allowCreditPreview:()=>false})).offers[0].amountCents,175000);
+  const noCard=(await search({allowCreditPreview:()=>false})).offers[0];
+  assert.equal(noCard.amountCents,175000);
+  assert.equal(noCard.paymentPrices.credit,undefined);
   const selection={roomTypeId:8055,rateplanId:2};
   const {url}=await continuation.create({draft:{...stay,paymentMethod:'pix'},selection});
   const session=await continuation.claim(new URLSearchParams(new URL(url).hash.slice(1)).get('continuar'));

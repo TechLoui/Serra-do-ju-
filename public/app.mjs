@@ -10,7 +10,7 @@ import { mountAssistantPanel } from "./assistant-panel.mjs";
 import './scroll-reveals.mjs';
 import { createTestCheckoutUI } from "./checkout-test.mjs";
 import {roomPhotos} from './room-photos.mjs';
-import { canAddRoom, cartDetails, cartMarkup, readRoomParty, roomParty, roomPickerMarkup, roomSearchPartyFields, roomOccupancyPrompt } from "./room-picker.mjs?v=ocupacao-obrigatoria";
+import { canAddRoom, cartDetails, cartMarkup, readRoomParty, roomParty, roomPickerMarkup, roomSearchPartyFields, roomOccupancyPrompt } from "./room-picker.mjs?v=precos-por-pagamento";
 import {
   rooms,
   addDays,
@@ -551,15 +551,16 @@ bookingDialog.addEventListener('click',async event=>{
     return;
   }
   const button=event.target.closest('[data-continue-cart]');if(!button||button.disabled)return;
-  const {rooms:selected,adults,kids}=cartDetails(homeCart);
+  const {rooms:selected,adults,kids,paymentMethod}=cartDetails(homeCart);
   if(!selected.length)return;
   button.disabled=true;
   try{
     const {stage,...draft}=assistantDraft();
     const first=selected[0];
     Object.assign(draft,{adults,kids,ages:selected.flatMap(room=>room.ages),categoryPreference:selected.length===1?homeCart.values().next().value.offer.name:''});
+    if (paymentMethod) draft.paymentMethod = paymentMethod;
     const selection=selected.length===1?{roomTypeId:first.roomTypeId,rateplanId:first.rateplanId}:{rooms:selected};
-    const response=await fetch('/api/booking/continuations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({draft,selection})});
+    const response=await fetch('/api/booking/continuations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({draft,selection,priceForPayment:!!paymentMethod})});
     const value=await response.json();if(!response.ok)throw Error();
     const continuation=new URL(value.url);
     if(continuation.pathname!=='/reserva'||!/^#continuar=[\w-]{43}$/.test(continuation.hash))throw Error();

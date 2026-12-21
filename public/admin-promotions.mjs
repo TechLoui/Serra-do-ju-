@@ -104,7 +104,7 @@ function promotionCard(rule, index, categories) {
 
 export function promotionsMarkup(settings, savebar, categories) {
   return `<form id="editor-form">
-    <p class="muted-copy">O motor usa o menor valor disponível entre as promoções elegíveis para a estadia.</p>
+    <p class="muted-copy">No Pix, os descontos percentuais elegíveis são aplicados em sequência a cada diária. No cartão, vale o maior percentual elegível. Quando houver valor fixo, o motor usa o menor total.</p>
     <div class="promo-list">${settings.items.map((rule,index)=>promotionCard(rule,index,categories)).join("")}</div>
     <div class="modal-actions"><button type="button" class="secondary-button" data-add ${settings.items.length>=30?"disabled":""}>
       ${icon("plus")} Adicionar promoção</button></div>${savebar}

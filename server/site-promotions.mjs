@@ -66,19 +66,22 @@ export function validatePromotions(value) {
 const coversDay = ({ start, end }, day) => start <= day && (!end || day <= end);
 const overlapsStay = ({ start, end }, stay) => start < stay.departure && (!end || end >= stay.arrival);
 
-function periodsForStay(stay, rules, today) {
-  if (!rules.length) return [];
+function periodsForStay(stay, rules, today, stack) {
+  const scale = stack ? 10000n ** BigInt(rules.length) : 10000n;
   const periods = [];
+  if (!rules.length) return { periods, scale };
   for (let day = stay.arrival; day < stay.departure; day = addDays(day, 1)) {
     const weekday = parseDate(day).getUTCDay();
-    const bps = rules.reduce((best, rule) => (!rule.sameDayOnly || day === today) && rule.weekdays.includes(weekday) &&
-      rule.periods.some(period => coversDay(period, day)) && !rule.exceptionPeriods.some(period => coversDay(period, day))
-      ? Math.max(best, rule.discountBps) : best, 0);
+    const eligible = rule => (!rule.sameDayOnly || day === today) && rule.weekdays.includes(weekday) &&
+      rule.periods.some(period => coversDay(period, day)) && !rule.exceptionPeriods.some(period => coversDay(period, day));
+    const factor = stack
+      ? rules.reduce((product, rule) => product * BigInt(eligible(rule) ? 10000 - rule.discountBps : 10000), 1n)
+      : BigInt(10000 - rules.reduce((best, rule) => eligible(rule) ? Math.max(best, rule.discountBps) : best, 0));
     const tomorrow = addDays(day, 1);
-    if (periods.at(-1)?.bps === bps) periods.at(-1).departure = tomorrow;
-    else periods.push({ arrival: day, departure: tomorrow, bps });
+    if (periods.at(-1)?.factor === factor) periods.at(-1).departure = tomorrow;
+    else periods.push({ arrival: day, departure: tomorrow, factor });
   }
-  return periods.some(period => period.bps) ? periods : [];
+  return { periods: periods.some(period => period.factor !== scale) ? periods : [], scale };
 }
 
 export function artaxAmount(value) {
@@ -93,7 +96,7 @@ export async function applySitePromotions({ offers, stay, settings, readAvailabi
     (!rule.paymentMethod || rule.paymentMethod === "all" || rule.paymentMethod === paymentMethod))
     .map(normalizePromotionSchedule)
     .filter(rule => rule.periods.some(period => overlapsStay(period, stay)));
-  const periods = periodsForStay(stay, rules.filter(rule => rule.type !== "fixed"), today);
+  const { periods, scale } = periodsForStay(stay, rules.filter(rule => rule.type !== "fixed"), today, paymentMethod === "pix");
   const fixedPrices = new Map();
   for (const rule of rules) {
     if (rule.type === "fixed" && rule.periods.some(({ start, end }) => start === stay.arrival && end === stay.departure) &&
@@ -118,9 +121,10 @@ export async function applySitePromotions({ offers, stay, settings, readAvailabi
       const amounts = totals.length ? totals.map(values => values.get(offer.id)) : [offer.amountCents];
       if (amounts.every(value => Number.isSafeInteger(value) && value > 0) &&
           amounts.reduce((sum, value) => sum + value, 0) === offer.amountCents) {
-        const final = amounts.reduce((sum, value, index) => sum + value * (10000 - periods[index].bps), 0);
+        const final = amounts.reduce((sum, value, index) => sum + BigInt(value) * periods[index].factor, 0n);
         // O Artax aceita um preço de categoria em reais inteiros.
-        amountCents = Math.min(amountCents, Math.ceil(final / 1000000) * 100);
+        const realScale = scale * 100n;
+        amountCents = Math.min(amountCents, Number((final + realScale - 1n) / realScale) * 100);
       }
     }
     if (amountCents >= offer.amountCents) return offer;

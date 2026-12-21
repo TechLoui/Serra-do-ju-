@@ -51,7 +51,7 @@ export function createBookingContinuation({store,catalogue,readBilling,realBooki
  return{
   readiness:()=>realBooking?.readiness()||{enabled:false,pixReady:false,cardReady:false},
   canPreviewCard,
-  async create({draft,selection=null,source='motor',assistantSessionId}){
+  async create({draft,selection=null,source='motor',assistantSessionId,priceForPayment=false}){
    if(!store)throw fail('CONTINUATION_UNAVAILABLE',503);
    const clean=continuationDraft(draft);
    const validStay=!validateStay(clean,businessToday());
@@ -59,8 +59,9 @@ export function createBookingContinuation({store,catalogue,readBilling,realBooki
    if(!selection&&clean.categoryPreference&&validStay){try{const stay=Object.fromEntries(['arrival','departure','adults','kids','ages'].map(k=>[k,clean[k]])),data=await catalogue.availability(stay),fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\bquarto\b/g,'').replace(/[^a-z0-9]+/g,' ').trim(),matches=data.offers.filter(o=>fold(o.name)===fold(clean.categoryPreference));if(matches.length===1)selection={roomTypeId:Number(matches[0].roomTypeId),rateplanId:Number(matches[0].rateplanId)};}catch{}}
    if(!['motor','site','piria','whatsapp','simulation'].includes(source))throw fail('CONTINUATION_INVALID_SOURCE');
    validateRoomSelection(selection,clean);
-   let priceForPayment=false;
-   if(source==='motor'&&selection&&!selection.rooms&&validStay){
+   if(typeof priceForPayment!=='boolean')throw fail('CONTINUATION_INVALID_DRAFT');
+   priceForPayment=priceForPayment&&source==='motor'&&!!selection&&validStay;
+   if(!priceForPayment&&source==='motor'&&selection&&!selection.rooms&&validStay){
     const stay=Object.fromEntries(['arrival','departure','adults','kids','ages'].map(key=>[key,clean[key]]));
     try{
      const preview=await catalogue.availability(stay,{sitePromotions:true,allowCreditPreview:canPreviewCard,
@@ -81,7 +82,8 @@ export function createBookingContinuation({store,catalogue,readBilling,realBooki
    const refused=couponRefused(flow);
    let availability=null,availabilityError=false,couponError=refused?'ARTAX_COUPON_REJECTED':'';
    if((!flow||refused)&&!validateStay(stay,businessToday())){
-    const options={sitePromotions:record.source==='motor',paymentMethod:priceForPayment?draft.paymentMethod:undefined};
+    const options={sitePromotions:record.source==='motor',paymentMethod:priceForPayment?draft.paymentMethod:undefined,
+     allowCreditPreview:priceForPayment&&selection?canPreviewCard:undefined};
     try{availability=selection?.rooms?await catalogue.availabilityByRoom(stay,selection.rooms,options):await catalogue.availability(stay,options);}
     catch{availabilityError=true;}
    }
@@ -157,7 +159,7 @@ export function createContinuationRoutes({continuation,env,readBody,checkOrigin}
    }
    if(req.method!=='GET')checkOrigin(req);
    if(path==='/api/booking/continuations'&&req.method==='POST'){
-    const data=await readBody(req,6000);if(Object.keys(data).some(k=>!['draft','selection'].includes(k)))throw fail('CONTINUATION_INVALID_REQUEST');return json(req,res,201,await continuation.create(data)),true;
+    const data=await readBody(req,6000);if(Object.keys(data).some(k=>!['draft','selection','priceForPayment'].includes(k)))throw fail('CONTINUATION_INVALID_REQUEST');return json(req,res,201,await continuation.create(data)),true;
    }
    if(path==='/api/booking/continuation/claim'&&req.method==='POST'){
     const data=await readBody(req,1000);if(Object.keys(data).length!==1||!valid(data.token))throw fail('CONTINUATION_INVALID_REQUEST');

@@ -104,6 +104,24 @@
 .room-deal-prices s { color: #5b6654; font-size: .9rem; }
 .room-deal-prices strong { color: #35532d; font-size: 1.42rem; line-height: 1.2; }
 .room-deal-label { color: #35532d; font-size: .8rem; font-weight: 700; }
+.room-payment-prices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0;
+}
+.room-payment-prices div {
+  display: grid;
+  gap: 2px;
+  padding: 5px 9px;
+  border: 1px solid #d8dfd1;
+  border-radius: 7px;
+  background: #fffefa;
+  color: #35482e;
+}
+.room-payment-prices div.is-lower { border-color: #829574; background: #e7eedc; }
+.room-payment-prices dt { font-size: .8rem; font-weight: 650; }
+.room-payment-prices dd { margin: 0; font-size: 1.05rem; font-weight: 700; white-space: nowrap; }
 .room-cart-total { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; }
 .room-cart-total strong { font-size: 1.12rem; }
 .room-picker-actions { justify-content: space-between; }

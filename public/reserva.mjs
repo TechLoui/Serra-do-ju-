@@ -6,14 +6,13 @@ import { openPhotoPreview } from "./photo-preview.mjs";
 import { inlineStayCalendarMarkup, mountInlineStayCalendar } from "./stay-calendar.mjs?v=20261218-etapas";
 import { priceCalendarMarkup, mountPriceCalendar } from "./price-calendar.mjs?v=calendario-cores";
 import { collectRoomParty, roomBreakdown } from "./booking-rooms.mjs?v=20261218-quartos";
-import { canAddRoom, cartDetails, cartMarkup, restoreRoomCart, readRoomParty, roomParty, roomPickerMarkup, roomOccupancyPrompt } from "./room-picker.mjs?v=ocupacao-obrigatoria";
+import { canAddRoom, cartDetails, cartMarkup, restoreRoomCart, readRoomParty, roomParty, roomPickerMarkup, roomOccupancyPrompt } from "./room-picker.mjs?v=precos-por-pagamento";
 import { authorizeCardInBrowser, cardFields, fillBillingFromHolder, validCardFields } from './booking-card.mjs?v=endereco-do-titular';
 import { bookingConfirmationStatus, bookingSuccessMarkup } from './booking-success.mjs';
 const root=document.querySelector('#reservation');
 let state,csrf,stage=0,busy=false,error='',polling=false;
 let guestStep=0;
 let cart=new Map(),roomsData=null,occupancy=roomParty({}),roomSearchError='';
-const cartPaymentMethod = () => [...cart.values()].find(line => line.offer.promotionPaymentMethod)?.offer.promotionPaymentMethod || state.draft.paymentMethod;
 const couponMessages={
  BOOKING_COUPON_FORMAT:'Use até 8 letras ou números.',
  BOOKING_COUPON_INVALID:'Cupom indisponível para este período. Confira o código ou tente outro.',
@@ -127,7 +126,7 @@ async function queryRooms() {
     const res = await fetch('/api/booking/availability', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ stay: { arrival: state.draft.arrival, departure: state.draft.departure, ...occupancy },
-        ...(state.source !== 'motor' ? { sitePromotions:false } : cart.size ? { paymentMethod:cartPaymentMethod() } : {}) }),
+        ...(state.source !== 'motor' ? { sitePromotions:false } : {}) }),
     });
     if (!res.ok) throw Error();
     roomsData = await res.json();
@@ -137,9 +136,9 @@ async function queryRooms() {
 }
 
 async function continueWithRooms() {
-  const { rooms, total } = cartDetails(cart);
+  const { rooms, total, paymentMethod } = cartDetails(cart);
   if (!rooms.length) return;
-  state.draft.paymentMethod = cartPaymentMethod();
+  if (paymentMethod) state.draft.paymentMethod = paymentMethod;
   collectRoomParty(state.draft, rooms);
   const first = rooms[0];
   state.selection = rooms.length === 1 ? { roomTypeId: first.roomTypeId, rateplanId: first.rateplanId } : { rooms };
