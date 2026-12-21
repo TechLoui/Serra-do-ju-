@@ -10,7 +10,7 @@ import { mountAssistantPanel } from "./assistant-panel.mjs";
 import './scroll-reveals.mjs';
 import { createTestCheckoutUI } from "./checkout-test.mjs";
 import {roomPhotos} from './room-photos.mjs';
-import { canAddRoom, cartDetails, cartMarkup, readRoomParty, roomParty, roomPickerMarkup } from "./room-picker.mjs?v=ofertas-no-quarto";
+import { canAddRoom, cartDetails, cartMarkup, readRoomParty, roomParty, roomPickerMarkup, roomSearchPartyFields, roomOccupancyPrompt } from "./room-picker.mjs?v=ocupacao-obrigatoria";
 import {
   rooms,
   addDays,
@@ -51,7 +51,7 @@ const controlledCheckout = new URLSearchParams(location.search).get('checkout') 
 let stay = {
   arrival: "",
   departure: "",
-  adults: 1,
+  adults: null,
   kids: 0,
   ages: [],
 };
@@ -75,6 +75,7 @@ const homeCart=new Map();
 let homeParty=roomParty(stay),partyChanged=false,manualDates=false,roomFeedback='';
 let liveAvailability={key:'',loading:false,data:null,error:null,at:0},availabilityRequest;
 async function loadAvailability({force=false}={}){
+  if(validateStay(stay,businessToday()))return;
   const key=JSON.stringify(stay);
   if(!force&&liveAvailability.key===key&&(liveAvailability.loading||Date.now()-liveAvailability.at<30000))return;
   availabilityRequest?.abort();const request=new AbortController();availabilityRequest=request;
@@ -106,7 +107,8 @@ function syncSearch() {
   $("#arrival").value = stay.arrival;
   $("#departure").value = stay.departure;
   $("#adults").value = stay.adults ?? "";
-  $("#search-guests-label").textContent = partyLabel(stay);
+  $("#search-guests-label").textContent = stay.adults===null?"Selecionar hóspedes":partyLabel(stay);
+  $("#search-guests").classList.toggle("needs-occupancy",stay.adults===null);
   $("#arrival").min = businessToday();
   $("#departure").min = addDays(
     parseDate(stay.arrival) ? stay.arrival : businessToday(),
@@ -124,6 +126,38 @@ function readSearch() {
     adults: $("#adults").value === "" ? null : +$("#adults").value,
   };
 }
+function openSearchGuests({continueSearch=false}={}) {
+  const prefix="search-party-";
+  showInfo(`<h2>Quem vai se hospedar?</h2><form class="room-search" id="search-party-form">
+    <p class="room-occupancy-help">${roomOccupancyPrompt}</p>
+    <div data-search-party-fields>${roomSearchPartyFields(roomParty(stay),prefix)}</div>
+    <p class="room-search-status" role="status"></p>
+    <button class="room-search-submit" type="submit">Confirmar hóspedes</button>
+  </form>`);
+  const form=$("#search-party-form"), fields=$("[data-search-party-fields]",form);
+  const status=$("[role='status']",form);
+  mountGuestCounters(form);
+  form.addEventListener("change",event=>{
+    if(!event.target.matches("[data-guest-counter] input"))return;
+    const delta=document.activeElement?.dataset.guestDelta;
+    const {name}=event.target;
+    fields.innerHTML=roomSearchPartyFields(readRoomParty(form,prefix),prefix);
+    mountGuestCounters(form);
+    status.textContent="";
+    if(delta)form.elements[name]?.closest("[data-guest-counter]")?.querySelector(`[data-guest-delta="${delta}"]:enabled`)?.focus();
+  });
+  form.addEventListener("submit",event=>{
+    event.preventDefault();
+    const party=readRoomParty(form,prefix);
+    const issue=party.adults===null?roomOccupancyPrompt:validateParty(party);
+    if(issue){status.textContent=issue;return;}
+    Object.assign(stay,party);
+    syncSearch();
+    infoDialog.close();
+    if(continueSearch)openBooking(null,true);
+  });
+  $("[data-guest-delta='1']",form)?.focus();
+}
 syncSearch();
 mountStayCalendar($("#search-form"),{
   controls:"booking-dialog",
@@ -134,8 +168,7 @@ mountStayCalendar($("#search-form"),{
   },
 });
 $("#search-guests")?.addEventListener("click", () => {
-  openBooking();
-  $('[data-guest-counter] [data-guest-delta="1"]')?.focus();
+  openSearchGuests();
 });
 $("#arrival")?.addEventListener("change", () => {
   const value = $("#arrival").value;
@@ -148,6 +181,10 @@ $("#search-form")?.addEventListener("submit", (event) => {
   stay = readSearch();
   const error = validateStay(stay,businessToday());
   $("#search-error").textContent = "";
+  if (stay.adults===null&&!validateStay({...stay,adults:1,kids:0,ages:[]},businessToday())) {
+    openSearchGuests({continueSearch:true});
+    return;
+  }
   openBooking(null, !error);
   if (error) $("#modal-stay-error").textContent = error;
 });
@@ -236,7 +273,7 @@ function renderBooking({preserveFocus=false}={}) {
     html += `<div class="stay-step-layout"><div class="stay-step-form"><h2>Escolha suas datas</h2>
       <form id="modal-stay-form" novalidate>${inlineStayCalendarMarkup(stay.arrival,stay.departure)}
       <p class="form-error" id="modal-stay-error" role="alert"></p>
-      <div class="stay-step-actions"><button class="button stay-continue" type="submit">Ver acomodações <span aria-hidden="true">↗</span></button></div></form></div>
+      <div class="stay-step-actions"><button class="button stay-continue" type="submit">${homeParty.adults===null?"Continuar para hóspedes":"Ver acomodações"} <span aria-hidden="true">↗</span></button></div></form></div>
       <aside class="stay-step-photo"><img src="assets/balcony.webp" alt="Uma rede na varanda da Serra do Juá"></aside></div>`;
   } else if (booking.step === 1) {
     if (!partyChanged && !validateStay(stay,businessToday())) void loadAvailability();
@@ -296,7 +333,7 @@ function renderBooking({preserveFocus=false}={}) {
     const name = event.target.name, delta = document.activeElement?.dataset.guestDelta;
     homeParty=readRoomParty(searchRooms);
     partyChanged=true;
-    roomFeedback='Consulte novamente para atualizar as opções para esses hóspedes.';
+    roomFeedback=homeParty.adults===null?'':'Consulte para ver os valores dessa ocupação.';
     renderBooking({preserveFocus:true});
     const input=bookingDialog.querySelector('[name="'+name+'"]');
     if(delta) input?.closest('[data-guest-counter]')?.querySelector('[data-guest-delta="'+delta+'"]')?.focus({preventScroll:true});
@@ -305,7 +342,7 @@ function renderBooking({preserveFocus=false}={}) {
   searchRooms?.addEventListener('submit', event => {
     event.preventDefault();
     homeParty=readRoomParty(searchRooms);
-    const issue=validateParty(homeParty);
+    const issue=homeParty.adults===null?roomOccupancyPrompt:validateParty(homeParty);
     roomFeedback=issue;
     if(!issue){
       stay={...stay,...homeParty};

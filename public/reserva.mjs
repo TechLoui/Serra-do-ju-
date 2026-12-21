@@ -6,7 +6,7 @@ import { openPhotoPreview } from "./photo-preview.mjs";
 import { inlineStayCalendarMarkup, mountInlineStayCalendar } from "./stay-calendar.mjs?v=20261218-etapas";
 import { priceCalendarMarkup, mountPriceCalendar } from "./price-calendar.mjs?v=calendario-cores";
 import { collectRoomParty, roomBreakdown } from "./booking-rooms.mjs?v=20261218-quartos";
-import { canAddRoom, cartDetails, cartMarkup, restoreRoomCart, readRoomParty, roomParty, roomPickerMarkup } from "./room-picker.mjs?v=ofertas-no-quarto";
+import { canAddRoom, cartDetails, cartMarkup, restoreRoomCart, readRoomParty, roomParty, roomPickerMarkup, roomOccupancyPrompt } from "./room-picker.mjs?v=ocupacao-obrigatoria";
 import { authorizeCardInBrowser, cardFields, fillBillingFromHolder, validCardFields } from './booking-card.mjs?v=endereco-do-titular';
 import { bookingConfirmationStatus, bookingSuccessMarkup } from './booking-success.mjs';
 const root=document.querySelector('#reservation');
@@ -235,7 +235,7 @@ function refreshSummary() {
 function dates() {
   return `<h2>Escolha suas datas</h2><form data-step="dates">
     ${inlineStayCalendarMarkup(state.draft.arrival, state.draft.departure)}
-    <div class="actions"><button class="primary">Ver acomodações ↗</button></div></form>`;
+    <div class="actions"><button class="primary">${occupancy.adults===null?'Continuar para hóspedes':'Ver acomodações'} ↗</button></div></form>`;
 }
 
 function categories() {
@@ -354,6 +354,12 @@ root.addEventListener("submit", event => {
   }
   if (kind === "room-search") {
     occupancy=readRoomParty(root.querySelector('[data-step="room-search"]'));
+    if(occupancy.adults===null){
+      roomSearchError=roomOccupancyPrompt;
+      render();
+      root.querySelector('.room-guest-card.is-unselected [data-guest-delta="1"]')?.focus();
+      return;
+    }
     void action(queryRooms);
     return;
   }
@@ -380,7 +386,7 @@ root.addEventListener("submit", event => {
   void action(async () => {
     await save(undefined,kind==='guest');
     stage = kind === "dates" ? 1 : 3;
-    if (stage === 1) await queryRooms();
+    if (stage === 1 && occupancy.adults!==null) await queryRooms();
   });
 });
 
@@ -404,7 +410,7 @@ root.addEventListener("change", event => {
   const delta = document.activeElement?.dataset.guestDelta;
   occupancy=readRoomParty(root.querySelector('[data-step="room-search"]'));
   roomsData = null;
-  roomSearchError = 'Consulte novamente para atualizar as opções para esses hóspedes.';
+  roomSearchError = occupancy.adults===null ? '' : 'Consulte para ver os valores dessa ocupação.';
   render();
   const input = root.querySelector('[name="' + name + '"]');
   if (delta) input?.closest('[data-guest-counter]')?.querySelector('[data-guest-delta="' + delta + '"]')?.focus({preventScroll:true});
@@ -609,7 +615,7 @@ if(button.hasAttribute('data-pay-reservation')){
 }
 if (button.hasAttribute('data-start')) {
   void action(async () => {
-    const response = await fetch('/api/booking/continuations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({draft:{adults:1,kids:0,ages:[]}})});
+    const response = await fetch('/api/booking/continuations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({draft:{adults:null,kids:0,ages:[]}})});
     const value = await response.json();
     if (!response.ok) throw Error();
     await api('/claim','POST',{token:new URL(value.url).hash.split('=')[1]});
@@ -639,7 +645,7 @@ if (button.hasAttribute('data-stage')) {
     stage=next;
     if (stage===1) {
       cart=restoreRoomCart(state);
-      await queryRooms();
+      if(occupancy.adults!==null)await queryRooms();
     }
   });
 }
@@ -660,7 +666,7 @@ try {
   else if (state.priceForPayment||state.draft.paymentMethod==='credit') stage=3;
   else if (fromHome&&!dateIssue()) stage=1;
   else if (state.draft.first_name&&state.offer) stage=2;
-  if(stage===1) await queryRooms();
+  if(stage===1 && occupancy.adults!==null) await queryRooms();
 } catch(e) {
   error=access?'Este link expirou ou já foi aberto. Peça um novo link à Piria para recuperar seu planejamento.':'';
 }

@@ -3,15 +3,32 @@ import { guestCounter } from "./guest-counter.mjs";
 import { ageFields } from "./booking-rooms.mjs";
 import { roomPhotosMarkup } from "./room-photos.mjs?v=20261218-quartos";
 
-export const roomParty = ({ adults, kids, ages }) => ({ adults: adults ?? 1, kids: kids ?? 0, ages: [...(ages || [])] });
-export function readRoomParty(form) {
+export const roomParty = ({ adults, kids, ages }) => ({ adults: adults ?? null, kids: kids ?? 0, ages: [...(ages || [])] });
+export function readRoomParty(form, prefix = "room-") {
   const fields = new FormData(form);
-  const adults = Number(fields.get("room-adults")), kids = Number(fields.get("room-kids"));
+  const adults = fields.get(prefix + "adults"), kids = Number(fields.get(prefix + "kids"));
   const ages = Array.from({ length: kids }, (_, index) => {
-    const age = fields.get("room-age-" + index);
+    const age = fields.get(prefix + "age-" + index);
     return age === null || age === "" ? null : Number(age);
   });
-  return { adults, kids, ages };
+  return { adults: adults ? Number(adults) : null, kids, ages };
+}
+
+export const roomOccupancyPrompt = "Informe a quantidade de adultos para consultar os valores.";
+
+export function roomSearchPartyFields(party, prefix = "room-") {
+  const ages=ageFields(party,prefix);
+  return `<div class="room-guest-fields">
+    <div class="room-guest-card${party.adults===null?" is-unselected":""}">
+      ${guestCounter({ name:prefix+"adults", label:"Adultos", min:1, max:MAX_ADULTS, value:party.adults })}
+      ${party.adults===null?'<span class="room-guest-caption">Seleção obrigatória</span>':""}
+    </div>
+    <div class="room-guest-card">
+      ${guestCounter({ name:prefix+"kids", label:"Crianças", min:0, max:4, value:party.kids })}
+      <span class="room-guest-caption">Até 17 anos</span>
+    </div>
+    ${ages?`<div class="room-child-ages form-grid">${ages}</div>`:""}
+  </div>`;
 }
 const partyKey = party => JSON.stringify([party.adults, party.kids, [...party.ages].sort((a,b)=>a-b)]);
 const offerId = ({ roomTypeId, rateplanId }) => `${roomTypeId}:${rateplanId}`;
@@ -77,15 +94,17 @@ export function roomPickerMarkup({ data, catalogue, cart, party, error = "" }) {
   const offers = [...new Map([...additions, ...lines.map(line => line.offer)].map(item => [item.id, item])).values()];
   const categories = data?.categories || catalogue || [];
   return `<h2>Escolha suas acomodações</h2>
-    <form data-step="room-search" class="room-search" aria-label="Ocupação do próximo quarto">
-      <fieldset><legend>Hóspedes por quarto</legend><div class="form-grid">
-      ${guestCounter({ name:"room-adults", label:"Adultos", min:1, max:MAX_ADULTS, value:party.adults })}
-      ${guestCounter({ name:"room-kids", label:"Crianças", min:0, max:4, value:party.kids })}
-      ${ageFields(party,"room-")}</div></fieldset>
-      <button class="secondary" type="submit">Consultar para esses hóspedes</button>
+    <form data-step="room-search" class="room-search">
+      <fieldset aria-describedby="room-occupancy-help">
+        <legend>Hóspedes por quarto</legend>
+        <p class="room-occupancy-help" id="room-occupancy-help">${party.adults===null?roomOccupancyPrompt:"A tarifa considera a ocupação de cada quarto."}</p>
+        ${roomSearchPartyFields(party)}
+      </fieldset>
+      ${error ? `<p class="room-search-status" role="status">${esc(error)}</p>` : ""}
+      <button class="room-search-submit" type="submit">Consultar acomodações</button>
     </form>
     ${lines.length ? `<p class="room-rate-note">Plano desta reserva <strong>${esc(lines[0].offer.rateplanName)}</strong>.</p>` : ""}
-    ${error ? `<p class="notice" role="status">${esc(error)}</p>` : ""}
+    ${data && additions.length ? `<p class="room-rate-note">Valores por quarto para <strong>${esc(partyLabel(party,true))}</strong>.</p>` : ""}
     ${!additions.length && data ? '<p class="notice">Sem disponibilidade para essa ocupação. Ajuste os hóspedes por quarto ou as datas.</p>' : ""}
     ${categories.map(category => {
       const rates = offers.filter(item => item.categoryId === category.id);
