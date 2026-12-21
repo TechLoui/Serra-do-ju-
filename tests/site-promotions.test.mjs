@@ -43,19 +43,20 @@ function fakeArtax() {
 test("Promoções validam período, percentual, dias da semana e exceções", () => {
   for(const invalid of [
     {discountBps:10000},{weekdays:[]},{weekdays:[7]},{exceptions:[stay.departure]},{paymentMethod:"cash"},
-    {end:addDays(stay.arrival,-1)},{start:"2027-02-29"},{sameDayOnly:"true"},
+    {end:addDays(stay.arrival,-1)},{end:""},{start:"2027-02-29"},{sameDayOnly:"true"},
   ]) assert.throws(()=>settings({...template,...invalid}),/INVALID_PROMOTION/);
   assert.deepEqual(settings({...template,weekdays:[2,1,2]}).items[0].weekdays,[1,2]);
   assert.equal(settings(template).items[0].paymentMethod,"all");
+  assert.equal(settings({...template,sameDayOnly:true,end:"",exceptions:[stay.departure]}).items[0].end,"");
 });
 
-test("O Pix tem 5% e o check-in de última hora tem 10% no dia da pousada", async () => {
+test("A última hora permanente desconta só a noite de hoje e avança à meia-noite da pousada", async () => {
   const arrival = "2028-02-01";
   const departure = "2028-02-02";
   const dates = {...stay,arrival,departure};
   let clock = Date.parse("2028-02-01T02:59:00Z");
   const rule = {...template,start:arrival,end:departure};
-  const lastMinute = {...rule,id:"promo-ultima-hora",discountBps:1000,sameDayOnly:true};
+  const lastMinute = {...rule,id:"promo-ultima-hora",discountBps:1000,sameDayOnly:true,end:""};
   const pix = {...rule,id:"promo-pix",discountBps:500,paymentMethod:"pix"};
   const catalogue = createBookingCatalogue({
     artax:fakeArtax(),
@@ -71,6 +72,8 @@ test("O Pix tem 5% e o check-in de última hora tem 10% no dia da pousada", asyn
   clock = Date.parse("2028-02-01T03:00:00Z");
   assert.equal(await price(dates,"pix"),45000);
   assert.equal(await price(dates,"credit"),45000);
+  assert.equal(await price({...dates,departure:"2028-02-03"},"credit"),95000);
+  assert.equal(await price({...dates,departure:"2028-02-03"},"pix"),92500);
   assert.equal(await price({...dates,arrival:departure,departure:"2028-02-03"},"pix"),47500);
   clock = Date.parse("2028-02-02T02:59:00Z");
   assert.equal(await price(dates,"pix"),45000);
@@ -86,6 +89,9 @@ test("O Pix tem 5% e o check-in de última hora tem 10% no dia da pousada", asyn
   assert.equal(quote.amountCents,45000);
   clock = Date.parse("2028-02-02T03:00:00Z");
   await assert.rejects(price(dates,"pix"),{code:"BOOKING_INVALID_STAY"});
+  assert.equal(await price({...dates,arrival:departure,departure:"2028-02-03"},"credit"),45000);
+  clock = Date.parse("2028-02-09T03:00:00Z");
+  assert.equal(await price({...dates,arrival:"2028-02-09",departure:"2028-02-10"},"credit"),45000);
 });
 
 test("A regra usa as diárias elegíveis, preserva a exceção e aplica o maior desconto sem somar percentuais", async () => {
@@ -208,10 +214,12 @@ test("O painel publica com revisão e a consulta com promoção fica restrita ao
     const auth=await request("/api/auth/session","POST",{idToken:"test-id-token"});
     cookie=auth.headers.get("set-cookie").split(";")[0];
     csrf=(await (await request("/api/auth/session")).json()).csrf;
-    const input={revision:0,items:[template,{...template,id:"promo-ultima-hora",sameDayOnly:true,discountBps:3000}]};
+    const input={revision:0,items:[template,{...template,id:"promo-ultima-hora",sameDayOnly:true,end:"",discountBps:3000}]};
     assert.equal((await request("/api/admin/promotions","PUT",input)).status,200);
     const saved=await (await request("/api/admin/promotions")).json();
-    assert.equal(saved.items.find(p=>p.id==="promo-ultima-hora").sameDayOnly,true);
+    const lastMinute=saved.items.find(p=>p.id==="promo-ultima-hora");
+    assert.equal(lastMinute.sameDayOnly,true);
+    assert.equal(lastMinute.end,"");
     assert.equal((await request("/api/admin/promotions","PUT",input)).status,409);
     const [site,base]=await Promise.all([{}, {sitePromotions:false}].map(async options=>
       (await request("/api/booking/availability","POST",{stay,...options})).json()));

@@ -1,5 +1,5 @@
 import { billingMarkup, updateBillingPreview } from "./admin-billing.mjs";
-import { newPromotion, promotionsMarkup } from "./admin-promotions.mjs?v=promocoes-hoje";
+import { newPromotion, promotionsMarkup } from "./admin-promotions.mjs?v=ultima-hora";
 import { organizeEditor, mergeUploadedMedia } from "./admin-editor-flow.mjs";
 import { createAdminFlow } from "./admin-flow.mjs";
 import {
@@ -23,6 +23,7 @@ import { dashboardMarkup } from "./admin-dashboard.mjs";
 import { mountAdminAssistant } from "./admin-assistant.mjs";
 import { mountAdminCustomers } from "./admin-customers.mjs";
 import { mountAdminArtax } from "./admin-artax.mjs?v=cadastro-da-reserva";
+import { businessToday } from "./domain.mjs";
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 const names = Object.fromEntries(tabList.map(([id, label]) => [id, label]));
@@ -597,7 +598,10 @@ export function createWorkspace({
       if (input.hasAttribute("data-promo-type")) {
         const index=Number(input.dataset.path.split(".")[1]);
         const rule=draft.items[index];
-        Object.assign(rule,{type:value,weekdays:rule.weekdays??[0,1,2,3,4,5,6],exceptions:rule.exceptions??[]});
+        const sameDayOnly=value==="same-day";
+        Object.assign(rule,{type:sameDayOnly?"percentage":value,sameDayOnly,
+          weekdays:rule.weekdays??[0,1,2,3,4,5,6],exceptions:rule.exceptions??[]});
+        if(sameDayOnly&&!rule.start)rule.start=businessToday();
         renderEditor();
         $(`.promo-card [data-path="items.${index}.type"]`,page)?.focus();
         return;
@@ -1119,7 +1123,7 @@ export function createWorkspace({
     if (b.hasAttribute("data-promo-exception-add")) {
       const rule=draft.items[Number(b.dataset.promoIndex)];
       const input=b.closest(".promo-card").querySelector("[data-promo-exception-input]");
-      if(!input.value || !rule.start || !rule.end || !input.reportValidity())
+      if(!input.value || !rule.start || (!rule.end && !rule.sameDayOnly) || !input.reportValidity())
         return notice("Escolha uma data de exceção dentro do período.");
       if(!rule.exceptions.includes(input.value)) rule.exceptions=[...rule.exceptions,input.value].sort();
       renderEditor();

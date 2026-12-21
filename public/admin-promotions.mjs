@@ -16,6 +16,7 @@ export function newPromotion() {
 function promotionCard(rule, index, categories) {
   const path = "items." + index;
   const fixed = rule.type === "fixed";
+  const lastMinute = !fixed && rule.sameDayOnly === true;
   const listed = categories.some(category => Number(category.id) === rule.roomTypeId);
   const categoryOptions = [
     ...(!listed && rule.roomTypeId ? [{ id: rule.roomTypeId, name: "Categoria " + rule.roomTypeId }] : []),
@@ -29,7 +30,8 @@ function promotionCard(rule, index, categories) {
     <div class="form-grid promo-core">
       ${field("Nome da promoção",path+".name",rule.name,{max:80})}
       <label class="editor-field"><span>Tipo da promoção</span><select data-path="${path}.type" data-promo-type>
-        <option value="percentage" ${fixed?"":"selected"}>Desconto percentual</option>
+        <option value="percentage" ${fixed||lastMinute?"":"selected"}>Desconto percentual</option>
+        <option value="same-day" ${lastMinute?"selected":""}>Última hora · diária de hoje</option>
         <option value="fixed" ${fixed?"selected":""}>Valor fixo por acomodação</option>
       </select></label>
       ${fixed?`<label class="editor-field"><span>Categoria Artax</span><select data-path="${path}.roomTypeId" data-promo-category required>
@@ -41,13 +43,15 @@ function promotionCard(rule, index, categories) {
       `<label class="editor-field"><span>Desconto (%)</span><input type="number" required min="0.01" max="99.99" step="0.01"
         value="${rule.discountBps ? rule.discountBps/100 : ""}" data-path="${path}.discountBps" data-promo-percent></label>`}
       ${field(fixed?"Check-in":"Início do período",path+".start",rule.start,{type:"date"})}
-      ${field(fixed?"Check-out":"Fim do período",path+".end",rule.end,{type:"date"})}
+      ${field(fixed?"Check-out":"Fim do período",path+".end",rule.end,{
+        type:"date",required:!lastMinute,help:lastMinute?"Deixe em branco para manter a promoção sem data de término.":"",
+      })}
       <label class="editor-field"><span>Forma de pagamento</span><select data-path="${path}.paymentMethod">
         ${paymentMethods.map(([value,label]) => `<option value="${value}" ${(rule.paymentMethod??"all")===value?"selected":""}>${label}</option>`).join("")}
       </select></label>
     </div>
     ${fixed?`<p class="muted-copy">Vale para a categoria e as datas exatas da estadia, conforme a disponibilidade do Artax.</p>`:`
-    ${checkbox("Somente para check-in no dia da reserva (horário da pousada)",path+".sameDayOnly",rule.sameDayOnly)}
+    ${lastMinute?'<p class="muted-copy">Aplica o desconto só à diária de hoje. À meia-noite, no horário da pousada, o desconto passa para a nova diária.</p>':""}
     <fieldset class="promo-weekdays">
       <legend>Dias da semana</legend>
       <div class="promo-presets">
