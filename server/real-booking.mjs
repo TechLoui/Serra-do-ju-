@@ -114,6 +114,7 @@ export function createRealBookingStore(db,{now=Date.now}={}){
 }
 export function createRealBooking({store,payments,customers,catalogue,bookings,pix,cielo,readBilling,env=process.env,now=Date.now}){
  const maximum=Number(env.BOOKING_REAL_MAX_AMOUNT_CENTS||0);
+ const confirmCardOnCreate=env.ARTAX_CARD_CREATE_CONFIRMED==='true';
  const enabled=()=>{if(env.BOOKING_REAL_ENABLED!=='true'||!store||!payments)throw fail('BOOKING_NOT_ENABLED',503);};
  const stayOf=d=>Object.fromEntries(['arrival','departure','adults','kids','ages'].map(k=>[k,d[k]]));
  function guestOf(d,document){const value={name:[d.first_name,d.last_name].filter(Boolean).join(' ').trim(),email:d.email,phone:d.phone.replace(/\D/g,''),document:String(document||'').replace(/\D/g,'')};if(value.name.length<4||value.name.length>140||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.email)||!/^\d{8,15}$/.test(value.phone)||!validCPF(value.document))throw fail('BOOKING_GUEST_INCOMPLETE',400);return value;}
@@ -167,19 +168,22 @@ export function createRealBooking({store,payments,customers,catalogue,bookings,p
    throw fail('BOOKING_PRICE_CHANGED');
   return offer;
  }
- async function register(flow) {
+ async function register(flow, {confirmed=false}={}) {
   const {couponCode}=flow.offer;
   const pmsBookingId=await bookings.create({
    stay:flow.stay,selection:flow.selection,guest:flow.guest,reference:flow.reference,
    ...(couponCode?{couponCode}:{categoryPrices:promotionCategoryPrices(flow.offer)}),
+   ...(confirmed?{confirmed:true}:{}),
    comment:'Reserva online Serra do Juá. Referência '+flow.reference,
   });
   const registered=await store.update(flow.id,flow.owner,{pmsBookingId,state:'booking_verifying'});
   await payments.update(flow.reference,{pmsId:pmsBookingId});
   const detail=await bookings.detail(pmsBookingId);
   verify(detail,registered);
-  if(flow.method==='credit'&&![1,2].includes(Number(detail.status)))throw fail('ARTAX_BOOKING_NOT_ACTIVE');
-  return store.update(flow.id,flow.owner,{state:'booking_registered',pmsVerified:true});
+  const pmsStatus=Number(detail.status);
+  if(confirmed&&pmsStatus!==2)throw fail('ARTAX_BOOKING_NOT_CONFIRMED');
+  if(flow.method==='credit'&&![1,2].includes(pmsStatus))throw fail('ARTAX_BOOKING_NOT_ACTIVE');
+  return store.update(flow.id,flow.owner,{state:'booking_registered',pmsVerified:true,...(Number.isInteger(pmsStatus)?{pmsStatus}:{})});
  }
  async function observe(flow) {
   const payment=await cielo.query(flow.paymentId);
@@ -282,7 +286,7 @@ export function createRealBooking({store,payments,customers,catalogue,bookings,p
      return view(await store.release(id,owner,{state:'card_declined',lastError:'CIELO_CARD_DECLINED'}));
     }
     if(authorized.status!==1||!authorized.authenticationAccepted) throw fail('CIELO_CARD_AUTHORIZATION_REVIEW');
-    flow=await register(flow);
+    flow=await register(flow,{confirmed:confirmCardOnCreate});
     if(catalogue.inventoryReserved && !await catalogue.inventoryReserved(flow)) throw fail('ARTAX_INVENTORY_NOT_VERIFIED');
     const captureRequestId=randomUUID();
     flow=await store.update(id,owner,{state:'card_capturing',inventoryReserved:true,captureRequestId});

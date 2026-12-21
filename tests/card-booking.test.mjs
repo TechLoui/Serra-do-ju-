@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from '../server/app.mjs';
+import { createArtaxBookingClient } from '../server/artax-booking.mjs';
 import { createCieloClient } from '../server/cielo-client.mjs';
 import { createRealBooking, createRealBookingStore } from '../server/real-booking.mjs';
 import { createPaymentStore } from '../server/payment-store.mjs';
@@ -28,12 +29,22 @@ const env = {
 };
 
 function fixture({ status=1, eci='05', reserveInventory=true, loseCaptureResponse=false, amountCents=500,
-                   installments=1, enabled=true, testStay='' }={}) {
+                   installments=1, enabled=true, testStay='', confirmOnCreate=false, artaxHonorsStatus=true }={}) {
   const db=fakeFirestore(),calls=[];
-  let reference, gatewayStatus=status, cardTotal, posted=0;
+  let reference, gatewayStatus=status, cardTotal, posted=0, requestedStatus;
   const billing={ ...DEFAULT_INSTALLMENT_POLICY, interestEnabled:true, interestFrom:2, monthlyInterestBps:250 };
   const plan=installmentPlan(amountCents,installments,billing);
   const payments=createPaymentStore(db);
+  const artax=createArtaxBookingClient({env:{ARTAX_PRIVATE_API_KEY:'fixture'},async fetchImpl(url,options){
+    assert.ok(url.endsWith('/booking/create'));
+    const booking=JSON.parse(options.body);
+    calls.push('book');
+    assert.match(booking.comment,new RegExp(reference+'$'));
+    assert.equal(booking.status,confirmOnCreate?2:undefined);
+    assert.equal(booking.room_units[8055].quantity,1);
+    requestedStatus=booking.status;
+    return Response.json({ booking_id:1234 });
+  }});
   const cielo=createCieloClient({env,async fetchImpl(url,options){
     if(url.includes('/oauth2/token'))return Response.json({ access_token:'sop-auth-fixture' });
     if(url.includes('/post/api/public/v2/accesstoken'))return Response.json({ MerchantId:env.CIELO_MERCHANT_ID,AccessToken:'sop-session-fixture' });
@@ -63,7 +74,7 @@ function fixture({ status=1, eci='05', reserveInventory=true, loseCaptureRespons
   }});
   const realBooking=createRealBooking({
     store:createRealBookingStore(db),payments,cielo,readBilling:async()=>billing,
-    env:{...env,BOOKING_CARD_ENABLED:String(enabled),BOOKING_CARD_TEST_STAY:testStay},
+    env:{...env,BOOKING_CARD_ENABLED:String(enabled),BOOKING_CARD_TEST_STAY:testStay,ARTAX_CARD_CREATE_CONFIRMED:String(confirmOnCreate)},
     catalogue:{
       availability:async()=>({ categories:[{id:'8055',units:[{id:'40615'}]}],offers:[{
         ...selection,categoryId:'8055',amountCents,availableUnits:1,name:'Quarto Conforto',rateplanName:'NET',
@@ -72,9 +83,10 @@ function fixture({ status=1, eci='05', reserveInventory=true, loseCaptureRespons
     },
     bookings:{
       async paymentMethods(){return [{id:8968,name:'Crédito Visa',type:'in'}];},
-      async create(booking){calls.push('book');assert.equal(booking.reference,reference);return 1234;},
+      create:artax.create,
       async detail(){return {booking_id:1234,checkin:draft.arrival,checkout:draft.departure,total_reservation:amountCents/100,
-        total_paid:posted/100,status:posted?2:1,holder_guest:{name:'Pessoa de Teste'},rooms:[{unit_id:40615}],comment:reference};},
+        total_paid:posted/100,status:posted||artaxHonorsStatus&&requestedStatus===2?2:1,
+        holder_guest:{name:'Pessoa de Teste'},rooms:[{unit_id:40615}],comment:reference};},
       async addPayment(posting){
         calls.push('settle');
         assert.equal(posting.methodId,8968);
@@ -141,6 +153,26 @@ test('Recusa e 3DS não aceito não reservam quarto nem capturam pagamento',asyn
     assert.equal(flow.paymentReceived,false);
     assert.equal(flow.pmsBookingId,null);
     assert.ok([...f.db.records.values()].filter(r=>r.holders).every(r=>r.holders.length===0));
+  }
+});
+
+test('Solicita a confirmação após autorizar o cartão e só captura quando o Artax retorna status 2',async()=>{
+  for(const artaxHonorsStatus of [true,false]){
+    const f=fixture({confirmOnCreate:true,artaxHonorsStatus});
+    const quote=await f.quote(),session=await f.realBooking.cardSession(quote.id,owner,1);
+    const flow=await f.realBooking.payCredit(quote.id,owner,{acceptedTerms:true,sessionId:session.id,authorization});
+    if(artaxHonorsStatus){
+      assert.deepEqual(f.calls,['authorize','book','capture','settle']);
+      assert.equal(flow.paymentReceived,true);
+      assert.equal(flow.reservationConfirmed,true);
+    }else{
+      assert.deepEqual(f.calls,['authorize','book','void']);
+      assert.equal(flow.state,'card_review');
+      assert.equal(flow.lastError,'ARTAX_BOOKING_NOT_CONFIRMED');
+      assert.equal(flow.paymentReceived,false);
+      assert.equal(flow.reservationConfirmed,false);
+      assert.equal(flow.pmsBookingId,1234);
+    }
   }
 });
 

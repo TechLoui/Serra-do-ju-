@@ -20,9 +20,10 @@ export function createArtaxBookingClient({env=process.env,fetchImpl=fetch,budget
     return data;
   }
   return {
-    async create({stay,selection,guest,reference,comment,categoryPrices,couponCode}) {
+    async create({stay,selection,guest,reference,comment,categoryPrices,couponCode,confirmed=false}) {
       const parts=guest.name.trim().split(/\s+/);
       const payload=artaxBookingPayload({stay,selection,categoryPrices,couponCode,guest:{first_name:parts.shift(),last_name:parts.join(" "),email:guest.email,phone:guest.phone,document:guest.document,document_type:"cpf",type:"guest"},comment:comment||"TESTE TÉCNICO AUTORIZADO — NÃO É UMA ESTADIA COMERCIAL. Referência "+reference});
+      if(confirmed) payload.status=2;
       const data=await request("/booking/create",payload);
       if(!Number.isSafeInteger(data.booking_id)||data.booking_id<1)throw fail("ARTAX_BOOKING_UNCERTAIN");
       return data.booking_id;
