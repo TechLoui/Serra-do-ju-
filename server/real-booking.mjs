@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import {validCPF} from './pix-client.mjs';
 import {decimalCents} from './checkout-test.mjs';
 import {validateBirthDate} from './customers.mjs';
+import {validateHolderAddress} from './booking-address.mjs';
 import {businessToday,validateStay,addDays} from '../public/domain.mjs';
 import {groupOffer,publicRoomOffer,validateRoomSelection} from './booking-room-selection.mjs';
 import {createBookingSettlement} from './booking-settlement.mjs';
@@ -33,6 +34,12 @@ export function createRealBookingStore(db,{now=Date.now}={}){
  return{
   async create(value,owner){const id=value.id||randomUUID(),record={...value,id,owner,reference:'SJREAL'+randomBytes(9).toString('hex').toUpperCase(),state:'quoted',createdAt:now(),updatedAt:now()};await ref(id).create(record);return record;},
   async get(id,owner){return owned((await ref(id).get()).data(),owner);},
+  async holderAddressForReservation(bookingId) {
+   if(!Number.isSafeInteger(bookingId)||bookingId<1)return null;
+   const rows=await db.collection('realBookingFlows').where('pmsBookingId','==',bookingId).limit(2).get();
+   const flow=rows.docs.length===1?rows.docs[0].data():null;
+   return flow?.pmsVerified&&flow.pmsBookingId===bookingId?flow.holderAddress||null:null;
+  },
   async getForPayment(payment) {
    if (!uuid(payment.quoteId)) return null;
    const flow = (await ref(payment.quoteId).get()).data();
@@ -198,7 +205,18 @@ export function createRealBooking({store,payments,customers,catalogue,bookings,p
  return{
   readiness(){return{enabled:env.BOOKING_REAL_ENABLED==='true'&&!!store&&!!payments,pixReady:!!env.CIELO_MERCHANT_ID&&!!env.CIELO_MERCHANT_KEY,maxAmountCents:maximum||null,cardReady,amexReady:!!amexEstablishmentCode};},
   allowsCard,
-  async quote({draft,selection,document,birthDate='',owner,source='site',expectedAmountCents,couponCode}){enabled();const stay=stayOf(draft);if(validateStay(stay,businessToday(new Date(now()))))throw fail('BOOKING_INVALID_STAY',400);const guest=guestOf(draft,document),birthday=validateBirthDate(birthDate),offer=await fresh(stay,selection,source,draft.paymentMethod,normalizeCouponCode(couponCode));if(expectedAmountCents!==undefined&&expectedAmountCents!==offer.amountCents)throw fail('BOOKING_PRICE_CHANGED');const billing=await readBilling();const q=await payments.createQuote({totalCents:offer.amountCents,depositCents:offer.amountCents,currency:'BRL',expiresAt:now()+300000,stay,category:selection,billingPolicy:billing});return view(await store.create({id:q.id,stay,selection,offer,guest,birthDate:birthday,expiresAt:q.expiresAt,billing,method:draft.paymentMethod,source},owner));},
+  async quote({draft,selection,document,birthDate='',holderAddress,owner,source='site',expectedAmountCents,couponCode}){
+   enabled();
+   const stay=stayOf(draft);
+   if(validateStay(stay,businessToday(new Date(now()))))throw fail('BOOKING_INVALID_STAY',400);
+   const guest=guestOf(draft,document),birthDateValue=validateBirthDate(birthDate),address=validateHolderAddress(holderAddress);
+   const offer=await fresh(stay,selection,source,draft.paymentMethod,normalizeCouponCode(couponCode));
+   if(expectedAmountCents!==undefined&&expectedAmountCents!==offer.amountCents)throw fail('BOOKING_PRICE_CHANGED');
+   const billing=await readBilling();
+   const q=await payments.createQuote({totalCents:offer.amountCents,depositCents:offer.amountCents,currency:'BRL',expiresAt:now()+300000,stay,category:selection,billingPolicy:billing});
+   return view(await store.create({id:q.id,stay,selection,offer,guest,birthDate:birthDateValue,
+    ...(address?{holderAddress:address}:{}),expiresAt:q.expiresAt,billing,method:draft.paymentMethod,source},owner));
+  },
   syncPaidPayment: paymentId => settlement?.synchronize(paymentId),
   async get(id,owner){enabled();return view(await store.get(id,owner));},
   async cardSession(id, owner, installments) {

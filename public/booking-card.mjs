@@ -5,7 +5,7 @@ const sopScript = 'https://www.pagador.com.br/post/scripts/silentorderpost-1.0.m
 const brasilStates = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
 const fail = code => Object.assign(new Error(code), { code });
 
-export function cardFields(plan, amexEnabled) {
+export function cardFields(plan, amexEnabled, holderAddress) {
   return `<div class="booking-card-flow" data-card-fields hidden>
     <section data-card-panel="0" aria-labelledby="card-details-title" hidden>
     <p class="checkout-step-label">Cartão · Passo 1 de 3</p>
@@ -23,6 +23,7 @@ export function cardFields(plan, amexEnabled) {
     <section data-card-panel="1" aria-labelledby="card-address-title" hidden>
     <p class="checkout-step-label">Cartão · Passo 2 de 3</p>
     <h2 id="card-address-title">Endereço de cobrança</h2>
+    ${holderAddress?.country==='BRA'?'<button type="button" class="secondary checkout-billing-copy" data-use-holder-address>Usar o endereço do titular</button>':''}
     <div class="form-grid">
       <label>CEP<input class="bpmpi_billto_zipcode" autocomplete="billing postal-code" inputmode="numeric" maxlength="9" pattern="[0-9]{5}-?[0-9]{3}" required></label>
       <label>Estado<select class="bpmpi_billto_state" autocomplete="billing address-level1" required><option value="">Selecione</option>${brasilStates.map(state=>`<option>${state}</option>`).join('')}</select></label>
@@ -43,6 +44,21 @@ export function cardFields(plan, amexEnabled) {
     <p class="checkout-card-progress" data-card-status role="status" hidden></p>
     <p class="reservation-error" data-card-error role="alert" tabindex="-1" hidden></p>
   </div>`;
+}
+
+export function fillBillingFromHolder(container, address) {
+  if (address?.country!=='BRA') return;
+  const fields = {
+    zipcode:address.zip_code,
+    state:address.state,
+    street1:`${address.street_number} ${address.street}`,
+    city:address.city,
+    street2:address.neighborhood,
+  };
+  for (const [name, value] of Object.entries(fields)) {
+    const input=container.querySelector('.bpmpi_billto_'+name);
+    input.value=input.maxLength>0?value.slice(0,input.maxLength):value;
+  }
 }
 
 function readExpiration(value) {

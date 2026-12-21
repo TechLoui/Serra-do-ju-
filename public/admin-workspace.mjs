@@ -22,7 +22,7 @@ import { uploadMarkup, bindUploader, fileSize } from "./admin-upload.mjs";
 import { dashboardMarkup } from "./admin-dashboard.mjs";
 import { mountAdminAssistant } from "./admin-assistant.mjs";
 import { mountAdminCustomers } from "./admin-customers.mjs";
-import { mountAdminArtax } from "./admin-artax.mjs?v=cupons";
+import { mountAdminArtax } from "./admin-artax.mjs?v=cadastro-da-reserva";
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 const names = Object.fromEntries(tabList.map(([id, label]) => [id, label]));

@@ -1,4 +1,4 @@
-import { createWorkspace } from "./admin-workspace.mjs?v=promocoes-hoje";
+import { createWorkspace } from "./admin-workspace.mjs?v=cadastro-da-reserva";
 const $ = (selector) => document.querySelector(selector);
 let session, config, workspace, toastTimer;
 const errors = {

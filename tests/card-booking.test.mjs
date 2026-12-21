@@ -86,7 +86,7 @@ function fixture({ status=1, eci='05', reserveInventory=true, loseCaptureRespons
       },
     },
   });
-  return {db,realBooking,calls,plan,quote:()=>realBooking.quote({draft,selection,document,owner,source:'motor'})};
+  return {db,realBooking,calls,plan,quote:holderAddress=>realBooking.quote({draft,selection,document,holderAddress,owner,source:'motor'})};
 }
 
 test('Falha na tokenização registra apenas os códigos na sessão atual e não gera cobrança',async()=>{
@@ -109,7 +109,8 @@ test('Falha na tokenização registra apenas os códigos na sessão atual e não
 
 test('Cartão captura uma única vez após reservar e baixa no Artax o principal sem os juros',async()=>{
   const f=fixture({amountCents:154000,installments:3,loseCaptureResponse:true});
-  const q=await f.quote(),session=await f.realBooking.cardSession(q.id,owner,3);
+  const address={street:'Rua Exemplo',street_number:'10',neighborhood:'Centro',city:'Pirenópolis',zip_code:'72980000',state:'GO',country:'BRA'};
+  const q=await f.quote(address),session=await f.realBooking.cardSession(q.id,owner,3);
   assert.deepEqual(session.plan,f.plan);
   assert.equal(session.sopToken,'sop-session-fixture');
   assert.equal(session.mpiToken,'mpi-session-fixture');
@@ -122,6 +123,11 @@ test('Cartão captura uma única vez após reservar e baixa no Artax o principal
   assert.equal(paid.reservationConfirmed,true);
   assert.equal(paid.inventoryReserved,true);
   assert.equal(paid.paymentReceived,true);
+  assert.equal(paid.holderAddress,undefined);
+  const store=createRealBookingStore(f.db);
+  assert.deepEqual(await store.holderAddressForReservation(1234),address);
+  assert.equal(await store.holderAddressForReservation(5678),null);
+  assert.ok(!JSON.stringify(await f.db.doc('bookings/'+paid.reference).get().then(doc=>doc.data())).includes(address.street));
   const stored=JSON.stringify([...f.db.records.values()]);
   for(const privateField of [token,authorization.cavv,session.sopToken,session.mpiToken])assert.ok(!stored.includes(privateField));
 });

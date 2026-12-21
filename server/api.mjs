@@ -352,9 +352,14 @@ export function createApi({
               if (parts.length === 1 && key === "bookings") return json(req, res, 200, await artaxAdmin.bookings(query));
               if (parts.length === 2 && key === "bookings") {
                 const reservation = await artaxAdmin.booking(parts[1]);
-                if (operationsAllowed && services.customers?.birthDateForReservation) {
-                  reservation.birthDate = await services.customers.birthDateForReservation(reservation.id);
-                } else if (!operationsAllowed) {
+                if (operationsAllowed) {
+                  const [birthDate, holderAddress] = await Promise.all([
+                    services.customers?.birthDateForReservation?.(reservation.id),
+                    services.realBookingStore?.holderAddressForReservation?.(reservation.id),
+                  ]);
+                  reservation.birthDate = birthDate || "";
+                  reservation.holderAddress = holderAddress || null;
+                } else {
                   delete reservation.email;
                   delete reservation.phones;
                   delete reservation.comment;

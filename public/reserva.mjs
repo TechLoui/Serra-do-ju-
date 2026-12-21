@@ -7,7 +7,7 @@ import { inlineStayCalendarMarkup, mountInlineStayCalendar } from "./stay-calend
 import { priceCalendarMarkup, mountPriceCalendar } from "./price-calendar.mjs?v=calendario-cores";
 import { collectRoomParty, roomBreakdown } from "./booking-rooms.mjs?v=20261218-quartos";
 import { canAddRoom, cartDetails, cartMarkup, restoreRoomCart, readRoomParty, roomParty, roomPickerMarkup } from "./room-picker.mjs?v=ofertas-no-quarto";
-import { authorizeCardInBrowser, cardFields, validCardFields } from './booking-card.mjs?v=cartao-cielo';
+import { authorizeCardInBrowser, cardFields, fillBillingFromHolder, validCardFields } from './booking-card.mjs?v=endereco-do-titular';
 import { bookingConfirmationStatus, bookingSuccessMarkup } from './booking-success.mjs';
 const root=document.querySelector('#reservation');
 let state,csrf,stage=0,busy=false,error='',polling=false;
@@ -42,6 +42,15 @@ const cardErrors={
  ARTAX_CREDIT_PAYMENT_METHOD_REQUIRED:'A pousada precisa validar esta bandeira no sistema de reservas. Escolha outro cartão ou Pix.',
 };
 const fields=['arrival','departure','adults','kids','ages','first_name','last_name','email','phone','note','categoryPreference','occasion','paymentMethod','installments'];
+const addressFields = [
+  ['zip_code','CEP ou código postal','autocomplete="section-holder postal-code" maxlength="15"'],
+  ['state','UF','autocomplete="section-holder address-level1" maxlength="2" autocapitalize="characters"'],
+  ['street','Rua ou avenida','autocomplete="section-holder address-line1" maxlength="150"'],
+  ['street_number','Número','maxlength="25"'],
+  ['neighborhood','Bairro','autocomplete="section-holder address-level3" maxlength="100"'],
+  ['city','Cidade','autocomplete="section-holder address-level2" maxlength="100"'],
+  ['country','País (código de 3 letras)','maxlength="3" autocapitalize="characters"'],
+];
 const draft=()=>Object.fromEntries(fields.map(k=>[k,state.draft[k]]));
 function birthDateFromText(value) {
   const text = (value || '').trim();
@@ -85,10 +94,14 @@ async function api(path='',method='GET',data){
 function capture() {
   const form = root.querySelector('form[data-step="dates"],form[data-step="guest"],form[data-step="installments"]');
   if (!form || !state) return;
-  for (const [key, value] of new FormData(form)) {
+  const values=new FormData(form);
+  for (const [key, value] of values) {
     if (key === 'document') state.document = value;
     else if (key === 'birthDate') state.birthDate = value;
     else if (fields.includes(key)) state.draft[key] = key === 'installments' ? Number(value) : value;
+  }
+  if (form.querySelector('[data-holder-address]')) {
+    state.holderAddress=Object.fromEntries(addressFields.map(([key])=>[key,values.get(key)||'']));
   }
 }
 const dateIssue = () => validateStay({ arrival: state.draft.arrival, departure: state.draft.departure, adults: 1, kids: 0, ages: [] }, businessToday());
@@ -152,7 +165,8 @@ async function save(couponCode=state.couponCode,priceForPayment=stage===3){
  capture();
  const birthDate = birthDateFromText(state.birthDate);
  if (birthDate === null) throw Object.assign(new Error(), { code: 'CUSTOMER_BIRTH_DATE_INVALID' });
- state=await api('','PATCH',{draft:draft(),document:state.document,birthDate,selection:state.selection,revision:state.revision,couponCode,priceForPayment});
+ state=await api('','PATCH',{draft:draft(),document:state.document,birthDate,holderAddress:state.holderAddress,
+  selection:state.selection,revision:state.revision,couponCode,priceForPayment});
 }
 function focusReservation(focusId) {
   const confirmation = root.querySelector('.booking-confirmation');
@@ -166,6 +180,7 @@ function focusReservation(focusId) {
 const reservationErrors = {
   ...cardErrors,
   CUSTOMER_BIRTH_DATE_INVALID: 'Digite uma data de nascimento válida no formato DD/MM/AAAA.',
+  BOOKING_ADDRESS_INVALID: 'Confira o endereço do titular. Se quiser informar depois, deixe os campos de endereço em branco.',
   BOOKING_GUEST_INCOMPLETE: 'Revise o nome, e-mail, celular e CPF do titular na etapa Seus dados.',
   BOOKING_NO_AVAILABILITY: 'A acomodação ficou indisponível. Consulte outras opções para estas datas.',
   BOOKING_AMOUNT_LIMIT: 'O valor ultrapassa o limite de operação configurado pela pousada.',
@@ -228,6 +243,15 @@ function categories() {
     (state.source === "motor" ? priceCalendarMarkup() : "") +
     `<div class="actions room-picker-actions"><button class="secondary" data-stage="0">Alterar datas</button>${cartMarkup(cart,{actions:true})}</div>`;
 }
+function holderAddressMarkup(address) {
+  const open=addressFields.some(([key])=>key!=='country'&&address?.[key]);
+  return `<details class="checkout-details" data-holder-address ${open?'open':''}>
+    <summary>Endereço residencial do titular (opcional)</summary>
+    <p class="muted">Os dados ficam vinculados à reserva e disponíveis para o pré-check-in no Artax.</p>
+    <div class="form-grid checkout-holder-address">${addressFields.map(([key,label,attrs])=>
+      `<label ${key==='street'?'class="full"':''}>${label}<input name="${key}" value="${esc(address?.[key]??(key==='country'?'BRA':''))}" ${attrs}></label>`).join('')}</div>
+  </details>`;
+}
 function guest() {
   const isContact = guestStep === 0;
   return `<p class="checkout-step-label">Seus dados · Passo ${guestStep + 1} de 2</p>
@@ -240,7 +264,7 @@ function guest() {
       ${field('phone','Celular com DDD','tel','autocomplete="tel" maxlength="20" required')}` : `
       ${field('document','CPF do titular','text','inputmode="numeric" autocomplete="off" maxlength="14" required')}
       <label>Data de nascimento (opcional)<input name="birthDate" type="text" inputmode="numeric" placeholder="DD/MM/AAAA" maxlength="10" autocomplete="bday" aria-describedby="birthday-purpose" value="${esc(displayBirthDate(state.birthDate))}"></label>`}
-    </div>${isContact ? '' : '<p class="muted" id="birthday-purpose">Se você informar a data de nascimento, a pousada poderá lembrar do seu aniversário.</p>'}
+    </div>${isContact ? '' : '<p class="muted" id="birthday-purpose">Se você informar a data de nascimento, a pousada poderá lembrar do seu aniversário.</p>' + holderAddressMarkup(state.holderAddress)}
     <div class="checkout-flow-actions"><button type="button" class="secondary" ${isContact ? 'data-stage="1"' : 'data-guest-back'}>Voltar</button><button type="submit" class="primary">${isContact ? 'Continuar para identificação ↗' : 'Ir para pagamento ↗'}</button></div></form>`;
 }
 function couponMarkup(offer) {
@@ -291,7 +315,7 @@ function payment(){
     '<div class="payment-choice" aria-label="Forma de pagamento"><button type="button" data-payment="pix" aria-pressed="'+(d.paymentMethod==='pix')+'">Pix</button><button type="button" data-payment="credit" aria-pressed="'+(d.paymentMethod==='credit')+'">Cartão de crédito</button></div>'+
     (offer?totals+installments+collapsible:'<p class="notice">A tarifa selecionada ficou indisponível. Revise suas acomodações.</p>')+
     '<div class="checkout-flow-actions"><button type="button" class="secondary" data-stage="2">Voltar</button>'+controls+'</div></section>'+
-    (collectCard?cardFields(plan,state.cardAmexEnabled):'');
+    (collectCard?cardFields(plan,state.cardAmexEnabled,state.holderAddress):'');
 }
 
 function mobileSummary() {
@@ -512,6 +536,10 @@ root.addEventListener('click', event => {
  }
  if (button.hasAttribute('data-card-step')) {
    moveCardStep(Number(button.dataset.cardStep));
+   return;
+ }
+ if (button.hasAttribute('data-use-holder-address')) {
+   fillBillingFromHolder(button.closest('[data-card-panel]'),state.holderAddress);
    return;
  }
  if (button.hasAttribute('data-room-photo')) {

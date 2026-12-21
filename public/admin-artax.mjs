@@ -279,12 +279,15 @@ export function mountAdminArtax({ root, api, modal, notice, expired, role, initi
     const request = ++bookingVersion;
     const reservation = await call("bookings/" + encodeURIComponent(id));
     if (!active || request !== bookingVersion) return;
+    const address = reservation.holderAddress;
     modal("Reserva #" + reservation.id, `
       <div class="artax-detail">
         ${bookingSummary(reservation)}
         <dl class="record-details">
           <div><dt>Ocupação</dt><dd>${esc(reservation.adults ?? "—")} adultos · ${esc(reservation.kids ?? "—")} crianças</dd></div>
           <div><dt>Pré-check-in</dt><dd>${reservation.checkinSubmittedAt ? date(reservation.checkinSubmittedAt, true) : "Pendente"}</dd></div>
+          ${reservation.birthDate ? `<div><dt>Nascimento do titular</dt><dd>${date(reservation.birthDate)}</dd></div>` : ""}
+          ${address ? `<div><dt>Endereço do titular</dt><dd>${esc([address.street, address.street_number, address.neighborhood, address.city + " / " + address.state, address.zip_code, address.country].join(", "))}</dd></div>` : ""}
           ${reservation.email ? `<div><dt>E-mail</dt><dd>${esc(reservation.email)}</dd></div>` : ""}
           ${reservation.phones?.length ? `<div><dt>Telefone</dt><dd>${esc(reservation.phones.filter((value) => typeof value === "string").join(" · "))}</dd></div>` : ""}
         </dl>
@@ -476,6 +479,8 @@ export function mountAdminArtax({ root, api, modal, notice, expired, role, initi
     const rooms = [...reservation.rooms].sort((a, b) => Number(a.id) - Number(b.id));
     if (!rooms.length || rooms.some((room) => !/^\d+$/.test(room.id))) return notice("O Artax ainda não retornou as unidades desta reserva.");
     const [first, ...last] = reservation.holder.trim().split(/\s+/);
+    const address = reservation.holderAddress || {};
+    const addressValue = (key, fallback = "") => `value="${esc(address[key] || fallback)}"`;
     const birthAttrs = `min="1900-01-01" max="${today()}" autocomplete="bday" required`;
     const docs = option("", "Selecione") + option("cpf", "CPF") + option("passport", "Passaporte");
     const occupant = () => `<fieldset class="artax-room-block" data-artax-occupant><legend>Acompanhante</legend><div class="form-grid">
@@ -501,13 +506,13 @@ export function mountAdminArtax({ root, api, modal, notice, expired, role, initi
       </div><label class="editor-check"><input type="checkbox" name="is_guest" checked><span>Titular ficará hospedado na primeira UH (${esc(rooms[0].name)}).</span></label></fieldset>
       `)}${formStep("Endereço", `
       <fieldset class="artax-room-block" data-artax-address><legend>Endereço do titular</legend><div class="form-grid">
-        ${field("CEP", "zip_code", "text", 'required maxlength="15"')}
-        ${field("Rua", "street", "text", 'required maxlength="150"')}
-        ${field("Número", "street_number", "text", 'required maxlength="25"')}
-        ${field("Bairro", "neighborhood", "text", 'required maxlength="100"')}
-        ${field("Cidade", "city", "text", 'required maxlength="100"')}
-        ${field("UF", "state", "text", 'required maxlength="2" minlength="2" placeholder="GO"')}
-        ${field("Código do país", "country", "text", 'required maxlength="3" minlength="3" value="BRA"')}
+        ${field("CEP", "zip_code", "text", 'required maxlength="15" ' + addressValue("zip_code"))}
+        ${field("Rua", "street", "text", 'required maxlength="150" ' + addressValue("street"))}
+        ${field("Número", "street_number", "text", 'required maxlength="25" ' + addressValue("street_number"))}
+        ${field("Bairro", "neighborhood", "text", 'required maxlength="100" ' + addressValue("neighborhood"))}
+        ${field("Cidade", "city", "text", 'required maxlength="100" ' + addressValue("city"))}
+        ${field("UF", "state", "text", 'required maxlength="2" minlength="2" placeholder="GO" ' + addressValue("state"))}
+        ${field("Código do país", "country", "text", 'required maxlength="3" minlength="3" ' + addressValue("country", "BRA"))}
       </div></fieldset>
       `)}${formStep("Hóspedes", `
       <section aria-label="Hóspedes por unidade"><p>Distribua os demais hóspedes nas unidades. A reserva tem ${esc(reservation.adults ?? "—")} adultos e ${esc(reservation.kids ?? "—")} crianças.</p>

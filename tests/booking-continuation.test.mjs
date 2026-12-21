@@ -23,7 +23,7 @@ test('Os três canais preservam o preenchimento e cartão; o link opaco é de us
  }
 });
 test('Documento fica fora do resumo do agente; cartão e preço do cliente são recusados',async()=>{
- const f=fixture();for(const extra of [{document:'00000000000'},{cvv:'123'},{amountCents:1},{stage:3}])await assert.rejects(f.service.create({draft:{...draft,...extra}}));
+ const f=fixture();for(const extra of [{document:'00000000000'},{cvv:'123'},{amountCents:1},{stage:3},{holderAddress:{}}])await assert.rejects(f.service.create({draft:{...draft,...extra}}));
  const link=await f.service.create({draft}),cookie=await f.service.claim(new URL(link.url).hash.split('=')[1]);
  const before=await f.service.view(cookie),updated=await f.service.update(cookie,{draft:before.draft,document:'111.111.111-11',selection:null,revision:0});
  assert.equal(updated.document,'111.111.111-11');assert.equal(updated.draft.document,undefined);
@@ -42,7 +42,18 @@ test('HTTP exige origem, autenticação privada, sessão e CSRF; não cria cobra
   const claim=await request('/api/booking/continuation/claim','POST',{token:access},{Origin:host});assert.equal(claim.status,200);const cookie=claim.headers.get('set-cookie').split(';')[0];assert.match(claim.headers.get('set-cookie'),/HttpOnly; SameSite=Strict/);const {csrf}=await claim.json();
   assert.equal((await request('/api/booking/continuation')).status,401);
   const view=await request('/api/booking/continuation','GET',null,{Cookie:cookie});assert.equal(view.headers.get('cache-control'),'no-store');const value=await view.json();
-  const payload={draft:value.draft,selection:null,revision:0};assert.equal((await request('/api/booking/continuation','PATCH',payload,{Origin:host,Cookie:cookie})).status,403);
-  const saved=await request('/api/booking/continuation','PATCH',payload,{Origin:host,Cookie:cookie,'X-Booking-CSRF':csrf});assert.equal(saved.status,200);assert.equal((await saved.json()).paymentEnabled,false);
+  const holderAddress={street:'Rua Exemplo',street_number:'10',neighborhood:'Centro',city:'Pirenópolis',zip_code:'72980-000',state:'go',country:'bra'};
+  const payload={draft:value.draft,selection:null,revision:0,holderAddress};assert.equal((await request('/api/booking/continuation','PATCH',payload,{Origin:host,Cookie:cookie})).status,403);
+  const authorized={Origin:host,Cookie:cookie,'X-Booking-CSRF':csrf};
+  const invalid=await request('/api/booking/continuation','PATCH',{...payload,holderAddress:{...holderAddress,cvv:'123'}},authorized);
+  assert.equal(invalid.status,400);
+  const saved=await request('/api/booking/continuation','PATCH',payload,authorized);
+  assert.equal(saved.status,200);
+  const savedView=await saved.json();
+  assert.equal(savedView.paymentEnabled,false);
+  assert.equal(savedView.draft.holderAddress,undefined);
+  assert.deepEqual(savedView.holderAddress,{...holderAddress,zip_code:'72980000',state:'GO',country:'BRA'});
+  const later=await request('/api/booking/continuation','GET',null,{Cookie:cookie});
+  assert.deepEqual((await later.json()).holderAddress,savedView.holderAddress);
  }finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
 });
