@@ -1,4 +1,4 @@
-export const GOOGLE_ADS_ID = "AW-17842962074";
+export const GTM_CONTAINER_ID = "GTM-PFQB9SH9";
 export const CONSENT_KEY = "sj-consent-v2";
 const publicHosts = new Set(["serradojua.com.br", "www.serradojua.com.br", "serra-do-ju-production.up.railway.app"]);
 const denied = { ad_storage:"denied", analytics_storage:"denied", ad_user_data:"denied", ad_personalization:"denied" };
@@ -22,17 +22,17 @@ function applyConsent(choice) {
     try { const referrer = new URL(document.referrer); return referrer.origin + referrer.pathname; }
     catch { return ""; }
   })();
-  window.gtag("js", new Date());
-  window.gtag("config", GOOGLE_ADS_ID, {
+  window.gtag("set", {
     page_location: location.origin + location.pathname,
     page_referrer: cleanReferrer,
     allow_ad_personalization_signals: false,
     allow_enhanced_conversions: false,
   });
+  window.gtag("js", new Date());
   const script = document.createElement("script");
   script.id = "serra-google-tag";
   script.async = true;
-  script.src = "https://www.googletagmanager.com/gtag/js?id=" + GOOGLE_ADS_ID;
+  script.src = "https://www.googletagmanager.com/gtm.js?id=" + GTM_CONTAINER_ID;
   document.head.append(script);
 }
 
@@ -51,7 +51,7 @@ function checkoutConsent() {
   banner.setAttribute("aria-label", "Preferências de cookies");
   banner.hidden = !!readConsent();
   banner.innerHTML = `<p><strong>Sua privacidade, sua escolha.</strong></p>
-    <p>Além dos cookies essenciais, você pode permitir a mensuração dos anúncios pelo Google Ads.</p>
+    <p>Além dos cookies essenciais, você pode permitir a mensuração dos acessos e anúncios da pousada.</p>
     <div><button type="button" class="secondary" data-consent="essential">Só o essencial</button>
     <button type="button" class="primary" data-consent="all">Permitir mensuração</button></div>`;
   document.body.append(banner);
@@ -70,7 +70,7 @@ function checkoutConsent() {
   });
 }
 
-export function initGoogleAds() {
+export function initGoogleTagManager() {
   if (initialized || !publicHosts.has(location.hostname) || /\/(admin|clientes)\b/.test(location.pathname)) return;
   initialized = true;
   window.dataLayer = window.dataLayer || [];
@@ -81,7 +81,7 @@ export function initGoogleAds() {
   const banner = document.querySelector("#cookie-banner");
   if (banner) {
     const copy = banner.querySelector(".cookie-copy");
-    if (copy) copy.textContent = "Usamos cookies essenciais para o site funcionar. Você decide se permite a mensuração de anúncios pelo Google Ads.";
+    if (copy) copy.textContent = "Usamos cookies essenciais para o site funcionar. Você decide se permite a mensuração dos acessos e anúncios da pousada.";
     const accept = banner.querySelector('[data-consent="all"]');
     if (accept) accept.textContent = "Permitir mensuração";
   } else if (location.pathname === "/reserva" || location.pathname === "/reserva.html") checkoutConsent();

@@ -11,11 +11,11 @@ async function browser({ path='/', choice=null, legacy=false, hostname='www.serr
   globalThis.document={referrer:'https://www.serradojua.com.br/reserva?cpf=private#continuar=secret',
     head:{append:script=>scripts.push(script)},querySelector:()=>({querySelector:()=>null}),createElement:()=>({})};
   const mod=await import('../public/google-tag.mjs?test='+crypto.randomUUID());
-  mod.initGoogleAds();
+  mod.initGoogleTagManager();
   return {...mod,scripts,storage,events,commands:()=>Array.from(window.dataLayer||[],args=>Array.from(args))};
 }
 
-test('Google Ads não carrega sem consentimento, com recusa ou com a escolha antiga',async()=>{
+test('GTM não carrega sem consentimento, com recusa ou com a escolha antiga',async()=>{
   for(const options of [{},{choice:'essential'},{legacy:true}]) {
     const b=await browser(options);
     assert.equal(b.scripts.length,0);
@@ -26,14 +26,15 @@ test('Google Ads não carrega sem consentimento, com recusa ou com a escolha ant
 
 test('Aceite carrega a tag uma vez e exclui parâmetros, tokens e personalização',async()=>{
   const b=await browser({path:'/reserva'});
-  b.saveConsent('all');b.initGoogleAds();b.saveConsent('all');
+  b.saveConsent('all');b.initGoogleTagManager();b.saveConsent('all');
   assert.equal(b.scripts.length,1);
-  assert.equal(b.scripts[0].src,'https://www.googletagmanager.com/gtag/js?id=AW-17842962074');
+  assert.equal(b.scripts[0].src,'https://www.googletagmanager.com/gtm.js?id=GTM-PFQB9SH9');
   assert.equal(b.scripts[0].async,true);
   const configs=b.commands().filter(([command])=>command==='config');
-  assert.equal(configs.length,1);
-  assert.equal(configs[0][1],b.GOOGLE_ADS_ID);
-  assert.deepEqual(configs[0][2],{page_location:'https://www.serradojua.com.br/reserva',page_referrer:'https://www.serradojua.com.br/reserva',allow_ad_personalization_signals:false,allow_enhanced_conversions:false});
+  assert.equal(configs.length,0,'Nenhuma instalação direta do Google Ads deve duplicar as tags do GTM');
+  const settings=b.commands().find(([command])=>command==='set');
+  assert.deepEqual(settings[1],{page_location:'https://www.serradojua.com.br/reserva',page_referrer:'https://www.serradojua.com.br/reserva',allow_ad_personalization_signals:false,allow_enhanced_conversions:false});
+  assert.equal(b.commands().filter(([command])=>command==='js').length,1);
   b.saveConsent('essential');
   assert.equal(b.commands().at(-1)[2].ad_storage,'denied');
   assert.equal(b.readConsent().choice,'essential');
@@ -48,7 +49,7 @@ test('Consentimento persistido é reutilizado e mudanças entre abas são respei
   assert.equal(b.commands().at(-1)[2].analytics_storage,'denied');
 });
 
-test('Áreas administrativas e ambientes locais não carregam Google Ads',async()=>{
+test('Áreas administrativas e ambientes locais não carregam GTM',async()=>{
   for(const options of [{path:'/admin'},{path:'/clientes'},{hostname:'localhost'}]) {
     const b=await browser({...options,choice:'all'});
     assert.equal(b.scripts.length,0);

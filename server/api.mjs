@@ -13,7 +13,7 @@ import {createBookingCatalogue} from './booking-catalogue.mjs';
 import {createPriceCalendar} from './price-calendar.mjs';
 import {createBookingContinuation,createContinuationRoutes} from './booking-continuation.mjs';
 import { createArtaxAdmin } from "./artax-admin.mjs";
-import { GOOGLE_ADS_ID } from '../public/google-tag.mjs';
+import { GTM_CONTAINER_ID } from '../public/google-tag.mjs';
 import {
   validateCieloNotification,
   verifyCieloHeader,
@@ -703,11 +703,11 @@ export function createApi({
               },
               {
                 id: "google",
-                name: "Google Ads e GA4",
+                name: "Google Tag Manager",
                 state: "configured",
-                stateLabel: "Tag configurada",
+                stateLabel: "Contêiner configurado",
                 detail:
-                  `Tag Google Ads ${GOOGLE_ADS_ID} instalada nas páginas públicas e ativada após consentimento. Conversões específicas, GA4 e relatórios de campanhas exigem configuração própria.`,
+                  `Contêiner ${GTM_CONTAINER_ID} instalado nas páginas públicas e ativado após consentimento. As tags e conversões são gerenciadas no Google Tag Manager; os relatórios de campanhas exigem conexão própria.`,
               },
             ],
           });
