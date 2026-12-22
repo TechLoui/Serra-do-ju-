@@ -230,8 +230,8 @@ test("O motor exibe Pix cumulativo e cartão, preservando o total na seleção d
   assert.equal(selection.total,249400);
   assert.equal(selection.paymentPrices.credit.amountCents,262600);
   for (const html of [roomPickerMarkup({data,cart,party}),cartMarkup(cart,{actions:true})]) {
-    assert.match(html,/<dt>Pix<\/dt>/);
-    assert.match(html,/<dt>Cartão<\/dt>/);
+    assert.match(html,/<dt><svg[^>]+payment-method-icon--pix[^>]+aria-hidden="true".*<\/svg>Pix<\/dt>/);
+    assert.match(html,/<dt><svg[^>]+payment-method-icon--credit[^>]+aria-hidden="true".*<\/svg>Cartão<\/dt>/);
   }
   const draft={...stay,adults:2,paymentMethod:selection.paymentMethod};
   const created=await continuation.create({draft,selection:{rooms:selection.rooms},priceForPayment:true});

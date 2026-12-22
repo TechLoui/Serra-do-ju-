@@ -16,6 +16,19 @@
 }
 .promo-schedule--exceptions { background: #f6f2e8; border-color: #dcd4be; }
 .promo-schedule legend { padding: 0 6px; margin-left: -6px; font-weight: 700; }
+.promo-schedule-title { display: inline-flex; align-items: center; gap: 8px; }
+.promo-schedule-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  color: #36573c;
+  background: #dce7d6;
+}
+.promo-schedule-icon svg { width: 18px; height: 18px; }
+.promo-schedule--exceptions .promo-schedule-icon { color: #75522c; background: #eee0c7; }
 .promo-schedule .muted-copy { margin: 0 0 12px; }
 .promo-ranges { display: grid; max-width: 670px; gap: 10px; }
 .promo-ranges:not(:empty) { margin-bottom: 12px; }

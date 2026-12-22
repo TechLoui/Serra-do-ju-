@@ -6,7 +6,7 @@ import { openPhotoPreview } from "./photo-preview.mjs";
 import { inlineStayCalendarMarkup, mountInlineStayCalendar } from "./stay-calendar.mjs?v=20261218-etapas";
 import { priceCalendarMarkup, mountPriceCalendar } from "./price-calendar.mjs?v=calendario-cores";
 import { collectRoomParty, roomBreakdown } from "./booking-rooms.mjs?v=20261218-quartos";
-import { canAddRoom, cartDetails, cartMarkup, restoreRoomCart, readRoomParty, roomParty, roomPickerMarkup, roomOccupancyPrompt } from "./room-picker.mjs?v=precos-por-pagamento";
+import { canAddRoom, cartDetails, cartMarkup, paymentIcon, restoreRoomCart, readRoomParty, roomParty, roomPickerMarkup, roomOccupancyPrompt } from "./room-picker.mjs?v=precos-por-pagamento";
 import { authorizeCardInBrowser, cardFields, fillBillingFromHolder, validCardFields } from './booking-card.mjs?v=endereco-do-titular';
 import { bookingConfirmationStatus, bookingSuccessMarkup } from './booking-success.mjs';
 const root=document.querySelector('#reservation');
@@ -311,7 +311,7 @@ function payment(){
     else controls='<p class="notice">O cartão está indisponível para esta tarifa. Escolha Pix ou fale com a pousada.</p>';
   }
   return '<section data-payment-start><h2>Forma de pagamento</h2>'+
-    '<div class="payment-choice" aria-label="Forma de pagamento"><button type="button" data-payment="pix" aria-pressed="'+(d.paymentMethod==='pix')+'">Pix</button><button type="button" data-payment="credit" aria-pressed="'+(d.paymentMethod==='credit')+'">Cartão de crédito</button></div>'+
+    `<div class="payment-choice" aria-label="Forma de pagamento"><button type="button" data-payment="pix" aria-pressed="${d.paymentMethod==='pix'}">${paymentIcon("pix")}<span>Pix</span></button><button type="button" data-payment="credit" aria-pressed="${d.paymentMethod==='credit'}">${paymentIcon("credit")}<span>Cartão de crédito</span></button></div>`+
     (offer?totals+installments+collapsible:'<p class="notice">A tarifa selecionada ficou indisponível. Revise suas acomodações.</p>')+
     '<div class="checkout-flow-actions"><button type="button" class="secondary" data-stage="2">Voltar</button>'+controls+'</div></section>'+
     (collectCard?cardFields(plan,state.cardAmexEnabled,state.holderAddress):'');

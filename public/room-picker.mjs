@@ -34,11 +34,20 @@ const partyKey = party => JSON.stringify([party.adults, party.kids, [...party.ag
 const offerId = ({ roomTypeId, rateplanId }) => `${roomTypeId}:${rateplanId}`;
 const roomPrice = (offer, method) => offer.paymentPrices?.[method] || offer;
 
+const paymentIconPaths = {
+  pix: "m9.9 3.9-6 6a3 3 0 0 0 0 4.2l6 6a3 3 0 0 0 4.2 0l6-6a3 3 0 0 0 0-4.2l-6-6a3 3 0 0 0-4.2 0ZM5 8.8h2.8l3.2 3.1a1.4 1.4 0 0 0 2 0l3.2-3.1H19M5 15.2h2.8l3.2-3.1m2 0 3.2 3.1H19",
+  credit: "M3 8a2.5 2.5 0 0 1 2.5-2.5h13A2.5 2.5 0 0 1 21 8v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16V8Zm0 2h18M6.5 15h3.5",
+};
+
+export function paymentIcon(method) {
+  return `<svg class="payment-method-icon payment-method-icon--${method}" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="${paymentIconPaths[method]}"/></svg>`;
+}
+
 function priceComparison({ pix, credit } = {}) {
   if (!pix || !credit || pix.amountCents === credit.amountCents) return "";
   return `<dl class="room-payment-prices">
-    <div${pix.amountCents < credit.amountCents || credit.available === false ? ' class="is-lower"' : ''}><dt>Pix</dt><dd>${money(pix.amountCents)}</dd></div>
-    <div${credit.available !== false && credit.amountCents < pix.amountCents ? ' class="is-lower"' : ''}><dt>Cartão</dt><dd>${money(credit.amountCents)}${credit.available === false ? '<span class="room-payment-unavailable">Indisponível nesta reserva</span>' : ''}</dd></div>
+    <div${pix.amountCents < credit.amountCents || credit.available === false ? ' class="is-lower"' : ''}><dt>${paymentIcon("pix")}Pix</dt><dd>${money(pix.amountCents)}</dd></div>
+    <div${credit.available !== false && credit.amountCents < pix.amountCents ? ' class="is-lower"' : ''}><dt>${paymentIcon("credit")}Cartão</dt><dd>${money(credit.amountCents)}${credit.available === false ? '<span class="room-payment-unavailable">Indisponível nesta reserva</span>' : ''}</dd></div>
   </dl>`;
 }
 

@@ -35,7 +35,7 @@ function scheduleFields(rule, index, exceptions = false) {
   const fixedStay = !exceptions && fixed;
   const optionalEnd = !exceptions && !fixedStay && rule.sameDayOnly === true;
   return `<fieldset class="promo-schedule ${exceptions ? "promo-schedule--exceptions" : ""}">
-    <legend>${title}</legend>
+    <legend><span class="promo-schedule-title"><span class="promo-schedule-icon">${icon(exceptions ? "calendarException" : "calendarPromotion")}</span>${title}</span></legend>
     <p class="muted-copy">${caption}</p>
     <div class="promo-ranges">${rule[list].map(({ start, end }, row) => {
       const path = `items.${index}.${list}.${row}`;
