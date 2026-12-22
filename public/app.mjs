@@ -1,4 +1,6 @@
 import {mountGuestCounters} from './guest-counter.mjs';
+import { initGoogleAds, readConsent, saveConsent } from './google-tag.mjs';
+initGoogleAds();
 import {
   validateInstallmentPolicy,
   installmentOptions,
@@ -819,7 +821,7 @@ function showPrivacy() {
     modalTitle(
       "Privacidade e cookies",
       "Você escolhe.",
-      `<p>Esta é uma prévia de apresentação. Não há Pixel da Meta, Google Analytics ou tags de publicidade ativos.</p><p>Sua preferência de cookies pode ser salva neste navegador. O painel administrativo usa uma sessão de autenticação protegida. Ao iniciar a conversa com o assistente virtual, seu resumo e suas mensagens serão salvos por até sete dias para acompanhar o planejamento da reserva com a Piria, com processamento pela Piria e pela DeepSeek. Dados de cartão e documento não são enviados ao assistente.</p><p>O consentimento de mensuração é opcional e poderá ser revogado a qualquer momento. A política completa da pousada será validada antes da operação real.</p><div class="checkout-actions"><button class="button outline" data-consent="essential">Só o essencial</button><button class="button" data-consent="all">Permitir mensuração</button></div>`,
+      `<p>Usamos cookies essenciais para o funcionamento do site. Com sua permissão, a tag do Google Ads mede os acessos e o desempenho dos anúncios da pousada.</p><p>Sua preferência de cookies pode ser salva neste navegador. O painel administrativo usa uma sessão de autenticação protegida. Ao iniciar a conversa com o assistente virtual, seu resumo e suas mensagens serão salvos por até sete dias para acompanhar o planejamento da reserva com a Piria, com processamento pela Piria e pela DeepSeek. Dados de cartão e documento não são enviados ao assistente.</p><p>A mensuração é opcional. Você pode alterar sua escolha neste menu de privacidade e cookies.</p><div class="checkout-actions"><button class="button outline" data-consent="essential">Só o essencial</button><button class="button" data-consent="all">Permitir mensuração</button></div>`,
     ),
   );
 }
@@ -828,10 +830,7 @@ document.addEventListener("click", (event) => {
   const button = event.target.closest("[data-consent]");
   if (!button) return;
   const choice = button.dataset.consent;
-  const saved = safeWrite("sj-consent-v1", {
-    choice,
-    updatedAt: new Date().toISOString(),
-  });
+  const saved = saveConsent(choice);
   $("#cookie-banner").hidden = true;
   if (infoDialog.open) infoDialog.close();
   toast(
@@ -840,12 +839,12 @@ document.addEventListener("click", (event) => {
       : "Preferência aplicada nesta sessão. O armazenamento está indisponível.",
   );
 });
-if (!safeRead("sj-consent-v1")) {
+if (!readConsent()) {
   let consentDue = false;
   const showConsent = () => {
     if (
       !consentDue ||
-      safeRead("sj-consent-v1") ||
+      readConsent() ||
       document.querySelector("dialog[open]") ||
       document.body.classList.contains("menu-open")
     )

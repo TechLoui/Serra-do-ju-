@@ -54,12 +54,16 @@ const headers = {
   "Content-Security-Policy":
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self'; font-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'",
 };
+const publicSiteCsp = headers['Content-Security-Policy']
+  .replace("script-src 'self'", "script-src 'self' https://www.googletagmanager.com https://www.googleadservices.com https://www.google.com")
+  .replace("connect-src 'self'", "connect-src 'self' https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://www.google.com https://www.google.com.br https://ad.doubleclick.net")
+  + '; frame-src https://www.googletagmanager.com';
 // Songbird posts the challenge inside its iframe to the HTTPS ACS chosen by each issuer.
-const cardCheckoutCsp = headers['Content-Security-Policy']
+const cardCheckoutCsp = publicSiteCsp
   .replace("script-src 'self'", "script-src 'self' https://mpi.braspag.com.br https://www.pagador.com.br https://*.cardinaltrusted.com https://*.cardinalcommerce.com")
   .replace("connect-src 'self'", "connect-src 'self' https://www.pagador.com.br https://transaction.cieloecommerce.cielo.com.br https://*.cardinaltrusted.com https://*.cardinalcommerce.com")
   .replace("form-action 'self'", "form-action 'self' https:")
-  + '; frame-src https:';
+  .replace('frame-src https://www.googletagmanager.com', 'frame-src https:');
 
 function send(
   req,
@@ -327,7 +331,8 @@ export async function createApp({
         if(isHome&&posters)content=Buffer.from(content.toString('utf8').replaceAll('assets/hero/desktop.webp',posters.desktop.src).replaceAll('assets/hero/mobile.webp',posters.compact.src));
       }
       const allowCardScripts=pathname==='/reserva'&&env.BOOKING_CARD_ENABLED==='true';
-      await sendStatic(req,res,content,type,headers,{'Cache-Control':cachePolicy(pathname,type,env.NODE_ENV==='production'),...(allowCardScripts?{'Content-Security-Policy':cardCheckoutCsp}:{}),...(pathname==='/reserva'?{Vary:'Accept-Encoding, X-Serra-Checkout-Proxy'}:{}),...(path.basename(resolved)==='index.html'?{Vary:'Accept-Encoding, Sec-CH-UA-Mobile, User-Agent, Save-Data'}:{})});
+      const publicTrackingPage = ['index.html', 'reserva.html'].includes(path.basename(resolved));
+      await sendStatic(req,res,content,type,headers,{'Cache-Control':cachePolicy(pathname,type,env.NODE_ENV==='production'),...(publicTrackingPage?{'Content-Security-Policy':allowCardScripts?cardCheckoutCsp:publicSiteCsp}:{}),...(pathname==='/reserva'?{Vary:'Accept-Encoding, X-Serra-Checkout-Proxy'}:{}),...(path.basename(resolved)==='index.html'?{Vary:'Accept-Encoding, Sec-CH-UA-Mobile, User-Agent, Save-Data'}:{})});
     } catch {
       // Não inclui caminhos internos, payloads ou dados de visitantes nos logs.
       console.error("Falha ao servir uma requisição.");

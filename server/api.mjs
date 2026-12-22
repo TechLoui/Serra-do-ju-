@@ -13,6 +13,7 @@ import {createBookingCatalogue} from './booking-catalogue.mjs';
 import {createPriceCalendar} from './price-calendar.mjs';
 import {createBookingContinuation,createContinuationRoutes} from './booking-continuation.mjs';
 import { createArtaxAdmin } from "./artax-admin.mjs";
+import { GOOGLE_ADS_ID } from '../public/google-tag.mjs';
 import {
   validateCieloNotification,
   verifyCieloHeader,
@@ -703,9 +704,10 @@ export function createApi({
               {
                 id: "google",
                 name: "Google Ads e GA4",
-                state: "pending",
+                state: "configured",
+                stateLabel: "Tag configurada",
                 detail:
-                  "Aguardando propriedade, conta de anúncios e autorização das APIs.",
+                  `Tag Google Ads ${GOOGLE_ADS_ID} instalada nas páginas públicas e ativada após consentimento. Conversões específicas, GA4 e relatórios de campanhas exigem configuração própria.`,
               },
             ],
           });

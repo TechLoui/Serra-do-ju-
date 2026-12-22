@@ -48,6 +48,15 @@ test("HEAD tem metadados e não envia o conteúdo da página", async () => {
   assert.ok(Number(response.headers.get("content-length")) > 0);
   assert.equal(await response.text(), "");
 });
+
+test('CSP permite a tag Google somente nas páginas públicas',async()=>{
+  for(const route of ['/','/acomodacoes','/reserva']) {
+    const response=await fetch(origin+route);
+    assert.match(response.headers.get('content-security-policy'),/script-src 'self'[^;]*https:\/\/www\.googletagmanager\.com/);
+  }
+  const admin=await fetch(origin+'/admin');
+  assert.doesNotMatch(admin.headers.get('content-security-policy'),/googletagmanager|googleadservices|doubleclick/);
+});
 test("Hero recebe a abertura otimizada; páginas internas não iniciam vídeo de fundo", async () => {
   const home = await (await fetch(origin + "/")).text();
   assert.ok(home.includes('src="'+deliveredVideo('hero-pool')+'" autoplay data-hero-enabled="true"'));

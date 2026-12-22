@@ -1,4 +1,6 @@
 import { mountGuestCounters } from "./guest-counter.mjs";
+import { initGoogleAds } from './google-tag.mjs';
+initGoogleAds();
 import { escapeHTML as esc, money, dateLabel, validateStay, validateParty, partyLabel, businessToday, localISO, parseDate, validCPF } from "./domain.mjs";
 import { installmentOptions, installmentLabel } from "./installments.mjs";
 import { roomPhotos } from "./room-photos.mjs?v=20261218-quartos";
