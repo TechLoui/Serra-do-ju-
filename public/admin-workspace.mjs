@@ -1018,7 +1018,7 @@ export function createWorkspace({
             "De onde vêm os encontros.",
             "Acompanhe a aquisição e as conversões quando as fontes estiverem conectadas.",
           ) +
-          `<section class="workspace-panel">${empty("Acompanhe suas campanhas.", "O Google Tag Manager organiza as tags do site, carregadas após consentimento. Os relatórios de campanhas e investimento dependem de autorização das APIs Meta Ads e Google Ads.", '<button class="secondary-button" data-tab="integrations">Ver conexões ' + icon("arrow") + "</button>")}</section><div class="funnel-steps">${["Visita ao site", "Pesquisa de datas", "Início do checkout", "Pagamento e reserva confirmados"].map((name, i) => `<div><span>0${i + 1}</span><strong>${name}</strong>${icon("arrow")}</div>`).join("")}</div>`;
+          `<section class="workspace-panel">${empty("Acompanhe suas campanhas.", "O Google Tag Manager carrega nas páginas públicas com modo de consentimento avançado. A escolha de cookies controla o armazenamento de mensuração. Os relatórios de campanhas e investimento dependem de autorização das APIs Meta Ads e Google Ads.", '<button class="secondary-button" data-tab="integrations">Ver conexões ' + icon("arrow") + "</button>")}</section><div class="funnel-steps">${["Visita ao site", "Pesquisa de datas", "Início do checkout", "Pagamento e reserva confirmados"].map((name, i) => `<div><span>0${i + 1}</span><strong>${name}</strong>${icon("arrow")}</div>`).join("")}</div>`;
       } else if (tab === "audit") {
         const value = await api("admin/audit");
         if (token !== request) return;

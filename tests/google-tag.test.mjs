@@ -12,15 +12,20 @@ async function browser({ path='/', choice=null, legacy=false, hostname='www.serr
     head:{append:script=>scripts.push(script)},querySelector:()=>({querySelector:()=>null}),createElement:()=>({})};
   const mod=await import('../public/google-tag.mjs?test='+crypto.randomUUID());
   mod.initGoogleTagManager();
-  return {...mod,scripts,storage,events,commands:()=>Array.from(window.dataLayer||[],args=>Array.from(args))};
+  return {...mod,scripts,storage,events,commands:()=>Array.from(window.dataLayer||[],args=>args.event?args:Array.from(args))};
 }
 
-test('GTM não carrega sem consentimento, com recusa ou com a escolha antiga',async()=>{
+test('GTM carrega sem escolha, com recusa ou escolha antiga; armazenamento permanece negado',async()=>{
   for(const options of [{},{choice:'essential'},{legacy:true}]) {
     const b=await browser(options);
-    assert.equal(b.scripts.length,0);
+    assert.equal(b.scripts.length,1);
     assert.equal(b.commands()[0][2].ad_storage,'denied');
-    assert.equal(b.commands().filter(([command])=>command==='config').length,0);
+    assert.equal(b.commands()[0][2].analytics_storage,'denied');
+    assert.equal(b.commands()[0][2].ad_user_data,'denied');
+    assert.equal(b.commands()[0][2].ad_personalization,'denied');
+    assert.equal(b.commands().filter(item=>item[0]==='config').length,0);
+    const start=b.commands().find(item=>item.event==='gtm.js');
+    assert.ok(start['gtm.start']>0);
   }
 });
 
@@ -30,11 +35,12 @@ test('Aceite carrega a tag uma vez e exclui parâmetros, tokens e personalizaç�
   assert.equal(b.scripts.length,1);
   assert.equal(b.scripts[0].src,'https://www.googletagmanager.com/gtm.js?id=GTM-PFQB9SH9');
   assert.equal(b.scripts[0].async,true);
-  const configs=b.commands().filter(([command])=>command==='config');
+  const configs=b.commands().filter(item=>item[0]==='config');
   assert.equal(configs.length,0,'Nenhuma instalação direta do Google Ads deve duplicar as tags do GTM');
-  const settings=b.commands().find(([command])=>command==='set');
-  assert.deepEqual(settings[1],{page_location:'https://www.serradojua.com.br/reserva',page_referrer:'https://www.serradojua.com.br/reserva',allow_ad_personalization_signals:false,allow_enhanced_conversions:false});
-  assert.equal(b.commands().filter(([command])=>command==='js').length,1);
+  const settings=b.commands().find(item=>item[0]==='set');
+  assert.deepEqual(settings[1],{page_location:'https://www.serradojua.com.br/reserva',page_referrer:'https://www.serradojua.com.br/reserva',allow_ad_personalization_signals:false,allow_enhanced_conversions:false,ads_data_redaction:true,url_passthrough:false});
+  assert.equal(b.commands().filter(item=>item.event==='gtm.js').length,1);
+  assert.equal(b.commands().at(-1)[2].ad_storage,'granted');
   b.saveConsent('essential');
   assert.equal(b.commands().at(-1)[2].ad_storage,'denied');
   assert.equal(b.readConsent().choice,'essential');
@@ -44,6 +50,7 @@ test('Aceite carrega a tag uma vez e exclui parâmetros, tokens e personalizaç�
 test('Consentimento persistido é reutilizado e mudanças entre abas são respeitadas',async()=>{
   const b=await browser({choice:'all'});
   assert.equal(b.scripts.length,1);
+  assert.equal(b.commands()[0][2].ad_storage,'granted');
   b.storage.set(b.CONSENT_KEY,JSON.stringify({choice:'essential'}));
   b.events.storage({key:b.CONSENT_KEY});
   assert.equal(b.commands().at(-1)[2].analytics_storage,'denied');

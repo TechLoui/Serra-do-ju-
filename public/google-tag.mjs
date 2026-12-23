@@ -4,6 +4,9 @@ const publicHosts = new Set(["serradojua.com.br", "www.serradojua.com.br", "serr
 const denied = { ad_storage:"denied", analytics_storage:"denied", ad_user_data:"denied", ad_personalization:"denied" };
 let initialized = false;
 let configured = false;
+const consentState = choice => choice === 'all'
+  ? { ...denied, ad_storage:'granted', analytics_storage:'granted' }
+  : { ...denied };
 
 export function readConsent() {
   try {
@@ -14,9 +17,11 @@ export function readConsent() {
 
 function applyConsent(choice) {
   if (!initialized) return;
-  const permitted = choice === "all";
-  window.gtag("consent", "update", permitted ? { ...denied, ad_storage:"granted", analytics_storage:"granted" } : denied);
-  if (!permitted || configured) return;
+  window.gtag("consent", "update", consentState(choice));
+}
+
+function loadContainer() {
+  if (configured) return;
   configured = true;
   const cleanReferrer = (() => {
     try { const referrer = new URL(document.referrer); return referrer.origin + referrer.pathname; }
@@ -27,8 +32,10 @@ function applyConsent(choice) {
     page_referrer: cleanReferrer,
     allow_ad_personalization_signals: false,
     allow_enhanced_conversions: false,
+    ads_data_redaction: true,
+    url_passthrough: false,
   });
-  window.gtag("js", new Date());
+  window.dataLayer.push({ 'gtm.start':Date.now(), event:'gtm.js' });
   const script = document.createElement("script");
   script.id = "serra-google-tag";
   script.async = true;
@@ -51,7 +58,7 @@ function checkoutConsent() {
   banner.setAttribute("aria-label", "Preferências de cookies");
   banner.hidden = !!readConsent();
   banner.innerHTML = `<p><strong>Sua privacidade, sua escolha.</strong></p>
-    <p>Além dos cookies essenciais, você pode permitir a mensuração dos acessos e anúncios da pousada.</p>
+    <p>Além dos cookies essenciais, você pode permitir cookies para medir os acessos e anúncios da pousada.</p>
     <div><button type="button" class="secondary" data-consent="essential">Só o essencial</button>
     <button type="button" class="primary" data-consent="all">Permitir mensuração</button></div>`;
   document.body.append(banner);
@@ -75,13 +82,15 @@ export function initGoogleTagManager() {
   initialized = true;
   window.dataLayer = window.dataLayer || [];
   window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
-  window.gtag("consent", "default", denied);
-  applyConsent(readConsent()?.choice);
+  // Advanced Consent Mode: container detection is independent from cookie consent.
+  // Set consent before the GTM event and its asynchronous script can run.
+  window.gtag("consent", "default", consentState(readConsent()?.choice));
+  loadContainer();
   window.addEventListener("storage", event => { if (event.key === CONSENT_KEY) applyConsent(readConsent()?.choice); });
   const banner = document.querySelector("#cookie-banner");
   if (banner) {
     const copy = banner.querySelector(".cookie-copy");
-    if (copy) copy.textContent = "Usamos cookies essenciais para o site funcionar. Você decide se permite a mensuração dos acessos e anúncios da pousada.";
+    if (copy) copy.textContent = "Usamos cookies essenciais para o site funcionar. Você decide se permite cookies para medir acessos e anúncios.";
     const accept = banner.querySelector('[data-consent="all"]');
     if (accept) accept.textContent = "Permitir mensuração";
   } else if (location.pathname === "/reserva" || location.pathname === "/reserva.html") checkoutConsent();

@@ -709,7 +709,7 @@ export function createApi({
                 state: "configured",
                 stateLabel: "Contêiner configurado",
                 detail:
-                  `Contêiner ${GTM_CONTAINER_ID} instalado nas páginas públicas e ativado após consentimento. As tags e conversões são gerenciadas no Google Tag Manager; os relatórios de campanhas exigem conexão própria.`,
+                  `Contêiner ${GTM_CONTAINER_ID} carregado nas páginas públicas independentemente da escolha de cookies, com consentimento negado por padrão. A escolha controla o armazenamento de mensuração. As tags e conversões são gerenciadas no Google Tag Manager; os relatórios de campanhas exigem conexão própria.`,
               },
             ],
           });
