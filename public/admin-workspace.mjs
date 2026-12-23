@@ -1,4 +1,5 @@
 import { billingMarkup, updateBillingPreview } from "./admin-billing.mjs";
+import { bookingTermsEditor, bookingTermsReview } from './admin-booking-terms.mjs';
 import { newPromotion, promotionsMarkup, validatePromotionRange } from "./admin-promotions.mjs?v=periodos";
 import { organizeEditor, mergeUploadedMedia } from "./admin-editor-flow.mjs";
 import { createAdminFlow } from "./admin-flow.mjs";
@@ -35,6 +36,7 @@ const editorSections = [
   "faq",
   "billing",
   "promotions",
+  "booking-terms",
 ];
 const roleNames = {
   admin: "Administrador",
@@ -503,11 +505,13 @@ export function createWorkspace({
         settings: "Tudo bem combinado.",
         billing: "Cada escolha, bem combinada.",
         promotions: "Promoções do site",
+        "booking-terms": "Condições da reserva",
       }[tab],
       {
         billing:
           "Defina parcelas e juros com clareza. Simule e confira antes de publicar.",
         promotions: "Configure descontos sobre as tarifas do Artax para as reservas feitas no site.",
+        "booking-terms": "Edite os textos exibidos antes da confirmação do Pix ou cartão.",
         content: "Edite a abertura e acompanhe a prévia antes de publicar.",
         gallery:
           "Escolha o que aparece, organize os ambientes e cuide dos detalhes.",
@@ -526,6 +530,7 @@ export function createWorkspace({
           settings: "/#contato",
           billing: "/#planejar",
           promotions: "/reserva",
+          "booking-terms": "/reserva",
         }[tab] +
         '" class="secondary-button" target="_blank" rel="noopener">' +
         icon("external") +
@@ -546,6 +551,7 @@ export function createWorkspace({
         settings: settingsEditor,
         billing: billingEditor,
         promotions: () => promotionsMarkup(draft, savebar(), promotionCategories),
+        'booking-terms': () => bookingTermsEditor(draft, savebar()),
       }[tab]();
     bindEditor();
     if (tab === "promotions") {
@@ -853,6 +859,7 @@ export function createWorkspace({
   }
   function snapshot(section, value) {
     if (!value) return "<p>Sem versão anterior.</p>";
+    if(section==='booking-terms')return bookingTermsReview(value);
     if (section === "billing")
       return `<h3>Até ${value.maxInstallments}x ${value.interestEnabled ? "com condições de juros" : "sem juros"}</h3><p>${value.interestEnabled ? `Juros a partir de ${value.interestFrom}x · ${new Intl.NumberFormat("pt-BR").format(value.monthlyInterestBps / 100)}% ao mês.` : "Sem acréscimo de juros no cartão."}</p>`;
     if (section === "content")

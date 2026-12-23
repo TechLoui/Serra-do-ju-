@@ -1,4 +1,5 @@
 import { validateInstallmentPolicy } from "../public/installments.mjs";
+import { emptyBookingTerms, validateBookingTerms } from '../public/booking-terms.mjs';
 import { emptyPromotions, normalizePromotionSchedule, validatePromotions } from "./site-promotions.mjs";
 import { readFile } from "node:fs/promises";
 const [defaults, manifest, films] = await Promise.all(
@@ -16,6 +17,7 @@ export const sections = [
   "faq",
   "billing",
   "promotions",
+  "booking-terms",
 ];
 export const sectionLabels = {
   content: "Abertura do site",
@@ -25,6 +27,7 @@ export const sectionLabels = {
   billing: "Parcelamento",
   faq: "Perguntas frequentes",
   promotions: "Promoções",
+  "booking-terms": "Condições da reserva",
 };
 export const mediaCatalog = [
   ...[
@@ -96,6 +99,7 @@ export function catalogMaps(assets = []) {
 export function sectionDefault(section, assets = []) {
   if (!sections.includes(section)) throw new Error("INVALID_SECTION");
   if (section === "promotions") return emptyPromotions();
+  if (section === 'booking-terms') return emptyBookingTerms();
   const value = structuredClone(
     section === "gallery" ? defaultGallery : defaults[section],
   );
@@ -163,6 +167,7 @@ function unique(values) {
 }
 export function validateSection(section, value, assets = []) {
   if (section === "promotions") return validatePromotions(value);
+  if (section === 'booking-terms') return validateBookingTerms(value);
   if (!value || !Number.isSafeInteger(value.revision) || value.revision < 0)
     invalid();
   const revision = value.revision;

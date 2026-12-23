@@ -163,8 +163,10 @@ export function createRealBooking({store,payments,customers,catalogue,bookings,p
  }
  async function currentOffer(flow) {
   const offer=await fresh(flow.stay,flow.selection,flow.source,flow.method,flow.offer.couponCode);
-  if(offer.amountCents!==flow.offer.amountCents||offer.cancellationPolicy!==flow.offer.cancellationPolicy||
-     offer.prepaymentPolicy!==flow.offer.prepaymentPolicy||JSON.stringify(offer.rooms||null)!==JSON.stringify(flow.offer.rooms||null))
+  if(offer.cancellationPolicy!==flow.offer.cancellationPolicy||offer.prepaymentPolicy!==flow.offer.prepaymentPolicy||
+     (offer.additionalTerms||'')!==(flow.offer.additionalTerms||'')||(offer.termsRevision||0)!==(flow.offer.termsRevision||0))
+   throw fail('BOOKING_TERMS_CHANGED');
+  if(offer.amountCents!==flow.offer.amountCents||JSON.stringify(offer.rooms||null)!==JSON.stringify(flow.offer.rooms||null))
    throw fail('BOOKING_PRICE_CHANGED');
   return offer;
  }

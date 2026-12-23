@@ -117,6 +117,7 @@ export async function createApp({
   const catalogue=createBookingCatalogue({
     artax,env,readSite:()=>publicSiteData(services),
     readPromotions:()=>services?.readSection ? services.readSection("promotions") : sectionDefault("promotions"),
+    readTerms:()=>services?.readSection ? services.readSection('booking-terms') : sectionDefault('booking-terms'),
   }),readBilling=()=>services?services.readSection('billing'):sectionDefault('billing');
   const bookingsClient = createArtaxBookingClient({ env, budget: artaxBudget });
   const realBooking=realBookingService||createRealBooking({store:services?.realBookingStore,payments:services?.paymentStore,customers:services?.customers,catalogue,readBilling,bookings:bookingsClient,pix:createPixClient({env}),cielo:createCieloClient({env}),env});

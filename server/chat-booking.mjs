@@ -58,14 +58,14 @@ export function createChatBooking({store,realBooking,catalogue,sendNotice,now=Da
    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.email))return{reply:intro+'Qual e-mail usamos para a reserva?'};
    if(!/^\d{8,15}$/.test(draft.phone.replace(/\D/g,'')))return{reply:intro+'Qual é o celular com DDD do titular?'};
    if(!r.document){await store.save(id,{awaitingDocument:true});return{reply:intro+(r.invalidDocument?'O CPF informado não é válido. Envie apenas o CPF do titular para continuarmos.':'Para emitir o Pix, envie apenas o CPF do titular. Ele será tratado pelo sistema de pagamento e não enviado ao modelo de IA.')};}
-   const fingerprint=hash(JSON.stringify([draft.arrival,draft.departure,draft.adults,draft.kids,draft.ages,draft.first_name,draft.last_name,draft.email,draft.phone,selection,offer.amountCents,r.document]));
+   const fingerprint=hash(JSON.stringify([draft.arrival,draft.departure,draft.adults,draft.kids,draft.ages,draft.first_name,draft.last_name,draft.email,draft.phone,selection,offer.amountCents,offer.cancellationPolicy,offer.prepaymentPolicy,offer.additionalTerms,offer.termsRevision,r.document]));
    let flow=r.flowId&&r.fingerprint===fingerprint?await realBooking.get(r.flowId,owner(id)):null;
    if(flow&&confirmation(text)&&r.awaitingConfirmation){
     flow=await realBooking.reserve(flow.id,owner(id),{acceptedTerms:true});if(flow.state==='booking_registered')flow=await realBooking.generatePix(flow.id,owner(id));
     await store.save(id,{awaitingConfirmation:false,awaitingDocument:false,paymentId:flow.paymentId,watchPayment:!!flow.paymentId,nextCheckAt:now(),watchUntil:now()+24*3600000});return currentReply({flowId:flow.id},id);
    }
    if(!flow){flow=await realBooking.quote({draft,selection,document:r.document,owner:owner(id),source:r.source||'site'});await store.save(id,{flowId:flow.id,fingerprint,awaitingConfirmation:true,awaitingDocument:false});}
-   return{reply:`Confira antes de confirmar:\n${offer.name}\n${dateLabel(draft.arrival)} a ${dateLabel(draft.departure)} · ${partyLabel(draft)}\nTitular: ${draft.first_name} ${draft.last_name}\nTotal da reserva e do Pix: ${money(flow.amountCents)}.\n${offer.cancellationPolicy||''}\n${offer.prepaymentPolicy||''}\n\nSe estiver de acordo com os dados, o pagamento integral e as condições, responda CONFIRMAR PIX. Só então registrarei a reserva e emitirei o Pix.`,attachment:{kind:'pix-review',amountCents:flow.amountCents,flowId:flow.id}};
+   return{reply:`Confira antes de confirmar:\n${offer.name}\n${dateLabel(draft.arrival)} a ${dateLabel(draft.departure)} · ${partyLabel(draft)}\nTitular: ${draft.first_name} ${draft.last_name}\nTotal da reserva e do Pix: ${money(flow.amountCents)}.\n${offer.cancellationPolicy||''}\n${offer.prepaymentPolicy||''}\n${offer.additionalTerms||''}\n\nSe estiver de acordo com os dados, o pagamento integral e as condições, responda CONFIRMAR PIX. Só então registrarei a reserva e emitirei o Pix.`,attachment:{kind:'pix-review',amountCents:flow.amountCents,flowId:flow.id}};
   },
   async tick(){if(running||!store)return;running=true;try{
    if(now()-cleanedAt>3600000){await store.cleanup();cleanedAt=now();}if(now()-pmsWindow>=60000){pmsWindow=now();pmsChecks=0;}

@@ -11,6 +11,7 @@ import { collectRoomParty, roomBreakdown } from "./booking-rooms.mjs?v=20261218-
 import { canAddRoom, cartDetails, cartMarkup, paymentIcon, restoreRoomCart, readRoomParty, roomParty, roomPickerMarkup, roomOccupancyPrompt } from "./room-picker.mjs?v=precos-por-pagamento";
 import { authorizeCardInBrowser, cardFields, fillBillingFromHolder, validCardFields } from './booking-card.mjs?v=endereco-do-titular';
 import { bookingConfirmationStatus, bookingSuccessMarkup } from './booking-success.mjs';
+import { bookingTermsMarkup } from './booking-terms.mjs';
 const root=document.querySelector('#reservation');
 let state,csrf,stage=0,busy=false,error='',polling=false;
 let guestStep=0;
@@ -186,6 +187,7 @@ const reservationErrors = {
   BOOKING_NO_AVAILABILITY: 'A acomodação ficou indisponível. Consulte outras opções para estas datas.',
   BOOKING_AMOUNT_LIMIT: 'O valor ultrapassa o limite de operação configurado pela pousada.',
   BOOKING_PRICE_CHANGED: 'O valor mudou. Confira a tarifa atualizada antes de continuar.',
+  BOOKING_TERMS_CHANGED: 'As condições da reserva foram atualizadas. Confira os textos e aceite novamente antes de pagar.',
   BOOKING_ALREADY_REGISTERED: 'A reserva já foi registrada e o pagamento está em acompanhamento.',
   BOOKING_INVENTORY_BUSY: 'Outra reserva está em andamento para esta acomodação. Consulte novamente.',
   BOOKING_QUOTE_EXPIRED: 'A cotação expirou. Confira o valor e tente novamente.',
@@ -302,8 +304,7 @@ function payment(){
   const totals=offer?'<div class="checkout-payment-total"><div><span>Total da estadia</span><strong>'+money(offer.amountCents)+'</strong></div>'+
     (offer.discountCents&&!offer.couponCode?'<small>Economia de '+money(offer.discountCents)+'</small>':'')+'</div>':'';
   const collapsible=offer?'<details class="checkout-details" '+(state.couponError||offer.couponCode?'open':'')+'><summary>Cupom de desconto</summary>'+couponMarkup(offer)+'</details>'+
-    '<details class="checkout-details"><summary>Condições da reserva</summary><p>'+esc(offer.cancellationPolicy||'Consulte as condições de cancelamento com a pousada.')+'</p>'+
-    (offer.prepaymentPolicy?'<p>'+esc(offer.prepaymentPolicy)+'</p>':'')+'</details>':'';
+    '<details class="checkout-details"><summary>Condições da reserva</summary>'+bookingTermsMarkup(offer)+'</details>':'';
   const installments=options.length>1?'<form data-step="installments"><label>Parcelamento<select name="installments">'+
     options.map(p=>'<option value="'+p.installments+'" '+(plan.installments===p.installments?'selected':'')+'>'+esc(installmentLabel(p))+'</option>').join('')+'</select></label></form>':'';
   let controls='';
@@ -511,8 +512,9 @@ async function payCard(button) {
       focusReservation('reservation-error');
       return;
     }
-    if(e.code==='BOOKING_PRICE_CHANGED'||e.code==='BOOKING_NO_AVAILABILITY'){
-      state=await api().catch(()=>state);
+    if(['BOOKING_PRICE_CHANGED','BOOKING_TERMS_CHANGED','BOOKING_NO_AVAILABILITY'].includes(e.code)){
+      if(e.code==='BOOKING_TERMS_CHANGED')await save();
+      else state=await api().catch(()=>state);
       error=reservationError(e.code);
       render();
       focusReservation('reservation-error');
@@ -601,7 +603,7 @@ if(button.hasAttribute('data-pay-reservation')){
        if(!roomSearchError)roomSearchError='A tarifa da seleção anterior mudou. Confira as opções atualizadas.';
        return;
      }
-     if(e.code==='BOOKING_PRICE_CHANGED'||couponMessages[e.code]){
+     if(['BOOKING_PRICE_CHANGED','BOOKING_TERMS_CHANGED'].includes(e.code)||couponMessages[e.code]){
        await save();
        if(!state.offer)stage=1;
      }

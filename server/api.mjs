@@ -51,6 +51,7 @@ const permissions = {
     "settings",
     "billing",
     "promotions",
+    "booking-terms",
     "faq",
     "audit",
     "assistant",
@@ -115,6 +116,7 @@ export function createApi({
   const bookingCatalogue=createBookingCatalogue({
     artax:artaxClient,env,readSite:()=>publicSiteData(services),
     readPromotions:()=>services?.readSection ? services.readSection("promotions") : sectionDefault("promotions"),
+    readTerms:()=>services?.readSection ? services.readSection('booking-terms') : sectionDefault('booking-terms'),
   });
   const priceCalendar=createPriceCalendar({catalogue:bookingCatalogue});
   const artaxAdmin = createArtaxAdmin({ env, artax: artaxClient, journal: services?.artaxWrites, budget: artaxBudget });

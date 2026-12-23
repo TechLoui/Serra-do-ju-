@@ -1,5 +1,6 @@
 import { createAdminFlow } from "./admin-flow.mjs";
 import { esc, icon } from "./admin-ui.mjs";
+import { bookingTermsReview } from './admin-booking-terms.mjs';
 const select = (root, selector) => root.querySelector(selector);
 const section = (className = "workspace-panel") => {
   const el = document.createElement("section");
@@ -20,6 +21,7 @@ const rows = (values) =>
 const list = (items, kind) =>
   `<div class="flow-review-list">${items.map((item) => `<article><div><strong>${esc(item.name || item.question)}</strong><span>${item.active === false || item.visible === false ? "Oculto no site" : "Publicado no site"}</span></div><p>${esc(item.description || item.answer)}</p>${kind === "rooms" ? `<small>Unidades: ${esc(item.units.join(", ") || "Ainda não vinculadas")}${item.featured ? " · Em destaque" : ""}</small>` : ""}</article>`).join("")}</div>`;
 export function editorReview(tab, draft, loaded) {
+  if(tab==='booking-terms')return bookingTermsReview(draft);
   if (tab === "content")
     return rows([
       ["Chamada", draft.eyebrow],
@@ -142,6 +144,10 @@ export function organizeEditor({
     review = reviewPanel();
     review.append(preview);
     mark(review, "Revisar");
+  }
+  if(tab==='booking-terms') {
+    for(const panel of root.querySelectorAll('[data-terms-panel]'))mark(panel,panel.dataset.termsPanel);
+    mark(reviewPanel(),'Revisar');
   }
   if (tab === "settings") {
     const grid = select(root, ".settings-grid"),

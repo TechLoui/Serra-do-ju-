@@ -10,6 +10,15 @@ import {chatPaymentMarkup} from '../public/chat-payment.mjs';
 import {createAssistantStore} from '../server/assistant-store.mjs';
 import {createAssistant} from '../server/assistant.mjs';
 import {memoryServices} from './helpers/memory.mjs';
+test('Condições publicadas durante a conversa são reapresentadas antes de gerar Pix',async()=>{
+ const f=await fixture();await f.advance('Pix');await f.service.sanitize(f.id,'12345678909');await f.advance('CPF recebido');
+ const original=f.catalogue.availability;
+ f.catalogue.availability=async(...args)=>{const data=await original(...args);data.offers[0].additionalTerms='Orientação atualizada da pousada.';data.offers[0].termsRevision=1;return data;};
+ const review=await f.advance('CONFIRMAR PIX');
+ assert.equal(review.attachment.kind,'pix-review');assert.match(review.reply,/Orientação atualizada da pousada/);
+ assert.deepEqual(f.counts(),{creates:0,pixes:0});
+ await f.advance('CONFIRMAR PIX');assert.deepEqual(f.counts(),{creates:1,pixes:1});
+});
 async function fixture(){const db=fakeFirestore(),id=randomUUID(),notices=[];let at=Date.now(),reference='',creates=0,pixes=0,gateway=12,pms=1;
  const draft={arrival:addDays(businessToday(),3),departure:addDays(businessToday(),4),adults:2,kids:0,ages:[],first_name:'Pessoa',last_name:'de Teste',email:'teste@example.com',phone:'62900000000',paymentMethod:'pix',categoryPreference:'Confortável Varanda'};
  const catalogue={catalogue:async()=>({}),availability:async()=>({offers:[{roomTypeId:8054,rateplanId:5091,categoryId:'8054',name:'Quarto Confortável Varanda',amountCents:54000,availableUnits:3,cancellationPolicy:'Condições consultadas',prepaymentPolicy:'Pagamento integral'}],categories:[{id:'8054',units:[{id:40612}]}]})};
