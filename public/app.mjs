@@ -1,4 +1,5 @@
 import {mountGuestCounters} from './guest-counter.mjs';
+import './reservation-cues.mjs?v=20261226-reservar';
 import { initGoogleTagManager, readConsent, saveConsent } from './google-tag.mjs';
 initGoogleTagManager();
 import {

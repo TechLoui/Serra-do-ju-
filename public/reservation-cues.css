@@ -1,0 +1,80 @@
+/* Uma ação de reserva legível, consistente e ligada ao motor existente. */
+#public-site .reservation-primary {
+  display:inline-flex;align-items:center;justify-content:center;gap:14px;
+  min-height:52px;padding:15px 24px;border:1px solid #36522e;border-radius:12px 12px 24px 12px;
+  background:#36522e;color:#fff;font:600 15px/1.4 var(--label);letter-spacing:.01em;text-transform:none;
+  text-decoration:none;box-shadow:0 5px 14px #253a1f15;cursor:pointer;max-width:100%;
+  transition:background .2s,transform .2s,box-shadow .2s;
+}
+#public-site .reservation-primary:hover {background:#294324;border-color:#294324;transform:translateY(-2px);box-shadow:0 8px 20px #253a1f25;}
+#public-site .reservation-primary:focus-visible,#public-site .booking-float:focus-visible {outline:3px solid #be9e51;outline-offset:5px;}
+.reservation-primary svg {width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.5;flex-shrink:0;}
+.reservation-primary>span:last-child {margin-left:auto;font-size:21px;line-height:1;}
+#public-site .page-hero .reservation-primary,#public-site .page-reservation .reservation-primary {
+  margin-top:24px;background:#e0c583;border-color:#e0c583;color:#263522;box-shadow:0 7px 22px #17241525;
+}
+#public-site .page-hero .reservation-primary:hover,#public-site .page-reservation .reservation-primary:hover {background:#ebd49f;}
+#public-site .header .header-book {font-size:14px;font-weight:600;min-height:48px;box-shadow:0 4px 16px #12201118;}
+#public-site .header:is(.is-scrolled,.is-menu-open) .header-book {background:#36522e;border-color:#36522e;color:#fff;}
+#public-site .hero .hero-reserve {background:#e0c583;color:#263522;border:1px solid #e0c583;font-weight:600;font-size:15px;letter-spacing:.01em;text-transform:none;box-shadow:0 6px 24px #17241526;}
+#public-site .hero .hero-reserve:hover {background:#ebd49f;}
+#public-site .hero {height:100svh;min-height:100svh;max-height:none;}
+.reservation-invitation {
+  position:relative;display:flex;align-items:center;justify-content:space-between;gap:36px;
+  max-width:1240px;margin:44px auto 64px;padding:36px 42px;border:1px solid #d6dbc8;border-radius:20px 20px 52px 20px;
+  background:linear-gradient(115deg,#f1f3e8,#e8ecdc);color:#2e3d28;
+}
+.reservation-invitation-copy {max-width:690px;}
+.reservation-kicker {margin:0 0 12px;font:600 12px/1.5 var(--label);letter-spacing:.1em;text-transform:uppercase;color:#516447;}
+.reservation-invitation h2 {margin:0 0 12px;font:400 clamp(28px,3vw,42px)/1.15 var(--display);text-wrap:balance;}
+.reservation-invitation-copy>p:not(.reservation-kicker) {margin:0;font:18px/1.6 var(--body);color:#53604c;}
+.reservation-reassurance {display:flex;flex-wrap:wrap;gap:8px 20px;padding:0;margin:18px 0 0;list-style:none;font:13px/1.5 var(--label);color:#43583a;}
+.reservation-reassurance li::before {content:'✓';margin-right:7px;font-weight:700;}
+.reservation-invitation-action {display:flex;flex-direction:column;gap:12px;align-items:center;flex-shrink:0;}
+.reservation-invitation-action small {font:12px/1.5 var(--label);color:#5d6956;}
+#public-site .room-card>.reservation-primary {margin-top:22px;width:100%;}
+#public-site .category-card .reservation-primary {margin-top:22px;align-self:stretch;}
+.reservation-inline {margin-top:26px;}
+#public-site .home-films-footer .reservation-primary {min-height:48px;font-size:14px;}
+#public-site .home-films-footer .reservation-primary .film-link-short {display:none;}
+#public-site .section-booking-actions {display:flex;flex-wrap:wrap;align-items:center;gap:18px;}
+#public-site .experience-hook .reservation-primary {background:#e0c583;border-color:#e0c583;color:#263522;}
+#public-site .reservation-footer-link {color:#e8d39f;font-weight:600;}
+#public-site .booking-float.reservation-cue-float {
+  right:24px;bottom:calc(max(20px,var(--reservation-cookie-clearance,0px)) + env(safe-area-inset-bottom,0px));
+  padding:6px 19px 6px 6px;gap:11px;background:#36522e;border:1px solid #f8f7ebc9;
+  border-radius:999px;color:#fff;box-shadow:0 6px 26px #17241535;
+}
+#public-site .reservation-cue-float .booking-orb {width:52px;height:52px;background:#f0f3e318;border:1px solid #eef0df5c;box-shadow:none;gap:0;}
+#public-site .reservation-cue-float .booking-orb>span {display:none;}
+#public-site .reservation-cue-float .booking-orb svg {width:25px;height:25px;}
+#public-site .reservation-cue-float .booking-float-label {display:block;padding:0;border:0;background:none;color:#fff;box-shadow:none;font:600 16px/1.3 var(--label);}
+#public-site .reservation-cue-float .booking-float-label small {margin-top:3px;font:12px/1.3 var(--label);color:#e2e7d7;letter-spacing:0;text-transform:none;}
+body:has(#cookie-banner:not([hidden])):not(.hero-in-view):not(.menu-open):not(:has(dialog[open])) #public-site .reservation-cue-float {opacity:1;visibility:visible;pointer-events:auto;}
+body.hero-in-view #public-site .reservation-cue-float,body:has(dialog[open]) #public-site .reservation-cue-float,body.menu-open #public-site .reservation-cue-float {opacity:0;visibility:hidden;pointer-events:none;}
+@media(max-width:1300px){.reservation-invitation{margin-inline:5%;}}
+@media(min-width:901px){
+  #public-site .booking-float.reservation-cue-float {bottom:calc(20px + env(safe-area-inset-bottom,0px));}
+  body:has(#cookie-banner:not([hidden])) #public-site .hero .hero-actions {left:auto;right:5%;flex-direction:column;gap:12px;}
+}
+@media(max-width:900px){
+  .reservation-invitation {gap:26px;padding:30px;flex-direction:column;align-items:flex-start;}
+  .reservation-invitation-action {align-items:flex-start;}
+}
+@media(max-width:600px){
+  #public-site .reservation-primary {font-size:14px;padding:15px 18px;min-height:52px;gap:10px;}
+  .reservation-invitation {margin:28px 18px 44px;padding:26px 22px;border-radius:18px 18px 36px 18px;gap:24px;}
+  .reservation-invitation h2 {font-size:32px;}
+  .reservation-invitation-copy>p:not(.reservation-kicker) {font-size:17px;}
+  .reservation-reassurance {gap:8px 14px;font-size:12px;}
+  .reservation-invitation-action {width:100%;align-items:center;}
+  .reservation-invitation-action .reservation-primary,.reservation-inline .reservation-primary {width:100%;}
+  #public-site .section-booking-actions {align-items:stretch;flex-direction:column;gap:16px;}
+  #public-site .section-booking-actions .reservation-primary {width:100%;}
+  #public-site .home-films-footer .reservation-primary {width:auto;min-width:0;padding:13px 16px;font-size:13px;}
+  #public-site .booking-float.reservation-cue-float {right:14px;padding:5px 16px 5px 5px;gap:9px;}
+  #public-site .reservation-cue-float .booking-orb {width:46px;height:46px;}
+  #public-site .reservation-cue-float .booking-float-label {font-size:14px;}
+  #public-site .reservation-cue-float .booking-float-label small {font-size:11px;}
+}
+@media(prefers-reduced-motion:reduce){#public-site .reservation-primary{transition:none;}#public-site .reservation-primary:hover{transform:none;}}
