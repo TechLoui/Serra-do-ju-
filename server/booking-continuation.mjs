@@ -15,6 +15,7 @@ const token=()=>randomBytes(32).toString('base64url');
 const valid=v=>typeof v==='string'&&/^[\w-]{43}$/.test(v);
 const same=(a,b)=>typeof a==='string'&&typeof b==='string'&&Buffer.byteLength(a)===Buffer.byteLength(b)&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
 const couponRefused=flow=>flow?.state==='booking_failed'&&flow.lastError==='ARTAX_COUPON_REJECTED'&&!flow.pmsBookingId;
+const canReplaceFlow=flow=>!!flow&&!flow.pmsBookingId&&!flow.paymentReceived&&(['quoted','card_declined'].includes(flow.state)||couponRefused(flow));
 export function continuationDraft(value){
  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>['stage','document','card','cvv'].includes(k)))throw fail('CONTINUATION_INVALID_DRAFT');
  const {stage,...draft}=patchDraft(emptyDraft(),value);return draft;
@@ -34,8 +35,8 @@ export function createContinuationStore(db,{now=Date.now}={}){
     if(value.revision!==revision)throw fail('CONTINUATION_CONFLICT',409);
     if(value.flowId&&patch.flowId===null){
      const previous=db.doc('realBookingFlows/'+value.flowId),flow=(await tx.get(previous)).data();
+     if(flow&&!canReplaceFlow(flow))throw fail('BOOKING_ALREADY_REGISTERED',409);
      if(flow?.state==='quoted')tx.set(previous,{...flow,state:'superseded'});
-     else if(flow&&flow.state!=='card_declined'&&!couponRefused(flow))throw fail('BOOKING_ALREADY_REGISTERED',409);
     }
     tx.set(r,{...value,...patch,revision:revision+1});
    });
@@ -115,7 +116,7 @@ export function createBookingContinuation({store,catalogue,readBilling,realBooki
   },
   async update(cookie,{draft,selection=null,document='',birthDate,holderAddress,couponCode,priceForPayment,revision}){
    const clean=continuationDraft(draft);
-   const record=await store.get(cookie);if(record.flowId&&realBooking){const flow=await realBooking.get(record.flowId,record.id);if(!['quoted','card_declined'].includes(flow.state)&&!couponRefused(flow))throw fail('BOOKING_ALREADY_REGISTERED',409);}
+   const record=await store.get(cookie);if(record.flowId&&realBooking){const flow=await realBooking.get(record.flowId,record.id);if(!canReplaceFlow(flow))throw fail('BOOKING_ALREADY_REGISTERED',409);}
    if(!Number.isSafeInteger(revision)||revision<0||typeof document!=='string'||document.length>25||!/^[\d.\-/ ]*$/.test(document))throw fail('CONTINUATION_INVALID_DRAFT');
    if(priceForPayment!==undefined&&typeof priceForPayment!=='boolean')throw fail('CONTINUATION_INVALID_DRAFT');
    validateRoomSelection(selection,clean);

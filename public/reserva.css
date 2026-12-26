@@ -45,6 +45,11 @@
 .checkout-flow-actions .primary { margin-left: auto; min-height: 46px; }
 .booking-card-flow .booking-card-fields { margin: 0; padding: 0; border: 0; }
 .checkout-card-progress { padding: 10px 14px; border-radius: 8px; background: #eff3e8; }
+.checkout-card-recovery-message { padding: 18px; background: #fbf0e8; border: 1px solid #dfbdab; border-radius: 14px; color: #713d2b; }
+.checkout-card-recovery-message h2 { margin: 8px 0 12px; }
+.checkout-card-recovery-message p { margin-bottom: 0; }
+.checkout-card-recovery-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; margin: 22px 0 14px; }
+.checkout-card-recovery-actions button { min-height: 52px; line-height: 1.35; padding: 14px 18px; }
 .booking-card-flow [hidden], [data-payment-start][hidden] { display: none; }
 
 @media (max-width: 600px), (max-height: 500px) and (orientation: landscape) {

@@ -10,6 +10,7 @@ import { DEFAULT_INSTALLMENT_POLICY, installmentPlan } from '../public/installme
 import { addDays } from '../public/domain.mjs';
 import { businessToday } from '../server/assistant-domain.mjs';
 import { once } from 'node:events';
+import { createBookingContinuation, createContinuationStore } from '../server/booking-continuation.mjs';
 
 const paymentId = '11111111-1111-4111-8111-111111111111';
 const token = '22222222-2222-4222-8222-222222222222';
@@ -31,7 +32,7 @@ const env = {
 function fixture({ status=1, eci='05', reserveInventory=true, loseCaptureResponse=false, amountCents=500,
                    installments=1, enabled=true, testStay='', confirmOnCreate=false, artaxHonorsStatus=true }={}) {
   const db=fakeFirestore(),calls=[];
-  let reference, gatewayStatus=status, cardTotal, posted=0, requestedStatus;
+  let reference, gatewayStatus=status, cardTotal, posted=0, requestedStatus, currentPaymentId=paymentId, authorizationCount=0;
   const billing={ ...DEFAULT_INSTALLMENT_POLICY, interestEnabled:true, interestFrom:2, monthlyInterestBps:250 };
   const plan=installmentPlan(amountCents,installments,billing);
   const payments=createPaymentStore(db);
@@ -39,7 +40,8 @@ function fixture({ status=1, eci='05', reserveInventory=true, loseCaptureRespons
     assert.ok(url.endsWith('/booking/create'));
     const booking=JSON.parse(options.body);
     calls.push('book');
-    assert.match(booking.comment,new RegExp(reference+'$'));
+    assert.match(booking.comment,/SJREAL[A-F0-9]{18}$/);
+    reference=booking.comment.match(/SJREAL[A-F0-9]{18}$/)[0];
     assert.equal(booking.status,confirmOnCreate?2:undefined);
     assert.equal(booking.room_units[8055].quantity,1);
     requestedStatus=booking.status;
@@ -51,6 +53,7 @@ function fixture({ status=1, eci='05', reserveInventory=true, loseCaptureRespons
     if(url.includes('/v2/auth/token'))return Response.json({ access_token:'mpi-session-fixture' });
     if(url.endsWith('/1/sales')&&options.method==='POST'){
       calls.push('authorize');
+      if(authorizationCount++)currentPaymentId='44444444-4444-4444-8444-444444444444';
       const {MerchantOrderId,Payment}=JSON.parse(options.body);
       reference=MerchantOrderId;
       cardTotal=Payment.Amount;
@@ -60,7 +63,7 @@ function fixture({ status=1, eci='05', reserveInventory=true, loseCaptureRespons
       assert.equal(Payment.Capture,false);
       assert.deepEqual(Payment.CreditCard,{ PaymentToken:token,Brand:'Visa' });
       assert.deepEqual(Payment.ExternalAuthentication,{ Cavv:authorization.cavv,Eci:'5',Version:'2.2.0' });
-      return Response.json({MerchantOrderId,Payment:{Amount:cardTotal,PaymentId:paymentId,Type:'CreditCard',Status:status,Eci:eci}});
+      return Response.json({MerchantOrderId,Payment:{Amount:cardTotal,PaymentId:currentPaymentId,Type:'CreditCard',Status:status,Eci:eci}});
     }
     if(url.endsWith('/capture')) {
       calls.push('capture');gatewayStatus=2;
@@ -68,21 +71,28 @@ function fixture({ status=1, eci='05', reserveInventory=true, loseCaptureRespons
       return Response.json({Status:2});
     }
     if(url.endsWith('/void')) {calls.push('void');gatewayStatus=10;return Response.json({Status:10});}
-    assert.ok(url.endsWith('/1/sales/'+paymentId));
-    return Response.json({MerchantOrderId:reference,Payment:{PaymentId:paymentId,Amount:cardTotal,Status:gatewayStatus,
+    assert.ok(url.endsWith('/1/sales/'+currentPaymentId));
+    return Response.json({MerchantOrderId:reference,Payment:{PaymentId:currentPaymentId,Amount:cardTotal,Status:gatewayStatus,
       ...(gatewayStatus===2?{CapturedAmount:cardTotal}:{})}});
   }});
+  const catalogue={
+    availability:async()=>({categories:[{id:'8055',units:[{id:'40615'}]}],offers:[{
+      ...selection,categoryId:'8055',amountCents,availableUnits:1,name:'Quarto Conforto',rateplanName:'NET',
+    }]}),
+    inventoryReserved:async()=>reserveInventory,
+  };
   const realBooking=createRealBooking({
     store:createRealBookingStore(db),payments,cielo,readBilling:async()=>billing,
+    pix:{async create(order){
+      calls.push('pix');reference=order.reference;cardTotal=order.amountCents;gatewayStatus=12;
+      assert.equal(order.amountCents,amountCents);
+      currentPaymentId='33333333-3333-4333-8333-333333333333';
+      return {id:currentPaymentId,pix:'fixture-pix',expiresAt:Date.now()+1800000};
+    }},
     env:{...env,BOOKING_CARD_ENABLED:String(enabled),BOOKING_CARD_TEST_STAY:testStay,ARTAX_CARD_CREATE_CONFIRMED:String(confirmOnCreate)},
-    catalogue:{
-      availability:async()=>({ categories:[{id:'8055',units:[{id:'40615'}]}],offers:[{
-        ...selection,categoryId:'8055',amountCents,availableUnits:1,name:'Quarto Conforto',rateplanName:'NET',
-      }] }),
-      inventoryReserved:async()=>reserveInventory,
-    },
+    catalogue,
     bookings:{
-      async paymentMethods(){return [{id:8968,name:'Crédito Visa',type:'in'}];},
+      async paymentMethods(){return [{id:8968,name:'Crédito Visa',type:'in'},{id:8969,name:'Pix',type:'in'}];},
       create:artax.create,
       async detail(){return {booking_id:1234,checkin:draft.arrival,checkout:draft.departure,total_reservation:amountCents/100,
         total_paid:posted/100,status:posted||artaxHonorsStatus&&requestedStatus===2?2:1,
@@ -98,8 +108,65 @@ function fixture({ status=1, eci='05', reserveInventory=true, loseCaptureRespons
       },
     },
   });
-  return {db,realBooking,calls,plan,quote:holderAddress=>realBooking.quote({draft,selection,document,holderAddress,owner,source:'motor'})};
+  const continuation=createBookingContinuation({store:createContinuationStore(db),realBooking,catalogue,readBilling:async()=>billing,origin:'https://serra.example'});
+  return {db,realBooking,calls,plan,continuation,setStatus(value){status=value;gatewayStatus=value;},quote:holderAddress=>realBooking.quote({draft,selection,document,holderAddress,owner,source:'motor'})};
 }
+
+test('Após recusa, o mesmo planejamento preserva os dados e conclui com novo cartão ou Pix sem duplicar reserva',async()=>{
+  for(const method of ['credit','pix']){
+    const f=fixture({status:3}),s=f.continuation;
+    const link=await s.create({draft,selection,source:'motor'}),cookie=await s.claim(new URL(link.url).hash.split('=')[1]);
+    const address={street:'Rua Exemplo',street_number:'10',neighborhood:'Centro',city:'Pirenópolis',zip_code:'72980000',state:'GO',country:'BRA'};
+    let view=await s.view(cookie);
+    view=await s.update(cookie,{draft:view.draft,selection,document,birthDate:'1990-01-02',holderAddress:address,revision:view.revision});
+    await s.quote(cookie,{expectedAmountCents:500});
+    const session=await s.cardSession(cookie,1);
+    view=await s.payCredit(cookie,{acceptedTerms:true,sessionId:session.id,authorization});
+    assert.equal(view.flow.state,'card_declined');
+    assert.deepEqual(f.calls,['authorize']);
+    const oldFlow=view.flow.id;
+    view=await s.update(cookie,{draft:{...view.draft,paymentMethod:method},selection:view.selection,document:view.document,revision:view.revision,priceForPayment:true});
+    assert.equal(view.flow,null);
+    assert.equal(view.document,document);
+    assert.equal(view.birthDate,'1990-01-02');
+    assert.deepEqual(view.holderAddress,address);
+    assert.deepEqual(view.selection,selection);
+    assert.equal(view.draft.arrival,draft.arrival);
+    assert.equal(view.draft.email,draft.email);
+    view=await s.quote(cookie,{expectedAmountCents:500});
+    assert.notEqual(view.flow.id,oldFlow);
+    if(method==='credit'){
+      f.setStatus(1);
+      const next=await s.cardSession(cookie,1);
+      await s.payCredit(cookie,{acceptedTerms:true,sessionId:next.id,authorization});
+      await s.payCredit(cookie,{acceptedTerms:true,sessionId:next.id,authorization});
+      assert.deepEqual(f.calls,['authorize','authorize','book','capture','settle']);
+    }else{
+      view=await s.pay(cookie,{acceptedTerms:true});
+      await s.pay(cookie,{acceptedTerms:true});
+      assert.equal(view.flow.state,'pix_ready',view.flow.lastError);
+      assert.equal(view.flow.pix,'fixture-pix');
+      assert.equal(view.flow.amountCents,500);
+      assert.deepEqual(f.calls,['authorize','book','pix']);
+    }
+  }
+});
+
+test('Tentativa em conferência com reserva registrada não pode ser substituída por outro cartão ou Pix',async()=>{
+  const f=fixture({reserveInventory:false}),s=f.continuation;
+  const link=await s.create({draft,selection,source:'motor'}),cookie=await s.claim(new URL(link.url).hash.split('=')[1]);
+  let view=await s.view(cookie);
+  view=await s.update(cookie,{draft:view.draft,selection,document,revision:view.revision});
+  await s.quote(cookie,{expectedAmountCents:500});
+  const session=await s.cardSession(cookie,1);
+  view=await s.payCredit(cookie,{acceptedTerms:true,sessionId:session.id,authorization});
+  assert.equal(view.flow.state,'card_review');
+  assert.equal(view.flow.pmsBookingId,1234);
+  for(const paymentMethod of ['credit','pix'])await assert.rejects(s.update(cookie,{
+    draft:{...view.draft,paymentMethod},selection,document,revision:view.revision,
+  }),{code:'BOOKING_ALREADY_REGISTERED'});
+  assert.deepEqual(f.calls,['authorize','book','void']);
+});
 
 test('Falha na tokenização registra apenas os códigos na sessão atual e não gera cobrança',async()=>{
   const f=fixture();

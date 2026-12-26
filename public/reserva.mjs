@@ -12,9 +12,11 @@ import { canAddRoom, cartDetails, cartMarkup, paymentIcon, restoreRoomCart, read
 import { authorizeCardInBrowser, cardFields, fillBillingFromHolder, validCardFields } from './booking-card.mjs?v=endereco-do-titular';
 import { bookingConfirmationStatus, bookingSuccessMarkup } from './booking-success.mjs';
 import { bookingTermsMarkup } from './booking-terms.mjs';
+import { cardRecovery, cardRecoveryMarkup } from './card-recovery.mjs';
 const root=document.querySelector('#reservation');
 let state,csrf,stage=0,busy=false,error='',polling=false;
 let guestStep=0;
+let cardFailureCode='',cardOutcomeUnknown=false;
 let cart=new Map(),roomsData=null,occupancy=roomParty({}),roomSearchError='';
 const couponMessages={
  BOOKING_COUPON_FORMAT:'Use até 8 letras ou números.',
@@ -286,6 +288,9 @@ function couponMarkup(offer) {
 }
 function payment(){
   const { draft:d, flow:f, offer } = state;
+  if(cardOutcomeUnknown) return '<h2>Estamos conferindo o pagamento</h2><p class="notice" role="status">A conexão foi interrompida durante o processamento. Confira o resultado antes de tentar pagar novamente.</p><button type="button" class="primary" data-refresh-payment>Conferir pagamento</button>';
+  const recovery=cardRecoveryMarkup(f,cardFailureCode,state.paymentEnabled);
+  if(recovery)return recovery;
   const active=bookingStarted();
   if(active) {
     const awaitingPix=f.paymentMethod==='pix'&&f.state==='booking_registered'&&!f.paymentId;
@@ -495,10 +500,11 @@ async function payCard(button) {
     status('Confirmando o pagamento e a disponibilidade…');
     try { state=await api('/card-pay','POST',{acceptedTerms:true,sessionId:session.id,authorization}); }
     catch (e) {
-      state=await api().catch(()=>state);
+      try { state=await api(); }
+      catch { cardOutcomeUnknown=true; throw e; }
       if(!bookingStarted())throw e;
     }
-    if(state.flow?.state==='card_declined')throw Object.assign(new Error(),{code:'CIELO_CARD_DECLINED'});
+    if(state.flow?.state==='card_declined')throw Object.assign(new Error(),{code:state.flow.lastError||'CIELO_CARD_DECLINED'});
     render();
     focusReservation();
   } catch (e) {
@@ -521,6 +527,13 @@ async function payCard(button) {
       focusReservation('reservation-error');
       return;
     }
+    if(cardOutcomeUnknown||cardRecovery(state.flow,e.code)){
+      cardFailureCode=e.code;
+      error='';
+      render();
+      focusReservation(cardOutcomeUnknown?undefined:'card-recovery-message');
+      return;
+    }
     if(!container.querySelector('.bp-sop-cardnumber').value){accepted.checked=false;showCardStep(container,0);}
     alert.textContent=reservationError(e.code,'Não foi possível concluir o pagamento agora. Tente novamente ou escolha outra forma de pagamento.');
     alert.hidden=false;
@@ -537,6 +550,20 @@ async function payCard(button) {
 root.addEventListener('click', event => {
  const button = event.target.closest('button');
  if (!button || busy || button.disabled) return;
+ if(button.dataset.cardRecover){
+   if(!cardRecovery(state.flow,cardFailureCode))return;
+   const method=button.dataset.cardRecover;
+   if(method==='pix'&&!state.paymentEnabled)return;
+   void action(async()=>{
+     // O servidor revalida a tentativa anterior e recalcula as promoções do método escolhido.
+     const previousMethod=state.draft.paymentMethod;
+     state.draft.paymentMethod=method;
+     try{await save();}catch(e){state.draft.paymentMethod=previousMethod;throw e;}
+     cardFailureCode='';
+     stage=3;
+   }).then(()=>{if(method==='credit'&&!state.flow&&!error)moveCardStep(0);});
+   return;
+ }
  if (button.hasAttribute('data-guest-back')) {
    capture();
    guestStep=0;
@@ -578,7 +605,7 @@ root.addEventListener('click', event => {
    return;
  }
 if(button.hasAttribute('data-copy-pix')){void navigator.clipboard.writeText(state.flow.pix).then(()=>{button.textContent='Código copiado ✓';});return;}
-if(button.hasAttribute('data-refresh-payment')){void action(async()=>{state=await api('/refresh','POST',{});});return;}
+if(button.hasAttribute('data-refresh-payment')){void action(async()=>{state=await api('/refresh','POST',{});cardOutcomeUnknown=false;});return;}
 if(button.hasAttribute('data-retry-pix')){void action(async()=>{state=await api('/pay','POST',{acceptedTerms:true});});return;}
 if(button.hasAttribute('data-remove-coupon')){void action(()=>save(''),'booking-coupon');return;}
 if(button.hasAttribute('data-pay-card')){void payCard(button);return;}
