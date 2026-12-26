@@ -168,7 +168,7 @@ mountStayCalendar($("#search-form"),{
     stay=readSearch();
     syncSearch();
     $("#search-error").textContent="";
-    $("#search-form button[type='submit']")?.focus({preventScroll:true});
+    if(!validateStayDates(stay,businessToday()))openBooking(null,true);
   },
 });
 $("#search-guests")?.addEventListener("click", () => {

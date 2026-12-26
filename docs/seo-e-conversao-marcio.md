@@ -6,7 +6,7 @@ Entrega de 26/12/2026. Site oficial: https://www.serradojua.com.br.
 
 - Botão principal “Ver datas e reservar” na home; chamadas com cor e contraste nas páginas internas, categorias de quartos, filmes e galeria.
 - Convites de reserva durante a navegação e botão flutuante com “Reservar / Datas e valores”, usando o formulário existente.
-- Card da home com entrada, saída e “Continuar”. Hóspedes e quartos são definidos na etapa seguinte, dentro do modal, com as datas preservadas.
+- Card da home com entrada e saída. Ao concluir a seleção no calendário, o modal abre automaticamente na etapa de hóspedes e quartos, com as datas preservadas. “Continuar” permanece disponível para retomar um período já escolhido.
 - Títulos, descrições, endereço canônico e imagem de compartilhamento próprios por página.
 - Dados estruturados da pousada, do site, das páginas e do caminho de navegação, sem notas de avaliação ou preços inventados.
 - Sitemap XML com as sete páginas públicas e 25 referências a imagens reais. As imagens podem aparecer em mais de uma página.
