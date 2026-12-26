@@ -4,10 +4,10 @@ import {pageNames as names,renderPage} from './page-templates.mjs';
 const path=location.pathname.replace(/\/$/,'')||'/';
 const $=s=>document.querySelector(s);
 if(names[path]){
- document.body.classList.add('inner-page');document.title=`${names[path]} · Serra do Juá | Pirenópolis`;
+ document.body.classList.add('inner-page');if(!document.querySelector('link[rel="canonical"]'))document.title=`${names[path]} · Serra do Juá | Pirenópolis`;
  const main=$('#conteudo');let article=$('#page-content');
  if(!article){main.innerHTML='<div id="page-content">'+renderPage(path)+'</div>';article=$('#page-content');}
- document.querySelector('meta[name="description"]').content=article.querySelector('.page-hero>div>p:not(.eyebrow)')?.textContent||'Conheça a Serra do Juá em Pirenópolis.';
+ if(!document.querySelector('link[rel="canonical"]'))document.querySelector('meta[name="description"]').content=article.querySelector('.page-hero>div>p:not(.eyebrow)')?.textContent||'Conheça a Serra do Juá em Pirenópolis.';
  document.querySelectorAll('#main-nav a').forEach(a=>{if(a.pathname===path){a.classList.add('active');a.setAttribute('aria-current','page');}});
  if(path==='/bistro'||path==='/galeria')loadMedia();
 }

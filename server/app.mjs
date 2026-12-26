@@ -25,6 +25,7 @@ import {createChatBooking} from './chat-booking.mjs';
 import {createBookingContinuation} from './booking-continuation.mjs';
 import {publicSiteData,sectionDefault} from './cms.mjs';
 import {createRealBooking} from './real-booking.mjs';
+import {publicPage,publicImage,officialHost,seoDocument,robotsTxt,sitemapXml,PUBLIC_ROBOTS} from './seo.mjs';
 
 const defaultRoot = fileURLToPath(new URL("../public/", import.meta.url));
 const mimeTypes = {
@@ -194,6 +195,12 @@ export async function createApp({
         return;
       }
 
+      if(pathname==='/robots.txt'||pathname==='/sitemap.xml'){
+        const official=officialHost(req.headers.host),isSitemap=pathname==='/sitemap.xml';
+        const document=isSitemap?sitemapXml():official?robotsTxt():'User-agent: *\nDisallow: /\n';
+        return send(req,res,200,document,isSitemap?'application/xml; charset=utf-8':'text/plain; charset=utf-8',{'Cache-Control':'public, max-age=300','X-Robots-Tag':official?PUBLIC_ROBOTS:'noindex, nofollow'});
+      }
+
       // Impede arquivos ocultos, caminhos Windows e bytes nulos em URLs públicas.
       if (
         pathname.includes("\\") ||
@@ -332,8 +339,9 @@ export async function createApp({
         if(isHome&&posters)content=Buffer.from(content.toString('utf8').replaceAll('assets/hero/desktop.webp',posters.desktop.src).replaceAll('assets/hero/mobile.webp',posters.compact.src));
       }
       const allowCardScripts=pathname==='/reserva'&&env.BOOKING_CARD_ENABLED==='true';
+      if(publicPage(pathname))content=Buffer.from(seoDocument(pathname,content.toString('utf8')));
       const publicTrackingPage = ['index.html', 'reserva.html'].includes(path.basename(resolved));
-      await sendStatic(req,res,content,type,headers,{'Cache-Control':cachePolicy(pathname,type,env.NODE_ENV==='production'),...(publicTrackingPage?{'Content-Security-Policy':allowCardScripts?cardCheckoutCsp:publicSiteCsp}:{}),...(pathname==='/reserva'?{Vary:'Accept-Encoding, X-Serra-Checkout-Proxy'}:{}),...(path.basename(resolved)==='index.html'?{Vary:'Accept-Encoding, Sec-CH-UA-Mobile, User-Agent, Save-Data'}:{})});
+      await sendStatic(req,res,content,type,headers,{'Cache-Control':cachePolicy(pathname,type,env.NODE_ENV==='production'),...((publicPage(pathname)||publicImage(pathname))&&officialHost(req.headers.host)?{'X-Robots-Tag':PUBLIC_ROBOTS}:{}),...(publicTrackingPage?{'Content-Security-Policy':allowCardScripts?cardCheckoutCsp:publicSiteCsp}:{}),...(pathname==='/reserva'?{Vary:'Accept-Encoding, X-Serra-Checkout-Proxy'}:{}),...(path.basename(resolved)==='index.html'?{Vary:'Accept-Encoding, Sec-CH-UA-Mobile, User-Agent, Save-Data'}:{})});
     } catch {
       // Não inclui caminhos internos, payloads ou dados de visitantes nos logs.
       console.error("Falha ao servir uma requisição.");
