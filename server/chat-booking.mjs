@@ -61,7 +61,9 @@ export function createChatBooking({store,realBooking,catalogue,sendNotice,now=Da
    const fingerprint=hash(JSON.stringify([draft.arrival,draft.departure,draft.adults,draft.kids,draft.ages,draft.first_name,draft.last_name,draft.email,draft.phone,selection,offer.amountCents,offer.cancellationPolicy,offer.prepaymentPolicy,offer.additionalTerms,offer.termsRevision,r.document]));
    let flow=r.flowId&&r.fingerprint===fingerprint?await realBooking.get(r.flowId,owner(id)):null;
    if(flow&&confirmation(text)&&r.awaitingConfirmation){
-    flow=await realBooking.reserve(flow.id,owner(id),{acceptedTerms:true});if(flow.state==='booking_registered')flow=await realBooking.generatePix(flow.id,owner(id));
+    try{flow=await realBooking.reserve(flow.id,owner(id),{acceptedTerms:true});}
+    catch(error){if(error.code==='BOOKING_DUPLICATE_ACTIVE')return{reply:'Já existe um pedido para este titular, período e quartos. Retome o pagamento original ou fale com a pousada para conferir. Não vou criar outra reserva nem outro Pix para o mesmo pedido.'};throw error;}
+    if(flow.state==='booking_registered')flow=await realBooking.generatePix(flow.id,owner(id));
     await store.save(id,{awaitingConfirmation:false,awaitingDocument:false,paymentId:flow.paymentId,watchPayment:!!flow.paymentId,nextCheckAt:now(),watchUntil:now()+24*3600000});return currentReply({flowId:flow.id},id);
    }
    if(!flow){flow=await realBooking.quote({draft,selection,document:r.document,owner:owner(id),source:r.source||'site'});await store.save(id,{flowId:flow.id,fingerprint,awaitingConfirmation:true,awaitingDocument:false});}

@@ -11,6 +11,7 @@ import {promotionCategoryPrices} from './site-promotions.mjs';
 import {applyBookingCoupon,normalizeCouponCode} from './booking-coupons.mjs';
 import {installmentPlan} from '../public/installments.mjs';
 import {validateCardAuthorization} from './cielo-client.mjs';
+import {bookingIdentity,safelyUnregistered} from './booking-identity.mjs';
 const fail=(code,status=409)=>Object.assign(Error(code),{code,status});
 const fold=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toLowerCase();
 const uuid=v=>typeof v==='string'&&/^[a-f0-9-]{36}$/.test(v);
@@ -32,7 +33,7 @@ export function createRealBookingStore(db,{now=Date.now}={}){
   });
  };
  return{
-  async create(value,owner){const id=value.id||randomUUID(),record={...value,id,owner,reference:'SJREAL'+randomBytes(9).toString('hex').toUpperCase(),state:'quoted',createdAt:now(),updatedAt:now()};await ref(id).create(record);return record;},
+  async create(value,owner){const id=value.id||randomUUID(),record={...value,id,owner,bookingKey:bookingIdentity(value),reference:'SJREAL'+randomBytes(9).toString('hex').toUpperCase(),state:'quoted',createdAt:now(),updatedAt:now()};await ref(id).create(record);return record;},
   async get(id,owner){return owned((await ref(id).get()).data(),owner);},
   async holderAddressForReservation(bookingId) {
    if(!Number.isSafeInteger(bookingId)||bookingId<1)return null;
@@ -71,7 +72,18 @@ export function createRealBookingStore(db,{now=Date.now}={}){
     if(sessionId && (current.cardSession?.id !== sessionId || current.cardSession.expiresAt <= now()))
      throw fail('BOOKING_CARD_SESSION_EXPIRED');
     const flow={...current,...patch,state:next,updatedAt:now()}, guards=[];
+    let duplicateRef;
     if(next==='booking_creating'||next==='card_authorizing'){
+     const key=current.bookingKey||bookingIdentity(current);
+     if(key){
+      duplicateRef=db.doc('realBookingIdentities/'+key);
+      const existing=(await tx.get(duplicateRef)).data();
+      if(existing?.flowId&&existing.flowId!==id){
+       const previous=(await tx.get(ref(existing.flowId))).data();
+       if(!safelyUnregistered(previous))throw fail('BOOKING_DUPLICATE_ACTIVE');
+      }
+      flow.bookingKey=key;
+     }
      for(const unit of roomUnits(flow.offer)){
       for(let day=flow.stay.arrival;day<flow.stay.departure;day=addDays(day,1)){
        const guard=db.doc('realBookingGuards/'+unit.roomTypeId+'_'+day);
@@ -83,6 +95,7 @@ export function createRealBookingStore(db,{now=Date.now}={}){
       }
      }
     }
+    if(duplicateRef)tx.set(duplicateRef,{flowId:id,updatedAt:now()});
     for(const {guard,holders} of guards)tx.set(guard,{holders});
     tx.set(r,flow);
     return{run:true,flow};
@@ -100,8 +113,15 @@ export function createRealBookingStore(db,{now=Date.now}={}){
       if (existing) guards.push({ guard, holders: existing.holders.filter(holder => holder.id !== id) });
      }
     }
-    for (const { guard, holders } of guards) tx.set(guard, { holders });
     const rejected = { ...flow, ...changes, updatedAt: now() };
+    const key=flow.bookingKey||bookingIdentity(flow);
+    let duplicateRef,releaseDuplicate=false;
+    if(key&&safelyUnregistered(rejected)){
+     duplicateRef=db.doc('realBookingIdentities/'+key);
+     releaseDuplicate=(await tx.get(duplicateRef)).data()?.flowId===id;
+    }
+    for (const { guard, holders } of guards) tx.set(guard, { holders });
+    if(releaseDuplicate)tx.set(duplicateRef,{flowId:null,updatedAt:now()});
     tx.set(record, rejected);
     project(tx, rejected);
     return rejected;

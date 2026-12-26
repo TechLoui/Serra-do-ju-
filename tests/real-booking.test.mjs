@@ -25,11 +25,12 @@ test('Oferta ausente, limite configurado, CPF e alteração de preço impedem cr
 
 test('Pix cobra o total integral da tarifa Artax e não um valor fixo de teste',async()=>{const f=fixture({limit:'0'});f.setPrice(54000);const q=await f.quote();assert.equal(q.amountCents,54000);await f.service.reserve(q.id,owner,{acceptedTerms:true});await f.service.generatePix(q.id,owner);assert.equal(f.pixAmount(),54000);f.paid();assert.equal((await f.service.refresh(q.id,owner)).paymentReceived,true);});
 test('Divergência no Artax ou criação incerta bloqueiam Pix e repetição automática',async()=>{for(const mode of ['mismatch','uncertain']){const f=fixture(),q=await f.quote();f[mode]();const flow=await f.service.reserve(q.id,owner,{acceptedTerms:true});assert.equal(flow.state,mode==='mismatch'?'booking_review':'booking_uncertain');await f.service.reserve(q.id,owner,{acceptedTerms:true});await f.service.generatePix(q.id,owner);assert.equal(f.counts().createCount,1);assert.equal(f.counts().pixCount,0);}});
-test('Cotações concorrentes para a última unidade não criam uma segunda reserva',async()=>{const f=fixture(),a=await f.quote(),b=await f.quote();await f.service.reserve(a.id,owner,{acceptedTerms:true});await assert.rejects(f.service.reserve(b.id,owner,{acceptedTerms:true}),{code:'BOOKING_INVENTORY_BUSY'});assert.equal(f.counts().createCount,1);});
+test('Cotações de titulares diferentes para a última unidade não criam uma segunda reserva',async()=>{const f=fixture(),a=await f.quote(),b=await f.service.quote({draft,selection,owner:'other',document:'11144477735'});await f.service.reserve(a.id,owner,{acceptedTerms:true});await assert.rejects(f.service.reserve(b.id,'other',{acceptedTerms:true}),{code:'BOOKING_INVENTORY_BUSY'});assert.equal(f.counts().createCount,1);});
 
 test('Cartão não homologado não registra hospedagem por chamada direta',async()=>{const f=fixture(),q=await f.service.quote({draft:{...draft,paymentMethod:'credit'},selection,document,owner});await assert.rejects(f.service.reserve(q.id,owner,{acceptedTerms:true}),{code:'BOOKING_CARD_NOT_READY'});assert.deepEqual(f.counts(),{createCount:0,pixCount:0});});
 
 test('Vários quartos conservam a ocupação, geram uma reserva Artax e cobram o total verificado', async () => {
+ async function run(invalidAssignment){
   const db = fakeFirestore();
   const stay = { ...draft, adults: 2, kids: 0, ages: [] };
   const rooms = resizeRooms([stay], 2);
@@ -43,7 +44,7 @@ test('Vários quartos conservam a ocupação, geram uma reserva Artax e cobram o
   let booked = 0;
   let charged = 0;
   let currentReference;
-  let secondUnit = 40615;
+  let secondUnit = invalidAssignment?40615:40616;
   let time = Date.now();
   const now = () => time;
   const catalogue = {
@@ -81,15 +82,19 @@ test('Vários quartos conservam a ocupação, geram uma reserva Artax e cobram o
   await assert.rejects(quote(selected), { code: 'BOOKING_INVENTORY_BUSY' });
   assert.equal(booked, 0);
   availableUnits = 2;
+  if(invalidAssignment){
   const rejected = await quote(selected);
   assert.equal((await service.reserve(rejected.id, owner, { acceptedTerms: true })).state, 'booking_review');
   await service.generatePix(rejected.id, owner);
   assert.equal(charged, 0);
-  // A divergência segura as duas unidades durante a janela da tentativa anterior.
+  // A reserva já criada continua protegida mesmo quando a janela de estoque vence.
   const concurrent = await quote(selected);
-  await assert.rejects(service.reserve(concurrent.id, owner, { acceptedTerms: true }), { code: 'BOOKING_INVENTORY_BUSY' });
+  await assert.rejects(service.reserve(concurrent.id, owner, { acceptedTerms: true }), { code: 'BOOKING_DUPLICATE_ACTIVE' });
   time += 310000;
-  secondUnit = 40616;
+  const again=await quote(selected);
+  await assert.rejects(service.reserve(again.id,owner,{acceptedTerms:true}),{code:'BOOKING_DUPLICATE_ACTIVE'});
+  assert.equal(booked,1);return;
+  }
   const approved = await quote(selected);
   assert.equal(approved.amountCents, 108000);
   assert.equal(approved.offer.rooms.length, 2);
@@ -97,10 +102,12 @@ test('Vários quartos conservam a ocupação, geram uma reserva Artax e cobram o
   assert.equal((await service.reserve(approved.id, owner, { acceptedTerms: true })).state, 'booking_registered');
   assert.equal((await service.generatePix(approved.id, owner)).state, 'pix_ready');
   assert.equal(charged, 108000);
-  assert.equal(booked, 2);
+  assert.equal(booked, 1);
   assert.ok(groupOptions({ availability: await catalogue.availabilityByRoom(), selection: selected, offer: approved.offer }).includes('2 de 2 quartos selecionados'));
   assert.equal(roomPhotosMarkup(category), '');
   assert.match(roomPhotosMarkup({ ...category, photos: [1, 2].map(id => ({ src: 'https://images.example/' + id, alt: 'Quarto' })) }), /Ver todas as 2 fotos/);
+ }
+ await run(true);await run(false);
 });
 
 test('HTTP continua o planejamento até Pix e recebimento, exige consentimento e isola sessões',async()=>{
@@ -119,6 +126,9 @@ test('HTTP continua o planejamento até Pix e recebimento, exige consentimento e
   view=await(await request('/pay','POST',{acceptedTerms:true})).json();assert.equal(view.flow.state,'pix_ready');assert.equal(view.flow.paymentReceived,false);assert.equal(view.reservationCreated,true);
   await request('/pay','POST',{acceptedTerms:true});assert.deepEqual(f.counts(),{createCount:1,pixCount:1});
   f.paid();view=await(await request('/refresh','POST',{})).json();assert.equal(view.flow.paymentReceived,true);assert.equal((await service.status('22222222-2222-4222-8222-222222222222')).paymentReceived,true);
+  const resume=await service.create({draft,selection},decodeURIComponent(cookie.split('=').slice(1).join('=')));
+  assert.equal(resume.resumed,true);assert.equal(resume.url,'https://serra.example/reserva');assert.equal(resume.paymentCreated,false);
+  assert.deepEqual(f.counts(),{createCount:1,pixCount:1});
   const other=await service.create({draft,selection});cookie='sj_booking='+await service.claim(new URL(other.url).hash.split('=')[1]);assert.equal((await(await request()).json()).flow,null);
  }finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
 });

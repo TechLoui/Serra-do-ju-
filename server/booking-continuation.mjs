@@ -7,6 +7,7 @@ import {businessToday,validateStay} from '../public/domain.mjs';
 import {validateInstallmentPolicy} from '../public/installments.mjs';
 import {groupOffer,publicRoomOffer,validateRoomSelection} from './booking-room-selection.mjs';
 import {applyBookingCoupon,normalizeCouponCode} from './booking-coupons.mjs';
+import {bookingIdentity} from './booking-identity.mjs';
 
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const fail=(code,status=400)=>Object.assign(Error(code),{code,status});
@@ -51,7 +52,7 @@ export function createBookingContinuation({store,catalogue,readBilling,realBooki
  return{
   readiness:()=>realBooking?.readiness()||{enabled:false,pixReady:false,cardReady:false},
   canPreviewCard,
-  async create({draft,selection=null,source='motor',assistantSessionId,priceForPayment=false}){
+  async create({draft,selection=null,source='motor',assistantSessionId,priceForPayment=false},cookie){
    if(!store)throw fail('CONTINUATION_UNAVAILABLE',503);
    const clean=continuationDraft(draft);
    const validStay=!validateStay(clean,businessToday());
@@ -60,6 +61,19 @@ export function createBookingContinuation({store,catalogue,readBilling,realBooki
    if(!['motor','site','piria','whatsapp','simulation'].includes(source))throw fail('CONTINUATION_INVALID_SOURCE');
    validateRoomSelection(selection,clean);
    if(typeof priceForPayment!=='boolean')throw fail('CONTINUATION_INVALID_DRAFT');
+   if(cookie&&realBooking?.get&&source==='motor'&&selection&&validStay){
+    let previous;try{previous=await store.get(cookie);}catch{/* Uma sessão vencida não autentica o pedido anterior. */}
+    if(previous?.flowId&&previous.document){
+     const guest={document:previous.document};
+     const expected=bookingIdentity({guest,stay:previous.draft,selection:previous.selection});
+     const requested=bookingIdentity({guest,stay:clean,selection});
+     if(expected&&requested===expected){
+      const flow=await realBooking.get(previous.flowId,previous.id);
+      if(flow.pmsBookingId||flow.paymentId||!['quoted','card_declined','booking_failed','superseded'].includes(flow.state))
+       return{url:base+'/reserva',resumed:true,paymentMethod:flow.paymentMethod,reservationCreated:!!flow.pmsBookingId,paymentCreated:false};
+     }
+    }
+   }
    priceForPayment=priceForPayment&&source==='motor'&&!!selection&&validStay;
    if(!priceForPayment&&source==='motor'&&selection&&!selection.rooms&&validStay){
     const stay=Object.fromEntries(['arrival','departure','adults','kids','ages'].map(key=>[key,clean[key]]));
@@ -159,7 +173,7 @@ export function createContinuationRoutes({continuation,env,readBody,checkOrigin}
    }
    if(req.method!=='GET')checkOrigin(req);
    if(path==='/api/booking/continuations'&&req.method==='POST'){
-    const data=await readBody(req,6000);if(Object.keys(data).some(k=>!['draft','selection','priceForPayment'].includes(k)))throw fail('CONTINUATION_INVALID_REQUEST');return json(req,res,201,await continuation.create(data)),true;
+    const data=await readBody(req,6000);if(Object.keys(data).some(k=>!['draft','selection','priceForPayment'].includes(k)))throw fail('CONTINUATION_INVALID_REQUEST');return json(req,res,201,await continuation.create(data,cookie(req))),true;
    }
    if(path==='/api/booking/continuation/claim'&&req.method==='POST'){
     const data=await readBody(req,1000);if(Object.keys(data).length!==1||!valid(data.token))throw fail('CONTINUATION_INVALID_REQUEST');

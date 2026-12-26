@@ -189,6 +189,7 @@ const reservationErrors = {
   BOOKING_PRICE_CHANGED: 'O valor mudou. Confira a tarifa atualizada antes de continuar.',
   BOOKING_TERMS_CHANGED: 'As condições da reserva foram atualizadas. Confira os textos e aceite novamente antes de pagar.',
   BOOKING_ALREADY_REGISTERED: 'A reserva já foi registrada e o pagamento está em acompanhamento.',
+  BOOKING_DUPLICATE_ACTIVE: 'Já existe uma reserva ou tentativa de pagamento para este titular, período e quartos. Retome o pedido original ou fale com a pousada antes de pagar novamente. Para reservar mais quartos, reúna todos no mesmo pedido.',
   BOOKING_INVENTORY_BUSY: 'Outra reserva está em andamento para esta acomodação. Consulte novamente.',
   BOOKING_QUOTE_EXPIRED: 'A cotação expirou. Confira o valor e tente novamente.',
   BOOKING_ROOM_RATEPLAN_MISMATCH: 'Escolha o mesmo plano tarifário para todos os quartos.',

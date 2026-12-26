@@ -566,7 +566,7 @@ bookingDialog.addEventListener('click',async event=>{
     const response=await fetch('/api/booking/continuations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({draft,selection,priceForPayment:!!paymentMethod})});
     const value=await response.json();if(!response.ok)throw Error();
     const continuation=new URL(value.url);
-    if(continuation.pathname!=='/reserva'||!/^#continuar=[\w-]{43}$/.test(continuation.hash))throw Error();
+    if(continuation.pathname!=='/reserva'||(value.resumed===true?!!continuation.hash:!/^#continuar=[\w-]{43}$/.test(continuation.hash)))throw Error();
     const url=new URL('/reserva',location.origin);
     url.hash=continuation.hash;
     url.searchParams.set('etapa','dados');
