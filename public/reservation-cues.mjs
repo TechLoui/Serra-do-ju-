@@ -10,7 +10,7 @@ export function reservationInvitation({id,title='Seu descanso começa com uma da
 
 export function mountReservationCues(doc=document) {
   if(!doc.querySelector('#public-site'))return;
-  const css=new URL('./reservation-cues.css?v=20261226-reservar',import.meta.url).href;
+  const css=new URL('./reservation-cues.css?v=20261226-datas',import.meta.url).href;
   if(!doc.querySelector('link[data-reservation-cues]')){
     const link=doc.createElement('link');link.rel='stylesheet';link.href=css;link.dataset.reservationCues='';doc.head.append(link);
   }
@@ -31,6 +31,13 @@ export function mountReservationCues(doc=document) {
       if(anchor&&!doc.getElementById(id))anchor.insertAdjacentHTML('afterend',reservationInvitation({id,...options}));
     };
     if(home){
+      const search=main.querySelector('#search-form');
+      if(search){
+        search.classList.add('booking-dates-first');
+        const party=search.querySelector('.booking-party');if(party)party.hidden=true;
+        const title=search.querySelector('.booking-intro strong');if(title&&title.textContent!=='Escolha suas datas')title.textContent='Escolha suas datas';
+        const next=search.querySelector('button[type="submit"]');if(next){next.classList.add('reservation-primary');replaceLabel(next,'Continuar');next.setAttribute('aria-haspopup','dialog');next.setAttribute('aria-controls','booking-dialog');}
+      }
       addAfter(main.querySelector('.moments-section'),'reserve-primeiro-olhar',{});
       for(const card of main.querySelectorAll('.room-card'))if(!card.querySelector('[data-book]'))card.insertAdjacentHTML('beforeend',reservationButton('Ver datas e valores'));
       const bistro=main.querySelector('.bistro-copy');

@@ -63,8 +63,8 @@ export function nightsBetween(arrival, departure) {
   if (!a || !b) return 0;
   return Math.round((b - a) / 86400000);
 }
-export function validateStay(
-  { arrival, departure, adults, kids = 0, ages = [] },
+export function validateStayDates(
+  { arrival, departure },
   today = localISO(),
 ) {
   const nights = nightsBetween(arrival, departure);
@@ -75,7 +75,10 @@ export function validateStay(
   if (nights < 1) return "A partida precisa ser depois da chegada.";
   if (nights > 30)
     return "Para estadias acima de 30 noites, consulte a equipe.";
-  return validateParty({ adults, kids, ages });
+  return "";
+}
+export function validateStay(stay,today=localISO()) {
+  return validateStayDates(stay,today)||validateParty(stay);
 }
 // Limites do formulário atual; capacidade e classificação tarifária vêm do PMS.
 export function validateParty({ adults, kids = 0, ages = [] }) {

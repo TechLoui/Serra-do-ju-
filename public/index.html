@@ -247,7 +247,7 @@
           <form class="booking-bar" id="search-form">
             <div class="booking-intro">
               <svg><use href="#i-calendar" /></svg
-              ><div><strong>Planeje sua estadia</strong><span>Consulte datas e valores</span></div>
+              ><div><strong>Escolha suas datas</strong><span>Consulte datas e valores</span></div>
             </div>
             <div class="booking-dates" role="group" aria-label="Datas da estadia">
               <label>
@@ -259,7 +259,7 @@
                 <input id="departure" name="departure" type="date" required aria-label="Data de partida" />
               </label>
             </div>
-            <div class="guest-field booking-party">
+            <div class="guest-field booking-party" hidden>
               <span class="label" id="search-guests-title">Quem vem?</span
               ><input
                 type="hidden"
@@ -278,7 +278,7 @@
               </button>
             </div>
             <button class="button" type="submit">
-              Escolher acomodação <span aria-hidden="true">↗</span>
+              Continuar <span aria-hidden="true">↗</span>
             </button>
             <p class="form-error" id="search-error" role="alert"></p>
           </form>

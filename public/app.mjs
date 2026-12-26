@@ -20,6 +20,7 @@ import {
   businessToday,
   parseDate,
   validateStay,
+  validateStayDates,
   validateParty,
   partyLabel,
   quoteDemo,
@@ -163,11 +164,11 @@ function openSearchGuests({continueSearch=false}={}) {
 }
 syncSearch();
 mountStayCalendar($("#search-form"),{
-  controls:"booking-dialog",
-  openStep(name) {
-    openBooking();
-    if(name==="departure"&&parseDate(stay.arrival))
-      bookingDialog.querySelector('[data-stay-edit="departure"]')?.click();
+  onSelect() {
+    stay=readSearch();
+    syncSearch();
+    $("#search-error").textContent="";
+    $("#search-form button[type='submit']")?.focus({preventScroll:true});
   },
 });
 $("#search-guests")?.addEventListener("click", () => {
@@ -182,14 +183,13 @@ $("#arrival")?.addEventListener("change", () => {
 $("#search-form")?.addEventListener("submit", (event) => {
   event.preventDefault();
   stay = readSearch();
-  const error = validateStay(stay,businessToday());
-  $("#search-error").textContent = "";
-  if (stay.adults===null&&!validateStay({...stay,adults:1,kids:0,ages:[]},businessToday())) {
-    openSearchGuests({continueSearch:true});
+  const error = validateStayDates(stay,businessToday());
+  $("#search-error").textContent = error;
+  if(error){
+    $("#search-form .stay-calendar-trigger")?.focus({preventScroll:true});
     return;
   }
-  openBooking(null, !error);
-  if (error) $("#modal-stay-error").textContent = error;
+  openBooking(null,true);
 });
 function openBooking(roomId = null, fromSearch = false) {
   if(controlledCheckout){void controlledCheckout.open();return;}
@@ -200,7 +200,7 @@ function openBooking(roomId = null, fromSearch = false) {
   manualDates=false;
   roomFeedback='';
   booking = {
-    step: fromSearch && !validateStay(stay,businessToday()) ? 1 : 0,
+    step: fromSearch && !validateStayDates(stay,businessToday()) ? 1 : 0,
     room: null,
     payment: "pix",
     installments: 1,
